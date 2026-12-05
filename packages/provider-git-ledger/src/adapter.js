@@ -165,7 +165,7 @@ export class GitLedgerAdapter {
       action: result.status === 'replayed' ? 'skipped' : 'stored',
       committed: true,
       id: result.memory_id,
-      content: result.memory.content,
+      ...(result.redacted || result.memory?.redacted ? { redacted: true } : { content: result.memory.content }),
       change_id: result.change_id,
       commit: result.commit,
       indexed,

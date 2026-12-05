@@ -189,6 +189,7 @@ describe('MemoryLedger + ProjectionIndex', () => {
 
     const sup = await verifying.apply({
       idempotency_key: 'sup-1', change_type: 'SUPERSEDE', owner_id: OWNER, target_memory_id: v.memory_id,
+      expected_base_change_id: v.change_id,
       content: '技术学习时只看调用流程', source_kind: 'user-correction', source_refs: [ref(99)], reason: '用户改变了偏好。', actor: 'user',
     });
     const supChange = await verifying.getChange(sup.change_id);
@@ -248,6 +249,7 @@ describe('MemoryLedger + ProjectionIndex', () => {
     assert.equal(index.search('被撤回').length, 1);
     const retracted = await ledger.apply({
       idempotency_key: 'ret-1', change_type: 'RETRACT', owner_id: OWNER, target_memory_id: added.memory_id,
+      expected_base_change_id: added.change_id,
       source_kind: 'user-correction', source_refs: [ref(60)], reason: '用户说这条不对。', actor: 'user', user_confirmed: true,
     });
     await index.replay();
@@ -258,7 +260,7 @@ describe('MemoryLedger + ProjectionIndex', () => {
     const note = await ledger.getChangeNote(retracted.change_id);
     assert.match(note, /这不是彻底遗忘/u);
     // Retracting twice is refused.
-    await assert.rejects(ledger.apply({ idempotency_key: 'ret-2', change_type: 'RETRACT', owner_id: OWNER, target_memory_id: added.memory_id, source_kind: 'user-correction', source_refs: [ref(61)], actor: 'user' }), LedgerConflictError);
+    await assert.rejects(ledger.apply({ idempotency_key: 'ret-2', change_type: 'RETRACT', owner_id: OWNER, target_memory_id: added.memory_id, expected_base_change_id: retracted.change_id, source_kind: 'user-correction', source_refs: [ref(61)], actor: 'user' }), LedgerConflictError);
     index.close();
   });
 

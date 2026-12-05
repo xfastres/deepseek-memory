@@ -1,8 +1,7 @@
 // One canonical form for an ADD intent and its source refs.
 //
-// MemoryWriter hashes this before asking the ledger to write. The ledger does
-// not import this module; the writer normalizes refs first and then passes the
-// same array into the proposal, so the hash and the committed refs match.
+// MemoryWriter hashes the normalized intent. The ledger uses the same evidence
+// normalization when combining source references across records and proposals.
 //
 // Rules (M1):
 //   * Only the fields listed in INTENT_FIELDS are hashed. Anything else is ignored.

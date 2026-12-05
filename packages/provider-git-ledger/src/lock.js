@@ -24,6 +24,7 @@
 //     repository's own `.gitignore`.
 
 import { randomUUID } from 'node:crypto';
+import { atomicWrite } from './atomic-file.js';
 import { hostname } from 'node:os';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -111,7 +112,7 @@ export class RepoLock {
   async acquire() {
     const deadline = this.now() + this.timeoutMs;
     for (;;) {
-      if (await this.tryAcquireOnce()) return this.release.bind(this);
+      if (await this.tryAcquireOnce()) return this.release.bind(this, this.token);
       if (this.now() >= deadline) {
         const holder = await this.readHolder();
         throw new LedgerLockError('memory repository is locked by another writer', { holder, waitedMs: this.timeoutMs });
@@ -183,23 +184,37 @@ export class RepoLock {
     return typeof holder.expires_at === 'number' ? holder.expires_at <= this.now() : false;
   }
 
-  /** Refresh expiry so a long write is not stolen by a waiter. */
-  async heartbeat() {
-    if (this.token === undefined) return;
+  async isOwnedByMe() {
+    const token = this.token;
     const holder = await this.readHolder();
-    if (holder?.token !== this.token) {
-      throw new LedgerLockError('lock ownership lost while writing', { holder });
-    }
-    await writeFile(this.ownerPath, JSON.stringify({ ...holder, expires_at: this.now() + this.ttlMs }));
+    return token !== undefined && holder?.token === token && !(await this.isStale(holder));
   }
 
-  async release() {
-    if (this.token === undefined) return;
-    const token = this.token;
+  /** Refresh expiry so a long write is not stolen by a waiter. */
+  async heartbeat() {
+    const holder = await this.readHolder();
+    if (!this.token || holder?.token !== this.token) {
+      throw new LedgerLockError('lock ownership lost while writing', { holder });
+    }
+    try {
+      await atomicWrite(this.ownerPath, JSON.stringify({ ...holder, expires_at: this.now() + this.ttlMs }), {
+        createParent: false,
+        beforePublish: async () => {
+          if (!(await this.isOwnedByMe())) throw new LedgerLockError('lock ownership lost while writing');
+        },
+      });
+    } catch (error) {
+      if (!(await this.isOwnedByMe())) throw new LedgerLockError('lock ownership lost while writing');
+      throw error;
+    }
+  }
+
+  async release(token = this.token) {
+    if (token === undefined || token !== this.token) return;
     this.token = undefined;
     const holder = await this.readHolder();
     // Deleting another writer's lock would break exclusivity: only the owner removes it.
-    if (holder?.token !== token) return;
+    if (holder?.token !== token || await this.isStale(holder)) return;
     await rm(this.path, { recursive: true, force: true });
   }
 

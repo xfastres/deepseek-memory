@@ -4,7 +4,7 @@
 
 import { MemoryLedger } from '../src/ledger.js';
 
-const [root, ownerId, key, content, startDelay, lockTimeout] = process.argv.slice(2);
+const [root, ownerId, key, content, startDelay, lockTimeout, targetId, baseChangeId] = process.argv.slice(2);
 
 async function main() {
   await new Promise((resolve) => { setTimeout(resolve, Number(startDelay ?? 0)); });
@@ -16,7 +16,8 @@ async function main() {
   }).open();
   const result = await ledger.apply({
     idempotency_key: key,
-    change_type: 'ADD',
+    change_type: targetId ? 'UPDATE' : 'ADD',
+    ...(targetId ? { target_memory_id: targetId, expected_base_change_id: baseChangeId } : {}),
     owner_id: ownerId,
     content,
     type: 'fact',
