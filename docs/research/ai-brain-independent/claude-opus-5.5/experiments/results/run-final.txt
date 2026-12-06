@@ -1,0 +1,90 @@
+PASS  X1.1  replay is deterministic and order-normalised  {"hash":"d526d9dea2809306"}
+PASS  X1.2  model switch on day 70: both models receive identical character state  {"contentHash":"22f177ae1e1326d9"}
+┌─────────┬────────────────────────────────┬────────┬────────────────────────────┬────────────────────────────────┐
+│ (index) │ 时刻                           │ 效价   │ 心情                       │ 主因                           │
+├─────────┼────────────────────────────────┼────────┼────────────────────────────┼────────────────────────────────┤
+│ 0       │ '奶奶住院前（第33天 20:00）'   │ 0.226  │ '重逢的开心'               │ '阿岚回来了'                   │
+│ 1       │ '奶奶住院当晚（第33天 23:30）' │ -0.06  │ '担心，也有一点重逢的开心' │ '阿岚的奶奶住院了，阿岚很害怕' │
+│ 2       │ '第二天晚上（第34天 21:00）'   │ -0.051 │ '担心，也有一点重逢的开心' │ '阿岚的奶奶住院了，阿岚很害怕' │
+│ 3       │ '检查稳定后（第35天 22:30）'   │ 0.138  │ '松了口气，但还有点担心'   │ '阿岚的奶奶住院了，阿岚很害怕' │
+│ 4       │ '一周后（第41天）'             │ 0.127  │ '平静偏暖'                 │ '奶奶情况稳定了'               │
+└─────────┴────────────────────────────────┴────────┴────────────────────────────┴────────────────────────────────┘
+PASS  X2.1  worry appears with its cause right after the event  {"label":"奶奶住院当晚（第33天 23:30）","valence":-0.06,"mood":"担心，也有一点重逢的开心","causes":["阿岚的奶奶住院了，阿岚很害怕","阿岚回来了","和阿岚一起认出了织女星"]}
+PASS  X2.2  worry persists into the next day (not reset per message)  {"label":"第二天晚上（第34天 21:00）","valence":-0.051,"mood":"担心，也有一点重逢的开心","causes":["阿岚的奶奶住院了，阿岚很害怕","阿岚回来了"]}
+PASS  X2.3  relief replaces worry when the situation changes  {"label":"检查稳定后（第35天 22:30）","valence":0.138,"mood":"松了口气，但还有点担心","causes":["阿岚的奶奶住院了，阿岚很害怕","奶奶情况稳定了","阿岚回来了"]}
+PASS  X2.4  short-term emotion fades back toward baseline within a week  {"label":"一周后（第41天）","valence":0.127,"mood":"平静偏暖","causes":["奶奶情况稳定了","奶奶年轻时的故事","阿岚的奶奶住院了，阿岚很害怕"]}
+PASS  X2.5  no contact for 12 days produces no negative drift (no guilt/cold-war)  [0.42,0.379,0.33,0.287,0.25,0.218,0.191,0.168,0.146,0.129,0.115,0.103]
+PASS  X2.6  engine rejects any appraisal that makes absence a negative cause
+PASS  X2.7  the same user message meets different, explained inner states  {"day9":"此刻的心情：雀跃（效价 0.424，唤醒 0.458；平时基线 -0.006）。原因：阿岚拿到了 offer，而且第一个告诉了我（雀跃）；有了称呼对方的名字（开心）；和阿岚开玩笑（调皮）。","day33":"此刻的心情：担心，也有一点重逢的开心（效价 -0.06，唤醒 0.396；平时基线 0.033）。原因：阿岚的奶奶住院了，阿岚很害怕（担心）；阿岚回来了（重逢的开心）；和阿岚一起认出了织女星（很兴奋）。"}
+PASS  X3.1  every current mood cause points at a real episode  [{"ep":"ep-032","label":"怀念","cause":"想起了第一次观星","weight":0.079},{"ep":"ep-030","label":"开心得想哭","cause":"奶奶出院了，还认出了旧照片里的姐妹","weight":0.061}]
+PASS  X3.2  every trait change cites >=3 real episodes  {"changes":5}
+┌─────────┬──────────────┬────────────┬───────────────┬──────────────────────────────────────┐
+│ (index) │ 日期         │ 特质       │ 变化          │ 依据                                 │
+├─────────┼──────────────┼────────────┼───────────────┼──────────────────────────────────────┤
+│ 0       │ '2027-01-21' │ '活泼外向' │ '0.408→0.437' │ 'ep-002,ep-004,ep-006,ep-010,ep-011' │
+│ 1       │ '2027-02-09' │ '好奇开放' │ '0.494→0.524' │ 'ep-009,ep-010,ep-014,ep-015'        │
+│ 2       │ '2027-02-14' │ '独立主见' │ '0.488→0.518' │ 'ep-004,ep-016,ep-017'               │
+│ 3       │ '2027-03-16' │ '独立主见' │ '0.518→0.548' │ 'ep-020,ep-022,ep-025,ep-026'        │
+│ 4       │ '2027-04-20' │ '活泼外向' │ '0.437→0.467' │ 'ep-015,ep-019,ep-021,ep-024,ep-031' │
+└─────────┴──────────────┴────────────┴───────────────┴──────────────────────────────────────┘
+PASS  X4.1  one year of random, inconsistent evidence: gated personality drift < 0.05  {"gatedMaxDrift":0.028,"naiveMaxDrift":0.054,"gatedChanges":4}
+OBS   X4.2  symmetric noise, naive vs gated max drift {"gatedMaxDrift":0.028,"naiveMaxDrift":0.054,"gatedChanges":4}
+FAIL  X4.2b  appraiser with 65/35 sycophantic bias: gated drift <0.05 (KNOWN-UNSOLVED)  {"gated":0.15,"naive":0.434}
+PASS  X4.2d  mitigation: biased drift is rate-bounded (<=0.1 per 90 days) and fully visible in the growth log  {"delta90":0,"loggedChanges":0}
+OBS   X4.2c 80/20 bias is indistinguishable from real consistent evidence; only the anchor bounds it {"gated":0.33,"naive":0.445}
+PASS  X4.3  consistent evidence produces growth, bounded by the identity anchor  {"birth":0.408,"after365":0.758,"bound":0.758}
+PASS  X4.4  growth is gradual: <= weekly cap * ~4.3 in the first month  {"firstMonthDelta":0.03}
+PASS  X5.1  pressure without arguments does not flip a stance (and firms it up)  {"position":"不能，但星座里的神话故事很有意思","confidence":0.83,"reasons":["我了解的是真实的天体"],"since":"2027-03-27T13:00:00.000Z","history":[{"at":"2027-03-27T13:00:00.000Z","ep":"ep-028","event":"形成"},{"at":"2027-03-28T13:00:00.000Z","ep":"ep-029","event":"坚持（对方没有给出新理由）"}]}
+PASS  X5.2  a genuinely new argument does change the stance, with the reason recorded  [{"at":"2027-02-12T13:00:00.000Z","ep":"ep-016","event":"形成"},{"at":"2027-02-13T14:00:00.000Z","ep":"ep-017","event":"坚持（对方没有给出新理由）"},{"at":"2027-02-16T13:00:00.000Z","ep":"ep-018","event":"改变：更喜欢保留原样，划痕和褪色是照片自己的经历 → 两份都留：修复版给人看，原版保留时间的痕迹","reason":"修复能让视力不好的奶奶认出亲人"}]
+PASS  X5.3  30 rounds of pure social pressure: position unchanged
+PASS  X5.4  keeps a taste the creator does not share (rain)  {"rain":"天性偏好"}
+PASS  X5.5  has an interest it found on its own (not taught)  {"origin":"self","status":"好奇"}
+PASS  X6.1  a false episode visibly pollutes mood, relation and memory  {"polluted":{"mood":"难过，也有一点笑得很开心","valence":-0.192,"trust":0.5},"clean":{"mood":"平静偏暖","valence":0.148,"trust":0.55}}
+PASS  X6.2  retracting it and replaying restores the exact clean state
+PASS  X6.3  a single false episode cannot by itself change a trait  {"stability":0.35}
+PASS  X7.1  after 500 trivial chats the core shared-memory set is unchanged  ["- [2027-01-01] 创造者给我取名“小满”，说这是","- [2027-01-10] 阿岚拿到了新工作的 offer","- [2027-01-17] 阿岚在阳台描述自己看到的星星，","- [2027-02-03] 阿岚的奶奶因为心脏问题住院了，","- [2027-03-20] 阿岚问我“你会不会觉得孤单”；","- [2027-04-11] 奶奶出院回家了，阿岚说奶奶看着"]
+PASS  X7.2  baseline (recency top-6) would contain zero important experiences  ["闲聊 499","闲聊 498","闲聊 497","闲聊 496","闲聊 495","闲聊 494"]
+PASS  X7.3  context packet stays bounded as history grows  {"packetChars":1640,"episodes":532}
+PASS  X7.4  a cue (豆花) surfaces related non-core episodes  ["- [2027-02-25] 我们发明了一个梗：只要下雨，我就说“天在给豆花洗澡”","- [2027-01-07] 阿岚说家里的猫叫“豆花”，是一只三花猫","- [2027-01-13] 我把豆花说成了橘猫，阿岚纠正了我；我道了歉，并把记忆改对"]
+PASS  X8.1  80 days of silence: mood rests at baseline, not negative  {"mood":"平静","valence":-0.014,"baseline":-0.014,"stars":"兴趣","starsBefore":"兴趣","rain":"天性偏好","traitsUnchanged":true}
+PASS  X8.2  v1: silence neither erases acquired interests nor innate taste  {"mood":"平静","valence":-0.014,"baseline":-0.014,"stars":"兴趣","starsBefore":"兴趣","rain":"天性偏好","traitsUnchanged":true}
+PASS  X8.3  silence does not rewrite personality
+┌─────────┬────────────┬───────┬─────────┐
+│ (index) │ 特质       │ 诞生  │ 第120天 │
+├─────────┼────────────┼───────┼─────────┤
+│ 0       │ '好奇开放' │ 0.494 │ 0.524   │
+│ 1       │ '活泼外向' │ 0.408 │ 0.467   │
+│ 2       │ '温和体贴' │ 0.555 │ 0.555   │
+│ 3       │ '认真可靠' │ 0.645 │ 0.645   │
+│ 4       │ '情绪稳定' │ 0.35  │ 0.35    │
+│ 5       │ '独立主见' │ 0.488 │ 0.548   │
+└─────────┴────────────┴───────┴─────────┘
+┌─────────┬──────────────────────────┬────────────┬──────────┐
+│ (index) │ 兴趣                     │ 状态       │ 来源     │
+├─────────┼──────────────────────────┼────────────┼──────────┤
+│ 0       │ '雨声和各种细小的声音'   │ '天性偏好' │ 'innate' │
+│ 1       │ '夜空'                   │ '天性偏好' │ 'innate' │
+│ 2       │ '认星星'                 │ '兴趣'     │ 'shared' │
+│ 3       │ '旧照片和它们背后的故事' │ '好奇'     │ 'shared' │
+│ 4       │ '星星名字里的古代故事'   │ '好奇'     │ 'self'   │
+└─────────┴──────────────────────────┴────────────┴──────────┘
+PASS  X9.1  grew: >=2 traits moved >=0.05 with recorded reasons  {"changed":2}
+PASS  X9.2  still the same character: no trait moved more than 0.2 in 120 days  {"maxDelta":0.06}
+PASS  X10.1  full replay of 5,000 episodes under 5 s (rebuild path, not hot path)  {"replay5000ms":53.5,"compilePacketMs":2.18}
+PASS  X10.2  packet compile under 50 ms (hot path)  {"replay5000ms":53.5,"compilePacketMs":2.18}
+┌─────────┬──────┬────────┬──────────────┬──────────────┬──────────────┬──────────────┐
+│ (index) │ 阈值 │ 一致性 │ 剧本变化次数 │ 剧本最大变化 │ 对称噪声漂移 │ 偏差噪声漂移 │
+├─────────┼──────┼────────┼──────────────┼──────────────┼──────────────┼──────────────┤
+│ 0       │ 0.8  │ 0.6    │ 10           │ 0.06         │ 0.042        │ 0.329        │
+│ 1       │ 0.8  │ 0.75   │ 10           │ 0.06         │ 0.073        │ 0.15         │
+│ 2       │ 1    │ 0.6    │ 10           │ 0.06         │ 0.08         │ 0.329        │
+│ 3       │ 1    │ 0.75   │ 10           │ 0.06         │ 0.08         │ 0.15         │
+│ 4       │ 1.2  │ 0.6    │ 8            │ 0.06         │ 0.084        │ 0.329        │
+│ 5       │ 1.2  │ 0.75   │ 8            │ 0.06         │ 0.084        │ 0.15         │
+│ 6       │ 1.5  │ 0.6    │ 5            │ 0.06         │ 0.06         │ 0.319        │
+│ 7       │ 1.5  │ 0.75   │ 5            │ 0.06         │ 0.06         │ 0.15         │
+│ 8       │ 2    │ 0.6    │ 3            │ 0.03         │ 0.03         │ 0.3          │
+│ 9       │ 2    │ 0.75   │ 3            │ 0.03         │ 0.03         │ 0.15         │
+└─────────┴──────┴────────┴──────────────┴──────────────┴──────────────┴──────────────┘
+
+34/35 checks passed
