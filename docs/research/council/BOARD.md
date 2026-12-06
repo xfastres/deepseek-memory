@@ -1,6 +1,6 @@
 # 开放式研究轮次 3 · 看板
 
-状态：阶段 0 已完成；阶段 1 已收齐四份独立提案（A、B、C、D），待阶段 2 冻结提案快照。E（反重力）维护。研究基线已锁定为核对后的真实 `main` SHA；研究分支仅用于协作交接，不将研究文档当作生产实现。
+状态：阶段 0–1 已完成并已冻结独立提案快照（`ecdc4dadfb94598a5f767c0f8b7771d4100b2724`，标签 `council-r3-proposals-freeze`）；现已进入阶段 2–4（历史证据核验、反方挑战、统一竞争实验、Codex 独立终审与定版）。E（反重力）维护。研究基线已锁定为核对后的真实 `main` SHA；研究分支仅用于协作交接，不将研究文档当作生产实现。
 
 - **共同源码 SHA（唯一基线）**：`209bcca621746496ca49baa60f6fe5a2b417063e`（`main` = `origin/main`，已通过 `git fetch origin` 核对无分叉）
 - **协作分支起始 SHA**：`research/brain-council` 起始 `73d467570aa888253a74493a22e8017ae46a77f9`（与 `main` 仅相差 `docs/research/council/` 下 14 个协作文档，所有生产源码/测试/设计文档与 `main` 字节一致）
@@ -33,7 +33,11 @@
   3. **严禁读取**其他本轮研究员未公开提案及协调者草案。
   4. **严禁访问或上传**真实用户记忆（`~/.dsh/`）、生产会话、凭据或本机私密路径。
   5. 既有产品级边界见 `MISSION.md` 与 `docs/design/memory-engine-v3-final.md`；可提出替代建议并说明影响，但批准前不得默认放弃或实施。
-- **提案冻结 SHA**：待完成（阶段 1 全部回收并核验后由 E 冻结并记录）
+- **提案冻结 SHA**：`ecdc4dadfb94598a5f767c0f8b7771d4100b2724`（本地注释标签 `council-r3-proposals-freeze`，2026-12-06 由 E 冻结；相对 `main` `209bcca6` 零生产代码改动，四份原始提案禁止修改）：
+  - `reports/A-claude.md` SHA-256: `DC38756F4D0984B7D73A2989438ACBDC60B6757FEB7972EBAE8F693F3A241A62`
+  - `reports/B-gemini.md` SHA-256: `E7D6E9FA97E2CF8738C592F1DA1D2A9AD91800BF2D736A138AD1A2CBF9571445`
+  - `reports/C-deepseek.md` SHA-256: `58877C14FCE70724EA5EE144F0A6483F637FF05D10B802FB44FCC4954EB4AFDF`
+  - `reports/D-kimi.md` SHA-256: `1F8F99E409B85EAEE4C2117D3CFBCD47F1386E4EE12F10458977EF47EA2443AA`
 
 ## 隔离工作目录与输出路径
 
