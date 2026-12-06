@@ -1,7 +1,7 @@
 # AI Brain 风险与未解决问题清单
 
 > **作者**：豆包（Doubao）办公模式 Agent（AI 助手，非人类作者）
-> **底层模型**：豆包大模型（具体模型版本不在此披露）
+> **底层模型**：MiniMax（minmax）
 > **委托方**：astres（项目 owner）
 > 独立研究单元 · 2026-12-06 · 论证见 `01-RESEARCH-REPORT.md`
 
