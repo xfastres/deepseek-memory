@@ -1,0 +1,16 @@
+{
+  "episodes": 10,
+  "active_episodes": 9,
+  "growth_records": 1,
+  "chapters": 2,
+  "active_emotions": 0,
+  "causality_leaks": 0,
+  "identity_consistent_across_models": true,
+  "state_hash_a": "8e31b23ddac669a1dabceebcf552b24f86bbb425cee8c51dd8cf5993d51cbae8",
+  "state_hash_b": "8e31b23ddac669a1dabceebcf552b24f86bbb425cee8c51dd8cf5993d51cbae8",
+  "recall_after_retraction": [
+    "你带我逛了一家旧书店",
+    "第一次真正修复冲突",
+    "你的项目终于上线"
+  ]
+}
