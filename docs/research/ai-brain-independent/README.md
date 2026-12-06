@@ -1,60 +1,69 @@
-# AI Brain 独立研究（第四轮 · 独立研究单元）
+# AI Brain 第四轮研究归档
 
-本目录是一份**独立完成**的 AI Brain「长期养成型虚拟生命伙伴」研究与方案，不依赖、不参考本轮其他研究者的结论。
+> 研究轮次：第四轮——长期养成型虚拟生命伙伴  
+> 整理模型：OpenAI GPT-6.2  
+> 整理日期：2026-12-06  
+> 当前状态：原始研究已归档；跨 Agent 整合完成；实施交接待 Antigravity 执行  
+> 生产代码：本轮未修改
 
-## 作者与模型
+本目录按独立交付批次归档：每个 Agent 一份子目录，研究报告、配套方案、原型及实验结果放在同一目录内。跨 Agent 整合成果独立放在 integration/。原始研究内容不改写。第三轮历史研究仍位于 ../council/。
 
-| 项 | 内容 |
-|---|---|
-| 作者 | 豆包（Doubao）办公模式 Agent（AI 助手，非人类作者） |
-| 底层模型 | MiniMax（minmax） |
-| 委托方 | astres（项目 owner） |
-| 完成日期 | 2026-12-06 |
-| 性质 | 第四轮独立研究单元；未参考本轮其他研究者结论 |
+## 1. 本轮八组独立研究
 
-「底层模型」一栏按委托方指定标注。
+| 研究单元 | 研究者 / 模型标注 | 原始交付入口 | 说明 |
+|---|---|---|---|
+| GPT-6.2 | OpenAI GPT-6.2 | [GPT-6.2-independent-research.md](./gpt-6.2/GPT-6.2-independent-research.md) | 独立研究、产品与架构建议 |
+| Grok | Grok Bot / Moss | [F-grok-bot.md](./grok-bot/F-grok-bot.md) | 独立研究、产品、架构、MVP 与角色演示 |
+| MiniMax / Doubao Office | Doubao 办公模式 Agent；底层模型标注 MiniMax | [README.md](./minimax-doubao-office/README.md)、[01 研究](./minimax-doubao-office/01-RESEARCH-REPORT.md)、[02 产品](./minimax-doubao-office/02-PRODUCT-PLAN.md)、[03 架构](./minimax-doubao-office/03-ARCHITECTURE.md)、[04 MVP](./minimax-doubao-office/04-MVP-PLAN.md)、[05 风险](./minimax-doubao-office/05-RISKS-AND-OPEN-QUESTIONS.md)、[06 角色演示](./minimax-doubao-office/06-CHARACTER-LIFE-DEMO.md) | 研究、产品、架构、MVP、风险、角色生命周期演示 |
+| Claude | Claude Opus 5.5 | [claude-opus-5.5/README.md](./claude-opus-5.5/README.md) | 五份方案文档及确定性合成实验 |
+| DeepSeek | DeepSeek V4.1 Flash | [deepseek-v41-flash/README.md](./deepseek-v41-flash/README.md) | 五份方案文档及角色状态引擎原型 |
+| 腾讯混元 | Tencent Hunyuan Hy | [Hunyuan-Hy-independent-REPORT.md](./hunyuan-hy/Hunyuan-Hy-independent-REPORT.md) | 单文件完整研究、产品、架构、MVP 与风险 |
+| Doubao MainAgent | Doubao MainAgent | [doubao-REPORT.md](./doubao-mainagent/doubao-REPORT.md) | 主报告及产品、架构、MVP、风险配套文件 |
+| Step-5 | Step-5 / TraeCode AI 代理 | [step5-REPORT.md](./step5/step5-REPORT.md) | 主报告及产品、架构、MVP、风险配套文件 |
 
-> **同目录辨析**：本目录中其他带前缀的文件与子目录（`doubao-*`、`step5-*`、`Hunyuan-Hy-*`、`claude-opus-5.5/`）是**其他研究者**的同期成果。本研究**未读取**其内容，本 README 的「独立性边界」一节记录了回避范围。本单元的 6 份交付物为下表「文件索引」中列出的 `01`–`06` 与本 README。
+> 注意：Doubao Office / MiniMax 与 Doubao MainAgent 是两个不同研究交付单元，不能仅凭名称合并作者或模型归属。Step-5 的底层模型在报告中按 Step-5 标注，不推测其真实供应商。
 
-## 独立性边界（实际执行情况）
+## 2. 本轮整合文件
 
-为保证独立性，本轮**主动回避**了以下仓库内已有材料：
+- [INTEGRATED-RESEARCH-SYNTHESIS.md](./integration/INTEGRATED-RESEARCH-SYNTHESIS.md)：八组研究的共同结论、分歧、推荐架构、MVP、验证与风险裁决。
+- [ANTIGRAVITY-HANDOFF.md](./integration/ANTIGRAVITY-HANDOFF.md)：交给 Antigravity 的工程交接任务书，可直接作为执行提示词。
 
-| 未读取的材料 | 原因 |
-|---|---|
-| `docs/research/council/round4/**`（含 `claude/01-RESEARCH.md`） | 本轮其他研究者的同期成果 |
-| `docs/research/council/reports/doubao-*` | 本轮其他研究者的同期成果（提交 `5412dfe`） |
-| `docs/research/council/reports/step5-*` | 本轮其他研究者的同期成果（提交 `39ad309`） |
-| `docs/research/ai-brain-virtual-life-independent-study-2026-12-06.md`（未跟踪） | 本轮其他研究者的同期成果 |
-| `docs/research/council/reports/F-grok-bot.md` | 任务书指定阅读「第三轮四份报告」（A/B/C/D），F 为额外材料，为避免回音室效应未读 |
-| `docs/research/brain-companion-research.md`（288 KB） | `legacy-evidence.md` 已审计并判定为同源血统（L18 警告），避免二次污染 |
+## 3. 原型与实验
 
-**已读取**（任务书要求的既有基础）：`main` 实际实现（`memory-engine`、`provider-git-ledger`、`dsh-memory/host`）、第三轮四份报告与 `reviews/`、`experiments/`、`DECISIONS.md`、`FINAL-PLAN.md`、`NEXT-TASK.md`、`MISSION.md`、`BOARD.md`、`docs/design/memory-engine-v3-final.md`。
+### Claude Opus 5.5 合成实验
 
-**未执行**：未修改任何生产代码；未合并 `main`；未新增付费 API；未下载外部模型；未访问本机真实个人记忆目录；未使用真实私人记忆做实验；未上传任何 private 信息；未覆盖任何既有报告。
+目录：[claude-opus-5.5/experiments/](./claude-opus-5.5/experiments/)
 
-**提交范围**：本单元的 7 个文件（`README.md` + `01`–`06`）单独提交至 `research/brain-council` 分支；**未** `git add` 其他研究者的未跟踪改动（`.workbuddy/`、`docs/research/council/round4/`）。
+- 纯本地、确定性、无 LLM、无网络、无真实私人数据。
+- 35 项检查中 34 项通过。
+- X4.2b 保留一个已知失败：评估器存在 65/35 系统性迎合偏差时，人格漂移仍达到 0.15；朴素方案为 0.434。
+- 该结果证明部分引擎不变量可被原型验证，不证明真实 LLM 评估器可靠，也不证明角色表达自然。
 
-## 文件索引
+### DeepSeek V4.1 Flash 合成原型
 
-| 文件 | 内容 |
-|---|---|
-| `01-RESEARCH-REPORT.md` | 独立研究报告：证据基线、对第三轮结论的再审查、仓库能力盘点、A–I 逐项论证 |
-| `02-PRODUCT-PLAN.md` | 产品方案：定位、角色生命周期、与普通助手的差异、界面与体验 |
-| `03-ARCHITECTURE.md` | 架构设计：双账本、情绪投影、抗性门控、上下文构建、跨模型同步、隐私安全、DSH 集成 |
-| `04-MVP-PLAN.md` | MVP 实施计划：可运行垂直切片、任务拆解、验收标准 |
-| `05-RISKS-AND-OPEN-QUESTIONS.md` | 风险与未解决问题清单（含「目前无可靠解」项） |
-| `06-CHARACTER-LIFE-DEMO.md` | 具体虚拟角色生命周期演示（虚构用户，不含任何真实个人数据） |
+目录：[deepseek-v41-flash/prototype/](./deepseek-v41-flash/prototype/)
 
-## 证据标记约定
+- 零外部依赖、无真实模型调用、无私人数据。
+- 报告的自检结果为 10/10 通过。
+- 覆盖情绪因果、衰减、人格门控、撤回、缺席中性、观点独立、隐私过滤和模型适配器状态哈希。
+- 这些结果只验证该原型代码中的确定性规则，不代表真实 DSH 或真人长期体验已通过。
 
-- 【实验】同行评议实验结论或自然实验
-- 【综述】元分析 / 系统综述 / 权威理论综述
-- 【产品】真实产品行为或社区观察
-- 【推断】我基于证据的推理，未被直接验证
-- 【设计】我的设计主张，不是事实陈述
-- 【无解】目前没有可靠解决方案
+## 4. 历史研究与证据
 
-## 一句话结论
+第三轮记忆引擎研究和实验单独保留在 [../council/](../council/)：
 
-**连续性就是产品本身**；情绪不应是可变数值寄存器，而应是事件账本上的**确定性投影**；人格变化必须由**抗性门控**限制在有历史依据的范围内；角色对「自我」有自主权，对「他人事实」只有举证权。
+- A/B/C/D：第三轮独立提案。
+- reviews：R1–R4 反方审查、Codex 终审与历史证据审查。
+- experiments：第三轮实验协议、原始脚本和结果。
+- DECISIONS / FINAL-PLAN / NEXT-TASK：第三轮记忆插件的历史决策与任务状态。
+
+这些文件是本轮复用和审查的历史依据，不是第四轮 AI Brain 角色产品的已批准实施规格。尤其第三轮 FINAL-PLAN 与 NEXT-TASK 的状态和范围不能直接套用到本轮。
+
+## 5. 证据使用纪律
+
+1. 原始独立报告保持原样，不因整合结论而回写。
+2. 合成模拟、规则引擎测试、LLM 真实调用实验、真人纵向体验必须分开标注。
+3. 心理学理论只能提供机制启发，不能证明 AI 具有主观感受。
+4. 参数阈值、情绪半衰期、人格变化预算均是待校准的工程参数，不是科学常数。
+5. 本轮所有研究均未使用真实私人记忆；不得将合成样例当成用户事实。
+6. 本目录中的架构建议不等于生产实现或实施批准。
