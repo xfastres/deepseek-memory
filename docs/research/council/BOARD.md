@@ -16,4 +16,6 @@
 | D | 豆包工作任务 Agent / Kimi K3.1 Pro；不可用时选 Qwen 4 Max | reports/D-kimi.md | 待启动 |
 | E | Antigravity | DECISIONS.md / FINAL-PLAN.md / NEXT-TASK.md | 待启动 |
 
-旧报告归档不作为输入；本轮没有预先指定算法、模块或技术路线。独立阶段不读取其他提案。公开后记录实际挑战者及实验，不强求共识。
+阶段 0–1 不读旧报告及其他提案，不预设算法、模块或技术路线。提案冻结后仅引入 dsh-memory-v3-research.md、brain-companion-research.md 作为待核验的补充证据。其他旧报告继续归档。公开后记录实际挑战者及实验，不强求共识。
+
+两份历史 Gemini 报告引入状态：未引入（提案冻结后由 E 更新）。核验结果：reviews/legacy-evidence.md（待生成）。
