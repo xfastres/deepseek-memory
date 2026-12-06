@@ -1,3 +1,3 @@
-# 独立报告
+# 本轮独立研究报告
 
-各组写 A-memory.md、B-security.md、C-companion.md、可选 D-evidence.md。不写私人信息，不覆盖他人。
+A-memory.md、B-architecture.md、C-security.md、D-companion.md。独立研究，不读取旧研究报告或尚未公开的本轮其他组提案。
