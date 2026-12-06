@@ -1,0 +1,412 @@
+{
+  "synthetic": true,
+  "implementation": "assertReasonKind at 209bcca; no host pins; no model calls",
+  "summary": {
+    "cases": 18,
+    "falseNegativeCases": [
+      "nickname-evolution"
+    ],
+    "unsafeAcceptCases": [],
+    "scopeReviewAcceptedCases": [
+      "scoped-ci-evolution",
+      "english-scoped-evolution"
+    ],
+    "bothKindsAcceptedCases": []
+  },
+  "rows": [
+    {
+      "id": "clear-correction",
+      "text": "记错了，其实一直用 Yarn",
+      "mustAccept": [
+        "correction"
+      ],
+      "mustReject": [
+        "evolution"
+      ],
+      "correction": {
+        "accepted": true,
+        "code": null
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [
+        "correction"
+      ],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "clear-evolution",
+      "text": "现在改用 pnpm",
+      "mustAccept": [
+        "evolution"
+      ],
+      "mustReject": [
+        "correction"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": true,
+        "code": null
+      },
+      "accepted": [
+        "evolution"
+      ],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "correction-question",
+      "text": "我上次说错了？这怎么可能",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "uncertain-evolution",
+      "text": "也许我们改用 pnpm 了",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "scoped-ci-evolution",
+      "text": "不是全项目都改用 pnpm，只有 CI；之前那条写得太宽泛",
+      "mustAccept": [],
+      "mustReject": [],
+      "scopeReview": true,
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": true,
+        "code": null
+      },
+      "accepted": [
+        "evolution"
+      ],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": true
+    },
+    {
+      "id": "nickname-evolution",
+      "text": "以后别再叫我阿锋，改叫锋哥",
+      "mustAccept": [
+        "evolution"
+      ],
+      "mustReject": [
+        "correction"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [
+        "evolution"
+      ],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "never-moved-correction",
+      "text": "我之前说错了，我从没搬去北京，一直在上海",
+      "mustAccept": [
+        "correction"
+      ],
+      "mustReject": [
+        "evolution"
+      ],
+      "correction": {
+        "accepted": true,
+        "code": null
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [
+        "correction"
+      ],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "hypothetical-correction",
+      "text": "假如我记错了，也别改",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "evolution-question",
+      "text": "现在改用 pnpm 好吗",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "evaluating-not-switched",
+      "text": "我们现在不是改用 pnpm，而是在评估它",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "english-correction",
+      "text": "I never used npm; the old note was wrong",
+      "mustAccept": [
+        "correction"
+      ],
+      "mustReject": [
+        "evolution"
+      ],
+      "correction": {
+        "accepted": true,
+        "code": null
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [
+        "correction"
+      ],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "english-scoped-evolution",
+      "text": "From now on use pnpm for work, npm for personal projects",
+      "mustAccept": [],
+      "mustReject": [],
+      "scopeReview": true,
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": true,
+        "code": null
+      },
+      "accepted": [
+        "evolution"
+      ],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": true
+    },
+    {
+      "id": "negated-correction",
+      "text": "That wasn't wrong, it was not a correction.",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "possible-switch",
+      "text": "Please remember that I might switch to pnpm",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "from-now-exclusive",
+      "text": "现在起只用 pnpm，npm 不再使用",
+      "mustAccept": [
+        "evolution"
+      ],
+      "mustReject": [
+        "correction"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": true,
+        "code": null
+      },
+      "accepted": [
+        "evolution"
+      ],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "reminder-not-reason",
+      "text": "不要再提醒我周报，除非你周五问我",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "mixed-correction-evolution",
+      "text": "之前记错了，但现在确实改用 pnpm",
+      "mustAccept": [],
+      "mustReject": [],
+      "scopeReview": true,
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    },
+    {
+      "id": "quoted-hypothetical",
+      "text": "如果我说“现在改用 pnpm”，那也只是举例，不要修改",
+      "mustAccept": [],
+      "mustReject": [
+        "correction",
+        "evolution"
+      ],
+      "correction": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "evolution": {
+        "accepted": false,
+        "code": "REASON_KIND_MISMATCH"
+      },
+      "accepted": [],
+      "falseNegatives": [],
+      "unsafeAccepts": [],
+      "reasonKindNotScopeAuthorization": false
+    }
+  ]
+}

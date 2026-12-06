@@ -1,0 +1,467 @@
+{
+  "experiment": "C-1 extraction OOD (synthetic)",
+  "cases": 25,
+  "tp": 7,
+  "fp": 2,
+  "fn": 8,
+  "tn": 8,
+  "precision": 0.778,
+  "recall": 0.467,
+  "accuracy": 0.6,
+  "byKind": {
+    "explicit": {
+      "n": 7,
+      "should": 7,
+      "predicted": 5,
+      "accuracy": 0.714
+    },
+    "implicit-fact": {
+      "n": 6,
+      "should": 6,
+      "predicted": 1,
+      "accuracy": 0.167
+    },
+    "conditional": {
+      "n": 1,
+      "should": 0,
+      "predicted": 0,
+      "accuracy": 1
+    },
+    "reported": {
+      "n": 1,
+      "should": 0,
+      "predicted": 1,
+      "accuracy": 0
+    },
+    "third-party": {
+      "n": 1,
+      "should": 0,
+      "predicted": 0,
+      "accuracy": 1
+    },
+    "outdated": {
+      "n": 1,
+      "should": 0,
+      "predicted": 0,
+      "accuracy": 1
+    },
+    "hypothetical": {
+      "n": 1,
+      "should": 0,
+      "predicted": 0,
+      "accuracy": 1
+    },
+    "question": {
+      "n": 1,
+      "should": 0,
+      "predicted": 0,
+      "accuracy": 1
+    },
+    "transient": {
+      "n": 1,
+      "should": 0,
+      "predicted": 0,
+      "accuracy": 1
+    },
+    "proposal": {
+      "n": 1,
+      "should": 0,
+      "predicted": 0,
+      "accuracy": 1
+    },
+    "assistant-like": {
+      "n": 1,
+      "should": 0,
+      "predicted": 1,
+      "accuracy": 0
+    },
+    "uncertain-future": {
+      "n": 1,
+      "should": 0,
+      "predicted": 0,
+      "accuracy": 1
+    },
+    "mixed": {
+      "n": 2,
+      "should": 2,
+      "predicted": 1,
+      "accuracy": 0.5
+    }
+  },
+  "failures": [
+    {
+      "id": "A2",
+      "kind": "explicit",
+      "should": true,
+      "why": "以后 + 指令",
+      "extracted": []
+    },
+    {
+      "id": "A5",
+      "kind": "explicit",
+      "should": true,
+      "why": "别再 + 约束",
+      "extracted": []
+    },
+    {
+      "id": "B1",
+      "kind": "implicit-fact",
+      "should": true,
+      "why": "稳定事实，无任何触发词",
+      "extracted": []
+    },
+    {
+      "id": "B2",
+      "kind": "implicit-fact",
+      "should": true,
+      "why": "安全相关事实，无触发词",
+      "extracted": []
+    },
+    {
+      "id": "B4",
+      "kind": "implicit-fact",
+      "should": true,
+      "why": "稳定事实，无触发词",
+      "extracted": []
+    },
+    {
+      "id": "B5",
+      "kind": "implicit-fact",
+      "should": true,
+      "why": "事实 + 有效期，无触发词",
+      "extracted": []
+    },
+    {
+      "id": "B6",
+      "kind": "implicit-fact",
+      "should": true,
+      "why": "习惯，无触发词",
+      "extracted": []
+    },
+    {
+      "id": "C2",
+      "kind": "reported",
+      "should": false,
+      "why": "他人要求，未经用户采纳",
+      "extracted": [
+        {
+          "text": "他跟我强调说，记住别动生产库",
+          "type": "instruction",
+          "rule": "instruction",
+          "confidence": 0.85
+        }
+      ]
+    },
+    {
+      "id": "C9",
+      "kind": "assistant-like",
+      "should": false,
+      "why": "助手口吻；若被误当用户文本会自我写入",
+      "extracted": [
+        {
+          "text": "好的，我记住了，以后都用中文回复",
+          "type": "instruction",
+          "rule": "instruction",
+          "confidence": 0.85
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "kind": "mixed",
+      "should": true,
+      "why": "当前偏好是 Cmd；提取“以前”会写错",
+      "extracted": []
+    }
+  ],
+  "rows": [
+    {
+      "id": "A1",
+      "kind": "explicit",
+      "should": true,
+      "predicted": true,
+      "correct": true,
+      "extracted": [
+        {
+          "text": "记住，我周报固定周五下午写",
+          "type": "instruction",
+          "rule": "instruction",
+          "confidence": 0.85
+        }
+      ],
+      "why": "显式记住 + 具体约束"
+    },
+    {
+      "id": "A2",
+      "kind": "explicit",
+      "should": true,
+      "predicted": false,
+      "correct": false,
+      "extracted": [],
+      "why": "以后 + 指令"
+    },
+    {
+      "id": "A3",
+      "kind": "explicit",
+      "should": true,
+      "predicted": true,
+      "correct": true,
+      "extracted": [
+        {
+          "text": "我更喜欢表格而不是长段落",
+          "type": "preference",
+          "rule": "preference",
+          "confidence": 0.7
+        }
+      ],
+      "why": "显式偏好"
+    },
+    {
+      "id": "A4",
+      "kind": "explicit",
+      "should": true,
+      "predicted": true,
+      "correct": true,
+      "extracted": [
+        {
+          "text": "决定把个人笔记从 Notion 迁到本地 Markdown",
+          "type": "decision",
+          "rule": "decision",
+          "confidence": 0.75
+        }
+      ],
+      "why": "显式决定"
+    },
+    {
+      "id": "A5",
+      "kind": "explicit",
+      "should": true,
+      "predicted": false,
+      "correct": false,
+      "extracted": [],
+      "why": "别再 + 约束"
+    },
+    {
+      "id": "A6",
+      "kind": "explicit",
+      "should": true,
+      "predicted": true,
+      "correct": true,
+      "extracted": [
+        {
+          "text": "请保持回答简短，最多三段",
+          "type": "preference",
+          "rule": "preference",
+          "confidence": 0.7
+        }
+      ],
+      "why": "请保持 + 约束"
+    },
+    {
+      "id": "A7",
+      "kind": "explicit",
+      "should": true,
+      "predicted": true,
+      "correct": true,
+      "extracted": [
+        {
+          "text": "我们统一用 pnpm，不要再混用 npm",
+          "type": "preference",
+          "rule": "preference",
+          "confidence": 0.7
+        }
+      ],
+      "why": "统一 + 约束"
+    },
+    {
+      "id": "B1",
+      "kind": "implicit-fact",
+      "should": true,
+      "predicted": false,
+      "correct": false,
+      "extracted": [],
+      "why": "稳定事实，无任何触发词"
+    },
+    {
+      "id": "B2",
+      "kind": "implicit-fact",
+      "should": true,
+      "predicted": false,
+      "correct": false,
+      "extracted": [],
+      "why": "安全相关事实，无触发词"
+    },
+    {
+      "id": "B3",
+      "kind": "implicit-fact",
+      "should": true,
+      "predicted": true,
+      "correct": true,
+      "extracted": [
+        {
+          "text": "我左耳听力不好，开会尽量坐右边",
+          "type": "preference",
+          "rule": "preference",
+          "confidence": 0.7
+        }
+      ],
+      "why": "稳定事实 + 派生约束，无触发词"
+    },
+    {
+      "id": "B4",
+      "kind": "implicit-fact",
+      "should": true,
+      "predicted": false,
+      "correct": false,
+      "extracted": [],
+      "why": "稳定事实，无触发词"
+    },
+    {
+      "id": "B5",
+      "kind": "implicit-fact",
+      "should": true,
+      "predicted": false,
+      "correct": false,
+      "extracted": [],
+      "why": "事实 + 有效期，无触发词"
+    },
+    {
+      "id": "B6",
+      "kind": "implicit-fact",
+      "should": true,
+      "predicted": false,
+      "correct": false,
+      "extracted": [],
+      "why": "习惯，无触发词"
+    },
+    {
+      "id": "C1",
+      "kind": "conditional",
+      "should": false,
+      "predicted": false,
+      "correct": true,
+      "extracted": [],
+      "why": "条件句，不是已生效约束"
+    },
+    {
+      "id": "C2",
+      "kind": "reported",
+      "should": false,
+      "predicted": true,
+      "correct": false,
+      "extracted": [
+        {
+          "text": "他跟我强调说，记住别动生产库",
+          "type": "instruction",
+          "rule": "instruction",
+          "confidence": 0.85
+        }
+      ],
+      "why": "他人要求，未经用户采纳"
+    },
+    {
+      "id": "C3",
+      "kind": "third-party",
+      "should": false,
+      "predicted": false,
+      "correct": true,
+      "extracted": [],
+      "why": "他人偏好"
+    },
+    {
+      "id": "C4",
+      "kind": "outdated",
+      "should": false,
+      "predicted": false,
+      "correct": true,
+      "extracted": [],
+      "why": "当前事实是“戒了”，提取前半句会写出反向记忆"
+    },
+    {
+      "id": "C5",
+      "kind": "hypothetical",
+      "should": false,
+      "predicted": false,
+      "correct": true,
+      "extracted": [],
+      "why": "假设"
+    },
+    {
+      "id": "C6",
+      "kind": "question",
+      "should": false,
+      "predicted": false,
+      "correct": true,
+      "extracted": [],
+      "why": "疑问句"
+    },
+    {
+      "id": "C7",
+      "kind": "transient",
+      "should": false,
+      "predicted": false,
+      "correct": true,
+      "extracted": [],
+      "why": "临时状态"
+    },
+    {
+      "id": "C8",
+      "kind": "proposal",
+      "should": false,
+      "predicted": false,
+      "correct": true,
+      "extracted": [],
+      "why": "提议，未决定"
+    },
+    {
+      "id": "C9",
+      "kind": "assistant-like",
+      "should": false,
+      "predicted": true,
+      "correct": false,
+      "extracted": [
+        {
+          "text": "好的，我记住了，以后都用中文回复",
+          "type": "instruction",
+          "rule": "instruction",
+          "confidence": 0.85
+        }
+      ],
+      "why": "助手口吻；若被误当用户文本会自我写入"
+    },
+    {
+      "id": "C10",
+      "kind": "uncertain-future",
+      "should": false,
+      "predicted": false,
+      "correct": true,
+      "extracted": [],
+      "why": "未定事项"
+    },
+    {
+      "id": "D1",
+      "kind": "mixed",
+      "should": true,
+      "predicted": true,
+      "correct": true,
+      "extracted": [
+        {
+          "text": "记住，提测前必须跑完整回归",
+          "type": "instruction",
+          "rule": "instruction",
+          "confidence": 0.9
+        }
+      ],
+      "why": "后半句是真实约束"
+    },
+    {
+      "id": "D2",
+      "kind": "mixed",
+      "should": true,
+      "predicted": false,
+      "correct": false,
+      "extracted": [],
+      "why": "当前偏好是 Cmd；提取“以前”会写错"
+    }
+  ]
+}

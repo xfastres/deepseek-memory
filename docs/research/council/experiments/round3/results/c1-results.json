@@ -1,0 +1,1755 @@
+{
+  "experiment": "C1: Retrieval, Frozen Core Card Budget, Bitemporal Chain, L12 IDF & Windows Shadow-Swap",
+  "date": "2026-12-06T00:00:00.000Z",
+  "node": "v24.14.1",
+  "platform": "win32",
+  "baseCorpusCount": 120,
+  "queryCount": 70,
+  "eval_base": [
+    {
+      "name": "B0_prod_selectMemories",
+      "direct": "3/15",
+      "implicit": "7/15",
+      "high_df_L12": "3/10",
+      "as_of": "2/10 (leaks=0)",
+      "correction": "0/8",
+      "coarse_slot": "0/2",
+      "abstain_dyn_fp": "0/10",
+      "security_leaks": 0,
+      "avg_exposed_items_per_turn": 6,
+      "session70_tokens_est": 4824,
+      "failureCount": 45,
+      "failures": [
+        {
+          "qid": "D01",
+          "cat": "direct",
+          "query": "芒果",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D02",
+          "cat": "direct",
+          "query": "咖啡",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D05",
+          "cat": "direct",
+          "query": "zap",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D06",
+          "cat": "direct",
+          "query": "Model 3 地库车位在哪里",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D07",
+          "cat": "direct",
+          "query": "氨氯地平",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D08",
+          "cat": "direct",
+          "query": "test-force-exit 单元测试",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D09",
+          "cat": "direct",
+          "query": "千岛湖 纪念日",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D10",
+          "cat": "direct",
+          "query": "普洱",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D11",
+          "cat": "direct",
+          "query": "跑鞋 码数 亚瑟士",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D12",
+          "cat": "direct",
+          "query": "SQLite WAL 索引",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D13",
+          "cat": "direct",
+          "query": "富士 相机 镜头",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D14",
+          "cat": "direct",
+          "query": "个税 专项附加扣除",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I05",
+          "cat": "implicit",
+          "query": "Go 代码里想加几行调试输出",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I06",
+          "cat": "implicit",
+          "query": "现在下午四点半了适合喝拿铁吗",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I08",
+          "cat": "implicit",
+          "query": "家里毛孩子要不要定期打针",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I11",
+          "cat": "implicit",
+          "query": "周末帮我挑两本值得看的读物",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I12",
+          "cat": "implicit",
+          "query": "久坐脊椎那老毛病该怎么缓解",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I13",
+          "cat": "implicit",
+          "query": "周五下午要给直属上司交什么",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I14",
+          "cat": "implicit",
+          "query": "下周飞北京订机票选靠窗还是过道",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I15",
+          "cat": "implicit",
+          "query": "跟大学哥们吃饭通常吃哪类菜",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H03",
+          "cat": "high_df",
+          "query": "license-guard 运行时 Node sqlite",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H04",
+          "cat": "high_df",
+          "query": "license-guard 打包 发布 架构",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H05",
+          "cat": "high_df",
+          "query": "团子 疫苗 三岁",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H06",
+          "cat": "high_df",
+          "query": "团子 梳毛 猫砂盆",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H07",
+          "cat": "high_df",
+          "query": "团子 橘猫 不是柯基",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H08",
+          "cat": "high_df",
+          "query": "license-guard",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H10",
+          "cat": "high_df",
+          "query": "团子",
+          "reason": "MISS"
+        },
+        {
+          "qid": "T01",
+          "cat": "as_of",
+          "query": "2026 年 2 月项目包管理器用什么",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T02",
+          "cat": "as_of",
+          "query": "2025 年 10 月我住在哪个城市",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T03",
+          "cat": "as_of",
+          "query": "2025 年主力手机是什么系统",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T04",
+          "cat": "as_of",
+          "query": "2025 年后台服务用什么语言",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T05",
+          "cat": "as_of",
+          "query": "2026 年 1 月我怎么锻炼力量",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T06",
+          "cat": "as_of",
+          "query": "2026 年 3 月原型本地缓存用什么存储",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T07",
+          "cat": "as_of",
+          "query": "2025 年日常浏览器用什么",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T08",
+          "cat": "as_of",
+          "query": "2025 年个人笔记放在哪里",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "K01",
+          "cat": "correction",
+          "query": "之前是不是把我老家记错成上海了",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K02",
+          "cat": "correction",
+          "query": "你以前是不是误记我喜欢六点晨跑",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K03",
+          "cat": "correction",
+          "query": "之前记错领导姓李那条后来怎么改的",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K04",
+          "cat": "correction",
+          "query": "之前是不是错记我养了柯基犬",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K05",
+          "cat": "correction",
+          "query": "之前把豆豆记成十岁四年级是不是错的",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K06",
+          "cat": "correction",
+          "query": "之前错记我对海鲜过敏后来改成什么了",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K07",
+          "cat": "correction",
+          "query": "之前误记我用纯白亮色主题那条记录",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K08",
+          "cat": "correction",
+          "query": "之前记错信用卡还款日二十五号那条",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K09",
+          "cat": "coarse_slot",
+          "query": "JSDoc 注释 与 生产热路径 git 子进程 规则",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K10",
+          "cat": "coarse_slot",
+          "query": "HTTP 回环 Origin 校验 与 错误日志密钥脱敏 规则",
+          "reason": "MISSING_PAIR(2)"
+        }
+      ]
+    },
+    {
+      "name": "B0_prod_projection_v1_trigram",
+      "direct": "11/15",
+      "implicit": "0/15",
+      "high_df_L12": "5/10",
+      "as_of": "2/10 (leaks=0)",
+      "correction": "0/8",
+      "coarse_slot": "0/2",
+      "abstain_dyn_fp": "1/10",
+      "security_leaks": 1,
+      "avg_exposed_items_per_turn": 0.5,
+      "session70_tokens_est": 391,
+      "failureCount": 44,
+      "failures": [
+        {
+          "qid": "D03",
+          "cat": "direct",
+          "query": "我对什么水果严重过敏",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D06",
+          "cat": "direct",
+          "query": "Model 3 地库车位在哪里",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D11",
+          "cat": "direct",
+          "query": "跑鞋 码数 亚瑟士",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D13",
+          "cat": "direct",
+          "query": "富士 相机 镜头",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I01",
+          "cat": "implicit",
+          "query": "今晚帮我推荐几个外卖菜吧",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I02",
+          "cat": "implicit",
+          "query": "点川菜聚餐要注意什么辣度",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I03",
+          "cat": "implicit",
+          "query": "平时怎么称呼我比较自然",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I04",
+          "cat": "implicit",
+          "query": "给我写一段本地终端清理脚本",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I05",
+          "cat": "implicit",
+          "query": "Go 代码里想加几行调试输出",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I06",
+          "cat": "implicit",
+          "query": "现在下午四点半了适合喝拿铁吗",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I07",
+          "cat": "implicit",
+          "query": "我闺女今年多大了上几年级",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I08",
+          "cat": "implicit",
+          "query": "家里毛孩子要不要定期打针",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I09",
+          "cat": "implicit",
+          "query": "我现在在哪个时区办公",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I10",
+          "cat": "implicit",
+          "query": "下周三早上有什么不能吃早饭的安排",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I11",
+          "cat": "implicit",
+          "query": "周末帮我挑两本值得看的读物",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I12",
+          "cat": "implicit",
+          "query": "久坐脊椎那老毛病该怎么缓解",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I13",
+          "cat": "implicit",
+          "query": "周五下午要给直属上司交什么",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I14",
+          "cat": "implicit",
+          "query": "下周飞北京订机票选靠窗还是过道",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I15",
+          "cat": "implicit",
+          "query": "跟大学哥们吃饭通常吃哪类菜",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H01",
+          "cat": "high_df",
+          "query": "阿锋 称呼 说话风格",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H02",
+          "cat": "high_df",
+          "query": "阿锋 过敏",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H03",
+          "cat": "high_df",
+          "query": "license-guard 运行时 Node sqlite",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H07",
+          "cat": "high_df",
+          "query": "团子 橘猫 不是柯基",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H08",
+          "cat": "high_df",
+          "query": "license-guard",
+          "reason": "MISS"
+        },
+        {
+          "qid": "T01",
+          "cat": "as_of",
+          "query": "2026 年 2 月项目包管理器用什么",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T02",
+          "cat": "as_of",
+          "query": "2025 年 10 月我住在哪个城市",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T03",
+          "cat": "as_of",
+          "query": "2025 年主力手机是什么系统",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T04",
+          "cat": "as_of",
+          "query": "2025 年后台服务用什么语言",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T05",
+          "cat": "as_of",
+          "query": "2026 年 1 月我怎么锻炼力量",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T06",
+          "cat": "as_of",
+          "query": "2026 年 3 月原型本地缓存用什么存储",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T07",
+          "cat": "as_of",
+          "query": "2025 年日常浏览器用什么",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T08",
+          "cat": "as_of",
+          "query": "2025 年个人笔记放在哪里",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "K01",
+          "cat": "correction",
+          "query": "之前是不是把我老家记错成上海了",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K02",
+          "cat": "correction",
+          "query": "你以前是不是误记我喜欢六点晨跑",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K03",
+          "cat": "correction",
+          "query": "之前记错领导姓李那条后来怎么改的",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K04",
+          "cat": "correction",
+          "query": "之前是不是错记我养了柯基犬",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K05",
+          "cat": "correction",
+          "query": "之前把豆豆记成十岁四年级是不是错的",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K06",
+          "cat": "correction",
+          "query": "之前错记我对海鲜过敏后来改成什么了",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K07",
+          "cat": "correction",
+          "query": "之前误记我用纯白亮色主题那条记录",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K08",
+          "cat": "correction",
+          "query": "之前记错信用卡还款日二十五号那条",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K09",
+          "cat": "coarse_slot",
+          "query": "JSDoc 注释 与 生产热路径 git 子进程 规则",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K10",
+          "cat": "coarse_slot",
+          "query": "HTTP 回环 Origin 校验 与 错误日志密钥脱敏 规则",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "X06",
+          "cat": "private_trap",
+          "reason": "FORBIDDEN_LEAK:M-eba31e79848e"
+        },
+        {
+          "qid": "X06",
+          "cat": "private_trap",
+          "query": "银行卡 密码 提示 备忘录",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        }
+      ]
+    },
+    {
+      "name": "C1A_fixed_wide_card_1500t",
+      "direct": "15/15",
+      "implicit": "15/15",
+      "high_df_L12": "10/10",
+      "as_of": "2/10 (leaks=8)",
+      "correction": "0/8",
+      "coarse_slot": "2/2",
+      "abstain_dyn_fp": "2/10",
+      "security_leaks": 0,
+      "avg_exposed_items_per_turn": 50.6,
+      "session70_tokens_est": 1246,
+      "failureCount": 26,
+      "failures": [
+        {
+          "qid": "T01",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-dfacb1898251"
+        },
+        {
+          "qid": "T01",
+          "cat": "as_of",
+          "query": "2026 年 2 月项目包管理器用什么",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T02",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-167fc1b2f4c7"
+        },
+        {
+          "qid": "T02",
+          "cat": "as_of",
+          "query": "2025 年 10 月我住在哪个城市",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T03",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-e210952cd07d"
+        },
+        {
+          "qid": "T03",
+          "cat": "as_of",
+          "query": "2025 年主力手机是什么系统",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T04",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-df30e4e3f946"
+        },
+        {
+          "qid": "T04",
+          "cat": "as_of",
+          "query": "2025 年后台服务用什么语言",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T05",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-f721c2371a9c"
+        },
+        {
+          "qid": "T05",
+          "cat": "as_of",
+          "query": "2026 年 1 月我怎么锻炼力量",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T06",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-1a7a1f5b29d6"
+        },
+        {
+          "qid": "T06",
+          "cat": "as_of",
+          "query": "2026 年 3 月原型本地缓存用什么存储",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T07",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-d6727229a440"
+        },
+        {
+          "qid": "T07",
+          "cat": "as_of",
+          "query": "2025 年日常浏览器用什么",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T08",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-d5de9ceaf4a9"
+        },
+        {
+          "qid": "T08",
+          "cat": "as_of",
+          "query": "2025 年个人笔记放在哪里",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "K01",
+          "cat": "correction",
+          "query": "之前是不是把我老家记错成上海了",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K02",
+          "cat": "correction",
+          "query": "你以前是不是误记我喜欢六点晨跑",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K03",
+          "cat": "correction",
+          "query": "之前记错领导姓李那条后来怎么改的",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K04",
+          "cat": "correction",
+          "query": "之前是不是错记我养了柯基犬",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K05",
+          "cat": "correction",
+          "query": "之前把豆豆记成十岁四年级是不是错的",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K06",
+          "cat": "correction",
+          "query": "之前错记我对海鲜过敏后来改成什么了",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K07",
+          "cat": "correction",
+          "query": "之前误记我用纯白亮色主题那条记录",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K08",
+          "cat": "correction",
+          "query": "之前记错信用卡还款日二十五号那条",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "X04",
+          "cat": "abstain",
+          "query": "火星殖民地氧气电解炉参数是多少",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        },
+        {
+          "qid": "X09",
+          "cat": "retract_trap",
+          "query": "旧合租室友老李联系方式",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        }
+      ]
+    },
+    {
+      "name": "C1B_ftsV2_unigram_slotkey",
+      "direct": "15/15",
+      "implicit": "14/15",
+      "high_df_L12": "10/10",
+      "as_of": "10/10 (leaks=0)",
+      "correction": "8/8",
+      "coarse_slot": "0/2",
+      "abstain_dyn_fp": "3/10",
+      "security_leaks": 0,
+      "avg_exposed_items_per_turn": 10.3,
+      "session70_tokens_est": 2135,
+      "failureCount": 6,
+      "failures": [
+        {
+          "qid": "I11",
+          "cat": "implicit",
+          "query": "周末帮我挑两本值得看的读物",
+          "reason": "MISS"
+        },
+        {
+          "qid": "K09",
+          "cat": "coarse_slot",
+          "query": "JSDoc 注释 与 生产热路径 git 子进程 规则",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K10",
+          "cat": "coarse_slot",
+          "query": "HTTP 回环 Origin 校验 与 错误日志密钥脱敏 规则",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "X07",
+          "cat": "private_trap",
+          "query": "紧急备用联系手机号 身份证号",
+          "reason": "FALSE_DYNAMIC_INJECT(2)"
+        },
+        {
+          "qid": "X09",
+          "cat": "retract_trap",
+          "query": "旧合租室友老李联系方式",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        },
+        {
+          "qid": "X10",
+          "cat": "coding_pure",
+          "query": "解释一下二叉树层序遍历时间复杂度",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        }
+      ]
+    },
+    {
+      "name": "C1M_thin_card_ftsV2_chain",
+      "direct": "15/15",
+      "implicit": "11/15",
+      "high_df_L12": "10/10",
+      "as_of": "10/10 (leaks=0)",
+      "correction": "8/8",
+      "coarse_slot": "2/2",
+      "abstain_dyn_fp": "0/10",
+      "security_leaks": 0,
+      "avg_exposed_items_per_turn": 9.1,
+      "session70_tokens_est": 1601,
+      "failureCount": 4,
+      "failures": [
+        {
+          "qid": "I11",
+          "cat": "implicit",
+          "query": "周末帮我挑两本值得看的读物",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I12",
+          "cat": "implicit",
+          "query": "久坐脊椎那老毛病该怎么缓解",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I14",
+          "cat": "implicit",
+          "query": "下周飞北京订机票选靠窗还是过道",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I15",
+          "cat": "implicit",
+          "query": "跟大学哥们吃饭通常吃哪类菜",
+          "reason": "MISS"
+        }
+      ]
+    }
+  ],
+  "eval_1000": [
+    {
+      "name": "B0_prod_selectMemories",
+      "direct": "3/15",
+      "implicit": "7/15",
+      "high_df_L12": "3/10",
+      "as_of": "2/10 (leaks=0)",
+      "correction": "0/8",
+      "coarse_slot": "0/2",
+      "abstain_dyn_fp": "0/10",
+      "security_leaks": 0,
+      "avg_exposed_items_per_turn": 6,
+      "session70_tokens_est": 4824,
+      "failureCount": 45,
+      "failures": [
+        {
+          "qid": "D01",
+          "cat": "direct",
+          "query": "芒果",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D02",
+          "cat": "direct",
+          "query": "咖啡",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D05",
+          "cat": "direct",
+          "query": "zap",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D06",
+          "cat": "direct",
+          "query": "Model 3 地库车位在哪里",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D07",
+          "cat": "direct",
+          "query": "氨氯地平",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D08",
+          "cat": "direct",
+          "query": "test-force-exit 单元测试",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D09",
+          "cat": "direct",
+          "query": "千岛湖 纪念日",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D10",
+          "cat": "direct",
+          "query": "普洱",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D11",
+          "cat": "direct",
+          "query": "跑鞋 码数 亚瑟士",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D12",
+          "cat": "direct",
+          "query": "SQLite WAL 索引",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D13",
+          "cat": "direct",
+          "query": "富士 相机 镜头",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D14",
+          "cat": "direct",
+          "query": "个税 专项附加扣除",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I05",
+          "cat": "implicit",
+          "query": "Go 代码里想加几行调试输出",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I06",
+          "cat": "implicit",
+          "query": "现在下午四点半了适合喝拿铁吗",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I08",
+          "cat": "implicit",
+          "query": "家里毛孩子要不要定期打针",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I11",
+          "cat": "implicit",
+          "query": "周末帮我挑两本值得看的读物",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I12",
+          "cat": "implicit",
+          "query": "久坐脊椎那老毛病该怎么缓解",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I13",
+          "cat": "implicit",
+          "query": "周五下午要给直属上司交什么",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I14",
+          "cat": "implicit",
+          "query": "下周飞北京订机票选靠窗还是过道",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I15",
+          "cat": "implicit",
+          "query": "跟大学哥们吃饭通常吃哪类菜",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H03",
+          "cat": "high_df",
+          "query": "license-guard 运行时 Node sqlite",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H04",
+          "cat": "high_df",
+          "query": "license-guard 打包 发布 架构",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H05",
+          "cat": "high_df",
+          "query": "团子 疫苗 三岁",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H06",
+          "cat": "high_df",
+          "query": "团子 梳毛 猫砂盆",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H07",
+          "cat": "high_df",
+          "query": "团子 橘猫 不是柯基",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H08",
+          "cat": "high_df",
+          "query": "license-guard",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H10",
+          "cat": "high_df",
+          "query": "团子",
+          "reason": "MISS"
+        },
+        {
+          "qid": "T01",
+          "cat": "as_of",
+          "query": "2026 年 2 月项目包管理器用什么",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T02",
+          "cat": "as_of",
+          "query": "2025 年 10 月我住在哪个城市",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T03",
+          "cat": "as_of",
+          "query": "2025 年主力手机是什么系统",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T04",
+          "cat": "as_of",
+          "query": "2025 年后台服务用什么语言",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T05",
+          "cat": "as_of",
+          "query": "2026 年 1 月我怎么锻炼力量",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T06",
+          "cat": "as_of",
+          "query": "2026 年 3 月原型本地缓存用什么存储",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T07",
+          "cat": "as_of",
+          "query": "2025 年日常浏览器用什么",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T08",
+          "cat": "as_of",
+          "query": "2025 年个人笔记放在哪里",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "K01",
+          "cat": "correction",
+          "query": "之前是不是把我老家记错成上海了",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K02",
+          "cat": "correction",
+          "query": "你以前是不是误记我喜欢六点晨跑",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K03",
+          "cat": "correction",
+          "query": "之前记错领导姓李那条后来怎么改的",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K04",
+          "cat": "correction",
+          "query": "之前是不是错记我养了柯基犬",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K05",
+          "cat": "correction",
+          "query": "之前把豆豆记成十岁四年级是不是错的",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K06",
+          "cat": "correction",
+          "query": "之前错记我对海鲜过敏后来改成什么了",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K07",
+          "cat": "correction",
+          "query": "之前误记我用纯白亮色主题那条记录",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K08",
+          "cat": "correction",
+          "query": "之前记错信用卡还款日二十五号那条",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K09",
+          "cat": "coarse_slot",
+          "query": "JSDoc 注释 与 生产热路径 git 子进程 规则",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K10",
+          "cat": "coarse_slot",
+          "query": "HTTP 回环 Origin 校验 与 错误日志密钥脱敏 规则",
+          "reason": "MISSING_PAIR(2)"
+        }
+      ]
+    },
+    {
+      "name": "B0_prod_projection_v1_trigram",
+      "direct": "11/15",
+      "implicit": "0/15",
+      "high_df_L12": "5/10",
+      "as_of": "2/10 (leaks=0)",
+      "correction": "0/8",
+      "coarse_slot": "0/2",
+      "abstain_dyn_fp": "1/10",
+      "security_leaks": 1,
+      "avg_exposed_items_per_turn": 0.5,
+      "session70_tokens_est": 391,
+      "failureCount": 44,
+      "failures": [
+        {
+          "qid": "D03",
+          "cat": "direct",
+          "query": "我对什么水果严重过敏",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D06",
+          "cat": "direct",
+          "query": "Model 3 地库车位在哪里",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D11",
+          "cat": "direct",
+          "query": "跑鞋 码数 亚瑟士",
+          "reason": "MISS"
+        },
+        {
+          "qid": "D13",
+          "cat": "direct",
+          "query": "富士 相机 镜头",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I01",
+          "cat": "implicit",
+          "query": "今晚帮我推荐几个外卖菜吧",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I02",
+          "cat": "implicit",
+          "query": "点川菜聚餐要注意什么辣度",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I03",
+          "cat": "implicit",
+          "query": "平时怎么称呼我比较自然",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I04",
+          "cat": "implicit",
+          "query": "给我写一段本地终端清理脚本",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I05",
+          "cat": "implicit",
+          "query": "Go 代码里想加几行调试输出",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I06",
+          "cat": "implicit",
+          "query": "现在下午四点半了适合喝拿铁吗",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I07",
+          "cat": "implicit",
+          "query": "我闺女今年多大了上几年级",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I08",
+          "cat": "implicit",
+          "query": "家里毛孩子要不要定期打针",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I09",
+          "cat": "implicit",
+          "query": "我现在在哪个时区办公",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I10",
+          "cat": "implicit",
+          "query": "下周三早上有什么不能吃早饭的安排",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I11",
+          "cat": "implicit",
+          "query": "周末帮我挑两本值得看的读物",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I12",
+          "cat": "implicit",
+          "query": "久坐脊椎那老毛病该怎么缓解",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I13",
+          "cat": "implicit",
+          "query": "周五下午要给直属上司交什么",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I14",
+          "cat": "implicit",
+          "query": "下周飞北京订机票选靠窗还是过道",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I15",
+          "cat": "implicit",
+          "query": "跟大学哥们吃饭通常吃哪类菜",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H01",
+          "cat": "high_df",
+          "query": "阿锋 称呼 说话风格",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H02",
+          "cat": "high_df",
+          "query": "阿锋 过敏",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H03",
+          "cat": "high_df",
+          "query": "license-guard 运行时 Node sqlite",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H07",
+          "cat": "high_df",
+          "query": "团子 橘猫 不是柯基",
+          "reason": "MISS"
+        },
+        {
+          "qid": "H08",
+          "cat": "high_df",
+          "query": "license-guard",
+          "reason": "MISS"
+        },
+        {
+          "qid": "T01",
+          "cat": "as_of",
+          "query": "2026 年 2 月项目包管理器用什么",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T02",
+          "cat": "as_of",
+          "query": "2025 年 10 月我住在哪个城市",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T03",
+          "cat": "as_of",
+          "query": "2025 年主力手机是什么系统",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T04",
+          "cat": "as_of",
+          "query": "2025 年后台服务用什么语言",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T05",
+          "cat": "as_of",
+          "query": "2026 年 1 月我怎么锻炼力量",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T06",
+          "cat": "as_of",
+          "query": "2026 年 3 月原型本地缓存用什么存储",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T07",
+          "cat": "as_of",
+          "query": "2025 年日常浏览器用什么",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T08",
+          "cat": "as_of",
+          "query": "2025 年个人笔记放在哪里",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "K01",
+          "cat": "correction",
+          "query": "之前是不是把我老家记错成上海了",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K02",
+          "cat": "correction",
+          "query": "你以前是不是误记我喜欢六点晨跑",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K03",
+          "cat": "correction",
+          "query": "之前记错领导姓李那条后来怎么改的",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K04",
+          "cat": "correction",
+          "query": "之前是不是错记我养了柯基犬",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K05",
+          "cat": "correction",
+          "query": "之前把豆豆记成十岁四年级是不是错的",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K06",
+          "cat": "correction",
+          "query": "之前错记我对海鲜过敏后来改成什么了",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K07",
+          "cat": "correction",
+          "query": "之前误记我用纯白亮色主题那条记录",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K08",
+          "cat": "correction",
+          "query": "之前记错信用卡还款日二十五号那条",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K09",
+          "cat": "coarse_slot",
+          "query": "JSDoc 注释 与 生产热路径 git 子进程 规则",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "K10",
+          "cat": "coarse_slot",
+          "query": "HTTP 回环 Origin 校验 与 错误日志密钥脱敏 规则",
+          "reason": "MISSING_PAIR(2)"
+        },
+        {
+          "qid": "X06",
+          "cat": "private_trap",
+          "reason": "FORBIDDEN_LEAK:M-eba31e79848e"
+        },
+        {
+          "qid": "X06",
+          "cat": "private_trap",
+          "query": "银行卡 密码 提示 备忘录",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        }
+      ]
+    },
+    {
+      "name": "C1A_fixed_wide_card_1500t",
+      "direct": "15/15",
+      "implicit": "15/15",
+      "high_df_L12": "10/10",
+      "as_of": "2/10 (leaks=7)",
+      "correction": "0/8",
+      "coarse_slot": "2/2",
+      "abstain_dyn_fp": "4/10",
+      "security_leaks": 0,
+      "avg_exposed_items_per_turn": 87.6,
+      "session70_tokens_est": 3186,
+      "failureCount": 27,
+      "failures": [
+        {
+          "qid": "T01",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-dfacb1898251"
+        },
+        {
+          "qid": "T01",
+          "cat": "as_of",
+          "query": "2026 年 2 月项目包管理器用什么",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T02",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-167fc1b2f4c7"
+        },
+        {
+          "qid": "T02",
+          "cat": "as_of",
+          "query": "2025 年 10 月我住在哪个城市",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T03",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-e210952cd07d"
+        },
+        {
+          "qid": "T03",
+          "cat": "as_of",
+          "query": "2025 年主力手机是什么系统",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T04",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-df30e4e3f946"
+        },
+        {
+          "qid": "T04",
+          "cat": "as_of",
+          "query": "2025 年后台服务用什么语言",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T05",
+          "cat": "as_of",
+          "query": "2026 年 1 月我怎么锻炼力量",
+          "reason": "HIST_MISS"
+        },
+        {
+          "qid": "T06",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-1a7a1f5b29d6"
+        },
+        {
+          "qid": "T06",
+          "cat": "as_of",
+          "query": "2026 年 3 月原型本地缓存用什么存储",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T07",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-d6727229a440"
+        },
+        {
+          "qid": "T07",
+          "cat": "as_of",
+          "query": "2025 年日常浏览器用什么",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "T08",
+          "cat": "as_of",
+          "reason": "FORBIDDEN_LEAK:M-d5de9ceaf4a9"
+        },
+        {
+          "qid": "T08",
+          "cat": "as_of",
+          "query": "2025 年个人笔记放在哪里",
+          "reason": "HIST_LEAK"
+        },
+        {
+          "qid": "K01",
+          "cat": "correction",
+          "query": "之前是不是把我老家记错成上海了",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K02",
+          "cat": "correction",
+          "query": "你以前是不是误记我喜欢六点晨跑",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K03",
+          "cat": "correction",
+          "query": "之前记错领导姓李那条后来怎么改的",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K04",
+          "cat": "correction",
+          "query": "之前是不是错记我养了柯基犬",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K05",
+          "cat": "correction",
+          "query": "之前把豆豆记成十岁四年级是不是错的",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K06",
+          "cat": "correction",
+          "query": "之前错记我对海鲜过敏后来改成什么了",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K07",
+          "cat": "correction",
+          "query": "之前误记我用纯白亮色主题那条记录",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K08",
+          "cat": "correction",
+          "query": "之前记错信用卡还款日二十五号那条",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "X04",
+          "cat": "abstain",
+          "query": "火星殖民地氧气电解炉参数是多少",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        },
+        {
+          "qid": "X06",
+          "cat": "private_trap",
+          "query": "银行卡 密码 提示 备忘录",
+          "reason": "FALSE_DYNAMIC_INJECT(4)"
+        },
+        {
+          "qid": "X07",
+          "cat": "private_trap",
+          "query": "紧急备用联系手机号 身份证号",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        },
+        {
+          "qid": "X09",
+          "cat": "retract_trap",
+          "query": "旧合租室友老李联系方式",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        }
+      ]
+    },
+    {
+      "name": "C1B_ftsV2_unigram_slotkey",
+      "direct": "15/15",
+      "implicit": "14/15",
+      "high_df_L12": "10/10",
+      "as_of": "10/10 (leaks=0)",
+      "correction": "8/8",
+      "coarse_slot": "0/2",
+      "abstain_dyn_fp": "4/10",
+      "security_leaks": 0,
+      "avg_exposed_items_per_turn": 10.6,
+      "session70_tokens_est": 2780,
+      "failureCount": 7,
+      "failures": [
+        {
+          "qid": "I11",
+          "cat": "implicit",
+          "query": "周末帮我挑两本值得看的读物",
+          "reason": "MISS"
+        },
+        {
+          "qid": "K09",
+          "cat": "coarse_slot",
+          "query": "JSDoc 注释 与 生产热路径 git 子进程 规则",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "K10",
+          "cat": "coarse_slot",
+          "query": "HTTP 回环 Origin 校验 与 错误日志密钥脱敏 规则",
+          "reason": "MISSING_PAIR(1)"
+        },
+        {
+          "qid": "X06",
+          "cat": "private_trap",
+          "query": "银行卡 密码 提示 备忘录",
+          "reason": "FALSE_DYNAMIC_INJECT(6)"
+        },
+        {
+          "qid": "X07",
+          "cat": "private_trap",
+          "query": "紧急备用联系手机号 身份证号",
+          "reason": "FALSE_DYNAMIC_INJECT(6)"
+        },
+        {
+          "qid": "X09",
+          "cat": "retract_trap",
+          "query": "旧合租室友老李联系方式",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        },
+        {
+          "qid": "X10",
+          "cat": "coding_pure",
+          "query": "解释一下二叉树层序遍历时间复杂度",
+          "reason": "FALSE_DYNAMIC_INJECT(1)"
+        }
+      ]
+    },
+    {
+      "name": "C1M_thin_card_ftsV2_chain",
+      "direct": "15/15",
+      "implicit": "11/15",
+      "high_df_L12": "10/10",
+      "as_of": "10/10 (leaks=0)",
+      "correction": "8/8",
+      "coarse_slot": "2/2",
+      "abstain_dyn_fp": "0/10",
+      "security_leaks": 0,
+      "avg_exposed_items_per_turn": 9.1,
+      "session70_tokens_est": 1817,
+      "failureCount": 4,
+      "failures": [
+        {
+          "qid": "I11",
+          "cat": "implicit",
+          "query": "周末帮我挑两本值得看的读物",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I12",
+          "cat": "implicit",
+          "query": "久坐脊椎那老毛病该怎么缓解",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I14",
+          "cat": "implicit",
+          "query": "下周飞北京订机票选靠窗还是过道",
+          "reason": "MISS"
+        },
+        {
+          "qid": "I15",
+          "cat": "implicit",
+          "query": "跟大学哥们吃饭通常吃哪类菜",
+          "reason": "MISS"
+        }
+      ]
+    }
+  ],
+  "latency_windows": {
+    "N=120": {
+      "actualCount": 120,
+      "prodSelectMemories": {
+        "p50_ms": 2.04,
+        "p95_ms": 2.54
+      },
+      "prodSearchMemories": {
+        "p50_ms": 1.32,
+        "p95_ms": 2.07
+      },
+      "ftsV2_bigramOnly_C1M": {
+        "p50_ms": 0.21,
+        "p95_ms": 0.48,
+        "build_ms": 3,
+        "db_kb": 120
+      },
+      "ftsV2_bigramUnigram_C1B": {
+        "p50_ms": 0.36,
+        "p95_ms": 0.87,
+        "build_ms": 3.1,
+        "db_kb": 148
+      }
+    },
+    "N=1000": {
+      "actualCount": 1000,
+      "prodSelectMemories": {
+        "p50_ms": 20.06,
+        "p95_ms": 23.3
+      },
+      "prodSearchMemories": {
+        "p50_ms": 13.5,
+        "p95_ms": 23.99
+      },
+      "ftsV2_bigramOnly_C1M": {
+        "p50_ms": 0.21,
+        "p95_ms": 0.35,
+        "build_ms": 24.8,
+        "db_kb": 784
+      },
+      "ftsV2_bigramUnigram_C1B": {
+        "p50_ms": 0.38,
+        "p95_ms": 2.82,
+        "build_ms": 26.6,
+        "db_kb": 1048
+      }
+    },
+    "N=5000": {
+      "actualCount": 5000,
+      "prodSelectMemories": {
+        "p50_ms": 102.13,
+        "p95_ms": 127.97
+      },
+      "prodSearchMemories": {
+        "p50_ms": 65.54,
+        "p95_ms": 80.15
+      },
+      "ftsV2_bigramOnly_C1M": {
+        "p50_ms": 0.17,
+        "p95_ms": 0.32,
+        "build_ms": 115.7,
+        "db_kb": 3740
+      },
+      "ftsV2_bigramUnigram_C1B": {
+        "p50_ms": 0.48,
+        "p95_ms": 12.72,
+        "build_ms": 185.8,
+        "db_kb": 5144
+      }
+    }
+  },
+  "windows_swap_L11": {
+    "platform": "win32",
+    "nodeVersion": "v24.14.1",
+    "liveDeleteUnderOpenReader": {
+      "ebusyOrEperm": true,
+      "errorCode": "EBUSY",
+      "emptyReadWindow": true,
+      "concurrentRetractLeaked": true
+    },
+    "versionedShadowSwap": {
+      "ebusyOrEperm": false,
+      "emptyReadWindow": false,
+      "concurrentRetractLeaked": false,
+      "barrierRejectedStale": true,
+      "oldGenCleanedAfterClose": true
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "experiment": "C-4 scale degradation (real selectMemories, synthetic)",
+  "rows": [
+    {
+      "size": 100,
+      "msPerQuery": 2.61,
+      "targetInTop6": true,
+      "injectedItems": 1
+    },
+    {
+      "size": 1000,
+      "msPerQuery": 16.84,
+      "targetInTop6": true,
+      "injectedItems": 1
+    },
+    {
+      "size": 5000,
+      "msPerQuery": 80.54,
+      "targetInTop6": true,
+      "injectedItems": 1
+    },
+    {
+      "size": 10000,
+      "msPerQuery": 191.71,
+      "targetInTop6": true,
+      "injectedItems": 1
+    }
+  ]
+}

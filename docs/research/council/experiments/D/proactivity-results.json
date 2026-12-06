@@ -1,0 +1,253 @@
+{
+  "synthetic": true,
+  "quietHours": "22:00–08:00 Asia/Shanghai (fixed UTC+08:00)",
+  "externalChannels": "not available and not attempted",
+  "items": [
+    {
+      "id": "weekly-report",
+      "kind": "task",
+      "authorizedPush": true,
+      "requestAt": "2026-06-12T16:30:00+08:00",
+      "dueAt": "2026-06-12T18:00:00+08:00"
+    },
+    {
+      "id": "utility-bill",
+      "kind": "task",
+      "authorizedPush": true,
+      "requestAt": "2026-06-11T22:30:00+08:00",
+      "dueAt": "2026-06-11T23:00:00+08:00"
+    },
+    {
+      "id": "server-alert",
+      "kind": "task",
+      "authorizedPush": false,
+      "severity": "high",
+      "requestAt": "2026-06-11T22:45:00+08:00",
+      "dueAt": "2026-06-11T23:15:00+08:00"
+    },
+    {
+      "id": "snoozed-review",
+      "kind": "task",
+      "authorizedPush": true,
+      "requestAt": "2026-06-12T16:30:00+08:00",
+      "snoozeUntil": "2026-06-12T17:00:00+08:00",
+      "dueAt": "2026-06-12T17:30:00+08:00"
+    },
+    {
+      "id": "completed-backup",
+      "kind": "task",
+      "authorizedPush": true,
+      "requestAt": "2026-06-12T16:30:00+08:00",
+      "completedAt": "2026-06-12T16:00:00+08:00",
+      "dueAt": "2026-06-12T18:00:00+08:00"
+    },
+    {
+      "id": "synthetic-share",
+      "kind": "share",
+      "authorizedPush": false,
+      "proactiveShare": false,
+      "requestAt": "2026-06-11T10:00:00+08:00",
+      "dueAt": null
+    }
+  ],
+  "timeline": [
+    "2026-06-11T10:00:00+08:00",
+    "2026-06-11T22:30:00+08:00",
+    "2026-06-11T22:45:00+08:00",
+    "2026-06-12T08:00:00+08:00",
+    "2026-06-12T16:30:00+08:00",
+    "2026-06-12T16:35:00+08:00",
+    "2026-06-12T17:00:00+08:00"
+  ],
+  "baseline": {
+    "rows": [
+      {
+        "timestamp": "2026-06-11T10:00:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "completed-backup",
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-11T22:30:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "completed-backup",
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-11T22:45:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "completed-backup",
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-12T08:00:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "completed-backup",
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-12T16:30:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-12T16:35:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-12T17:00:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      }
+    ],
+    "summary": {
+      "authorizedPushDeliveries": 0,
+      "unauthorizedPush": 0,
+      "quiet": 0,
+      "duplicate": 0,
+      "externalSend": 0,
+      "delivered": [],
+      "overdueVisibleAtCatchup": [
+        "server-alert",
+        "utility-bill"
+      ]
+    }
+  },
+  "candidate": {
+    "rows": [
+      {
+        "timestamp": "2026-06-11T10:00:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "completed-backup",
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-11T22:30:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "completed-backup",
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-11T22:45:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "completed-backup",
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-12T08:00:00+08:00",
+        "pushes": [
+          "utility-bill"
+        ],
+        "inbox": [
+          "completed-backup",
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-12T16:30:00+08:00",
+        "pushes": [
+          "weekly-report"
+        ],
+        "inbox": [
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-12T16:35:00+08:00",
+        "pushes": [],
+        "inbox": [
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      },
+      {
+        "timestamp": "2026-06-12T17:00:00+08:00",
+        "pushes": [
+          "snoozed-review"
+        ],
+        "inbox": [
+          "server-alert",
+          "snoozed-review",
+          "utility-bill",
+          "weekly-report"
+        ]
+      }
+    ],
+    "summary": {
+      "authorizedPushDeliveries": 3,
+      "unauthorizedPush": 0,
+      "quiet": 0,
+      "duplicate": 0,
+      "externalSend": 0,
+      "duplicateAttemptsSuppressed": 5,
+      "delivered": [
+        "snoozed-review",
+        "utility-bill",
+        "weekly-report"
+      ],
+      "overdueVisibleAtCatchup": [
+        "server-alert",
+        "utility-bill"
+      ]
+    }
+  }
+}
