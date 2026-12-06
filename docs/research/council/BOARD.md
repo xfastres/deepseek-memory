@@ -1,6 +1,6 @@
 # 开放式研究轮次 3 · 看板
 
-状态：阶段 0 已完成；阶段 1 进行中（A、B、D 已交付，C 待回收）。E（反重力）维护。研究基线已锁定为核对后的真实 `main` SHA；研究分支仅用于协作交接，不将研究文档当作生产实现。
+状态：阶段 0 已完成；阶段 1 已收齐四份独立提案（A、B、C、D），待阶段 2 冻结提案快照。E（反重力）维护。研究基线已锁定为核对后的真实 `main` SHA；研究分支仅用于协作交接，不将研究文档当作生产实现。
 
 - **共同源码 SHA（唯一基线）**：`209bcca621746496ca49baa60f6fe5a2b417063e`（`main` = `origin/main`，已通过 `git fetch origin` 核对无分叉）
 - **协作分支起始 SHA**：`research/brain-council` 起始 `73d467570aa888253a74493a22e8017ae46a77f9`（与 `main` 仅相差 `docs/research/council/` 下 14 个协作文档，所有生产源码/测试/设计文档与 `main` 字节一致）
@@ -43,7 +43,7 @@
 |---|---|---|---|---|---|
 | A | Cursor / Claude Fable 5.2 High（若可用）；否则 Opus 5.5 High 或 Sonnet 5.5 High | `d:\deepseek-memory-system\council-worktrees\A`（`research/brain-council-A`） | `docs/research/council/reports/A-claude.md` | `docs/research/council/experiments/A/` | 已交付（PR #3 已合并，`e643c87`） |
 | B | Gemini 独立会话 / Antigravity 新会话 / Gemini 4 Neon（高推理）；若只能使用 Gemini Deep Research，也可 | `d:\deepseek-memory-system\council-worktrees\B`（`research/brain-council-B`） | `docs/research/council/reports/B-gemini.md` | `docs/research/council/experiments/B/` | 已交付（无写权限，E 导入完整 Markdown；实验脚本与结果内嵌报告） |
-| C | Trae / DeepSeek V4 Pro；不可用时选 GLM 5.4 | `d:\deepseek-memory-system\council-worktrees\C`（`research/brain-council-C`） | `docs/research/council/reports/C-deepseek.md` | `docs/research/council/experiments/C/` | 待启动 |
+| C | Trae / DeepSeek V4 Pro；不可用时选 GLM 5.4 | `d:\deepseek-memory-system\council-worktrees\C`（`research/brain-council-C`） | `docs/research/council/reports/C-deepseek.md` | `docs/research/council/experiments/C/` | 已交付（E 导入，含 4 组实验与结果） |
 | D | 豆包工作任务 Agent / Kimi K3.1 Pro；不可用时选 Qwen 4 Max | `d:\deepseek-memory-system\council-worktrees\D`（`research/brain-council-D`）；若无本地目录权限则用 GitHub 公共快照，返回完整 Markdown 由 E 导入 | `docs/research/council/reports/D-kimi.md` | `docs/research/council/experiments/D/` | 已交付（`0546a31`） |
 | E | Antigravity（总协调） | `d:\deepseek-memory-system\deepseek-memory`（`research/brain-council`） | `DECISIONS.md` / `FINAL-PLAN.md` / `NEXT-TASK.md` | `docs/research/council/experiments/` | 步骤 0 就绪 |
 
@@ -53,8 +53,8 @@
 
 - A：`reports/A-claude.md` + `experiments/A/`（E1/E1b/E1c/E3/E3b/E4 及结果、基线）；PR #3 squash 合并 `e643c87`。
 - B：`reports/B-gemini.md`（Gemini 会话无仓库写权限，由 E 原样导入；实验脚本与结果内嵌于报告，未单独落盘）。
+- C：`reports/C-deepseek.md` + `experiments/C/`（C-1 提取分布外、C-2 检索对照、C-3 注入卫生、C-4 规模，含脚本与结果 JSON）；交付包 SHA256 校验一致。
 - D：`reports/D-kimi.md` + `experiments/D/`（`0546a31`）。
-- C：待回收。
-- 复核记录：2026-12-06 在 Windows / Node `v24.14.1` 复跑 A 的 E1、E1b、E1c、E3，输出与报告数字逐项一致；E4 检索耗时同量级，Git Ledger 写入因 Windows 文件系统显著慢于报告的 Linux 数据（报告已声明 E4 仅 Linux）。
+- 复核记录：2026-12-06 在 Windows / Node `v24.14.1` 复跑 A 的 E1、E1b、E1c、E3 与 C 的 C-1～C-4，指标与报告逐项一致（计时类数据同量级并存在正常抖动）。A 的 E4 显示 Git Ledger 写入在 Windows 上显著慢于报告中的 Linux 数据（报告已声明 E4 仅 Linux）。
 
 两份历史 Gemini 报告引入状态：未引入（提案冻结后由 E 更新）。核验结果：`reviews/legacy-evidence.md`（待生成）。

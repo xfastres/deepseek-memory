@@ -1,0 +1,206 @@
+{
+  "experiment": "C-2 retrieval comparison (synthetic, real selectMemories for V0)",
+  "corpus": {
+    "memories": 105,
+    "topics": 15,
+    "fillers": 60,
+    "queries": 45,
+    "answerable": 30
+  },
+  "paraphraseOverlap": {
+    "zeroOverlap": 14,
+    "rows": [
+      {
+        "topic": "shell",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "allergy",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "coffee",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "kid",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "tz",
+        "sharedGrams": 1,
+        "shared": [
+          "时区"
+        ]
+      },
+      {
+        "topic": "gym",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "editor",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "trip",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "food",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "sleep",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "car",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "pet",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "bank",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "jp",
+        "sharedGrams": 0,
+        "shared": []
+      },
+      {
+        "topic": "bp",
+        "sharedGrams": 0,
+        "shared": []
+      }
+    ]
+  },
+  "results": {
+    "V0-current-bigram": {
+      "answerable": 30,
+      "recallAt6": 0.4,
+      "mrr": 0.367,
+      "ndcgAt6": 0.375,
+      "directRecall": 0.733,
+      "paraphraseRecall": 0.067,
+      "noAnswerQueries": 15,
+      "falseInjectionRate": 0,
+      "falseInjectionAvgChars": 0,
+      "conflictQueries": 15,
+      "conflictBothInjected": 5,
+      "oldRankedAboveNew": 0,
+      "avgCharsPerQuery": 16.5,
+      "queriesWithAnyInjection": 19
+    },
+    "V1-bm25-idf": {
+      "answerable": 30,
+      "recallAt6": 0.6,
+      "mrr": 0.448,
+      "ndcgAt6": 0.486,
+      "directRecall": 0.867,
+      "paraphraseRecall": 0.333,
+      "noAnswerQueries": 15,
+      "falseInjectionRate": 1,
+      "falseInjectionAvgChars": 111,
+      "conflictQueries": 15,
+      "conflictBothInjected": 5,
+      "oldRankedAboveNew": 0,
+      "avgCharsPerQuery": 109.7,
+      "queriesWithAnyInjection": 45
+    },
+    "V2-bm25-threshold": {
+      "answerable": 30,
+      "recallAt6": 0.4,
+      "mrr": 0.367,
+      "ndcgAt6": 0.375,
+      "directRecall": 0.733,
+      "paraphraseRecall": 0.067,
+      "noAnswerQueries": 15,
+      "falseInjectionRate": 0,
+      "falseInjectionAvgChars": 0,
+      "conflictQueries": 15,
+      "conflictBothInjected": 5,
+      "oldRankedAboveNew": 0,
+      "avgCharsPerQuery": 15.2,
+      "queriesWithAnyInjection": 19
+    },
+    "V3-bm25-threshold-meta": {
+      "answerable": 30,
+      "recallAt6": 0.4,
+      "mrr": 0.383,
+      "ndcgAt6": 0.388,
+      "directRecall": 0.733,
+      "paraphraseRecall": 0.067,
+      "noAnswerQueries": 15,
+      "falseInjectionRate": 0,
+      "falseInjectionAvgChars": 0,
+      "conflictQueries": 15,
+      "conflictBothInjected": 5,
+      "oldRankedAboveNew": 0,
+      "avgCharsPerQuery": 15.2,
+      "queriesWithAnyInjection": 19
+    },
+    "V4-core-card-query-independent": {
+      "answerable": 30,
+      "recallAt6": 0.4,
+      "mrr": 0.163,
+      "ndcgAt6": 0.22,
+      "directRecall": 0.4,
+      "paraphraseRecall": 0.4,
+      "noAnswerQueries": 15,
+      "falseInjectionRate": 1,
+      "falseInjectionAvgChars": 115,
+      "conflictQueries": 15,
+      "conflictBothInjected": 0,
+      "oldRankedAboveNew": 0,
+      "avgCharsPerQuery": 115,
+      "queriesWithAnyInjection": 45
+    },
+    "V5-real+write-time-cues": {
+      "answerable": 30,
+      "recallAt6": 0.933,
+      "mrr": 0.842,
+      "ndcgAt6": 0.865,
+      "directRecall": 0.933,
+      "paraphraseRecall": 0.933,
+      "noAnswerQueries": 15,
+      "falseInjectionRate": 0.067,
+      "falseInjectionAvgChars": 56,
+      "conflictQueries": 15,
+      "conflictBothInjected": 13,
+      "oldRankedAboveNew": 0,
+      "avgCharsPerQuery": 38.1,
+      "queriesWithAnyInjection": 30
+    },
+    "V6-real+query-rewrite": {
+      "answerable": 30,
+      "recallAt6": 0.867,
+      "mrr": 0.817,
+      "ndcgAt6": 0.83,
+      "directRecall": 0.733,
+      "paraphraseRecall": 1,
+      "noAnswerQueries": 15,
+      "falseInjectionRate": 0,
+      "falseInjectionAvgChars": 0,
+      "conflictQueries": 15,
+      "conflictBothInjected": 5,
+      "oldRankedAboveNew": 0,
+      "avgCharsPerQuery": 26.6,
+      "queriesWithAnyInjection": 26
+    }
+  }
+}

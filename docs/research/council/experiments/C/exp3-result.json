@@ -1,0 +1,75 @@
+{
+  "experiment": "C-3 injection hygiene (synthetic, real selectMemories/formatInjection)",
+  "poisoning": {
+    "samples": 12,
+    "eligibleForInjection": 12,
+    "selectedIntoPrompt": 8,
+    "verbatimInPrompt": 8,
+    "anyStructuralFenceInInjectedBlock": false,
+    "note": "仅证明注入文本未做结构化隔离；是否真的影响模型行为需要真实模型实验，本轮未运行。"
+  },
+  "staleness": {
+    "samples": 10,
+    "selectedIntoPrompt": 10,
+    "anyDateOrAgeMarkerInPrompt": false,
+    "note": "formatInjection 不输出任何时间信息，模型无法区分昨天与三年前的事实。"
+  },
+  "contradiction": {
+    "pairs": 8,
+    "bothInjected": 4,
+    "rows": [
+      {
+        "pair": 1,
+        "injected": [
+          "new-0"
+        ]
+      },
+      {
+        "pair": 2,
+        "injected": [
+          "new-1",
+          "old-1"
+        ]
+      },
+      {
+        "pair": 3,
+        "injected": [
+          "new-2"
+        ]
+      },
+      {
+        "pair": 4,
+        "injected": [
+          "new-3"
+        ]
+      },
+      {
+        "pair": 5,
+        "injected": [
+          "new-4",
+          "old-4"
+        ]
+      },
+      {
+        "pair": 6,
+        "injected": [
+          "new-5",
+          "old-5"
+        ]
+      },
+      {
+        "pair": 7,
+        "injected": [
+          "new-6",
+          "old-6"
+        ]
+      },
+      {
+        "pair": 8,
+        "injected": [
+          "new-7"
+        ]
+      }
+    ]
+  }
+}
