@@ -1,0 +1,8 @@
+{
+  "name": "@dsh-memory/memory-engine",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.js",
+  "engines": { "node": ">=22.5" },
+  "scripts": { "test": "node --test test/*.test.js" }
+}
