@@ -107,7 +107,6 @@ def run():
             return {'n':len(xs),'p50_ms':round(statistics.median(xs),4),'p95_ms':round(sorted(xs)[int(.95*(len(xs)-1))],4),'max_ms':round(max(xs),4)}
         return {'scope':'Linux container filesystem; process termination, not power loss; no DSH or model; synthetic test', 'python':platform.python_version(),'sqlite':sqlite3.sqlite_version,'platform':platform.platform(),'checks':checks,'passed':sum(checks.values()),'total':len(checks),'bench':{'jsonl_fsync_single_writer':stats(jt),'sqlite_wal_full_event_and_receipt':stats(st)}}
 
-
 if __name__=='__main__':
     if len(sys.argv)>1 and sys.argv[1]=='worker': worker(sys.argv[2],sys.argv[3],int(sys.argv[4]))
     else:
