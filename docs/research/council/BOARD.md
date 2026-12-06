@@ -1,21 +1,52 @@
 # 开放式研究轮次 3 · 看板
 
-状态：待启动。E（反重力）维护。起始研究分支的代码来自原 main 基线；步骤 0 必须核对并冻结真实 main SHA，不默认旧 SHA 仍是最新。
+状态：阶段 0 已完成，待启动阶段 1（四路独立完整研究）。E（反重力）维护。研究基线已锁定为核对后的真实 `main` SHA；研究分支仅用于协作交接，不将研究文档当作生产实现。
 
-共同源码 SHA：待核对
-宿主/测试环境：待核对
-本地 Codex MCP：待核对
-实验预算：待协调确认（不得增加未授权付费）
-提案冻结 SHA：待完成
+- **共同源码 SHA（唯一基线）**：`209bcca621746496ca49baa60f6fe5a2b417063e`（`main` = `origin/main`，已通过 `git fetch origin` 核对无分叉）
+- **协作分支起始 SHA**：`research/brain-council` 起始 `73d467570aa888253a74493a22e8017ae46a77f9`（与 `main` 仅相差 `docs/research/council/` 下 14 个协作文档，所有生产源码/测试/设计文档与 `main` 字节一致）
+- **公共代码快照**：`https://github.com/xfastres/deepseek-memory`（`main` SHA `209bcca621746496ca49baa60f6fe5a2b417063e` 与 `research/brain-council` 均已验证匿名 HTTP 200 可读）
+- **宿主/测试环境**：
+  - 本机环境：Windows / PowerShell 5.1 / Node.js `v24.14.1`（满足 `>=22.5`，内置 `node:sqlite` FTS5 trigram 与 `node:test`）/ npm `11.11.0` / corepack `0.34.6` / Git `2.48.1.windows.1` / Python `3.12`。
+  - 实测基线（2026-12-06，零生产改动）：
+    - `packages/dsh-memory/test/*.test.mjs`：**409/409 通过**（97.3s；Windows 建议加 `--test-force-exit`）
+    - `packages/dsh-memory/eval/run-extraction-eval.mjs`：**24/24 精确命中**（P=100.0%, R=100.0%, exit 0）
+    - `packages/memory-engine/test/*.test.js`：**54/54 通过**（202.6s）
+    - `packages/provider-git-ledger/test/{ledger,hardening,slice-1-1-adversarial}.test.js`：**79/79 通过**（263.2s）
+    - `packages/l0-conversation/test/*.test.js`：**7/7 通过**（0.43s）
+    - `scripts/memory-flow-live.test.mjs`：**12/12 通过**（0.23s）
+  - 已知环境缺口与限制：
+    - `pnpm`、`gh`、`dsh` CLI 不在 PATH。
+    - 四个包当前均无本地 `node_modules`，因此 `packages/provider-git-ledger/test/adapter.test.js` 3 项中 2 项通过、1 项失败（`ERR_MODULE_NOT_FOUND: dsh-mnemon-source-memory-spaces`）。
+    - Windows 下 `node --test` 须按具体文件/glob 运行，不可直接传目录；含密集 Git 子进程的对抗测试单套件耗时约 1.5–4.5 分钟。
+    - 遵循研究隐私红线，本阶段未接触也禁止接触本机真实 DSH Profile（`~/.dsh/`）与真实用户记忆/会话。
+- **本地 Codex MCP**：**可用（只读调用已验证）**
+  - 接入通道：`agy-powertools_external` MCP → 本机 OpenAI Codex Desktop `v0.174.0-alpha.17`（默认目标 `codex::gpt-6.2-sol`，默认 effort `high`，另可用 `gpt-6.2-astra`、`gpt-6.1-terra`、`gpt-6.1-sol` 等；配置权限上限 `full-access`）。
+  - 只读探针验证：`external_worker_run(target="codex::gpt-6.2-sol", permission="read-only", ephemeral=true, cwd="d:\\deepseek-memory-system\\deepseek-memory")` 成功返回，`effectivePermission="read-only"`、`touchedFiles=[]`，正确核对 `cwd`/`HEAD`/`main`/`MISSION.md` 首行（27.6s）。
+  - 外部模型直连状态：`agy-powertools_external` 的 Direct-API `providers: []`（无 Claude / DeepSeek / Kimi 直连 API），故 A/C/D（及若用外部网页端的 B）由用户在各自平台手动启动，不自动派发。
+- **协调者（E）可用工具与权限**：本地文件读写与 `agy-fast_fast` 检索/批量编辑、PowerShell 命令执行、网络检索（`search_web` / `fetch` / `deepwiki` / 浏览器工具）、Antigravity 内置子 Agent、本地 Codex MCP（只读终审与高风险代码复审）。
+- **实验预算与硬约束**：
+  - **费用预算**：**0 新增付费、0 新增外部 API Key**（严禁产生未授权付费调用）。
+  - **资源与范围**：仅使用本机 Node v24 / SQLite / Git / Python 与**合成数据**，在各自隔离目录 `docs/research/council/experiments/<ID>/` 运行；单次原型/对照实验建议不超过 5 分钟、临时产出 <= 20 MB、不留常驻服务、不修改生产源码目录（`packages/`、`scripts/`、`docs/design/` 等）。
+- **研究员输入限制（阶段 0–1 强制）**：
+  1. 唯一源码依据为 `main` SHA `209bcca621746496ca49baa60f6fe5a2b417063e` 对应的真实代码、测试与宿主接口；不以 README 替代源码核查。
+  2. **严禁读取、引用、复述旧研究报告**：`docs/research/` 下除 `council/` 外的历史报告、DOCX 与资产，包括 `dsh-memory-v3-research.md`、`brain-companion-research.md`、`01-kimi-research.md`、`02-minimax-companion.md`。
+  3. **严禁读取**其他本轮研究员未公开提案及协调者草案。
+  4. **严禁访问或上传**真实用户记忆（`~/.dsh/`）、生产会话、凭据或本机私密路径。
+  5. 既有产品级边界见 `MISSION.md` 与 `docs/design/memory-engine-v3-final.md`；可提出替代建议并说明影响，但批准前不得默认放弃或实施。
+- **提案冻结 SHA**：待完成（阶段 1 全部回收并核验后由 E 冻结并记录）
 
-| ID | 研究者 | 独立完整提案 | 状态 |
-|---|---|---|---|
-| A | Cursor / Claude Fable 5.2 High（若可用）；否则 Opus 5.5 High 或 Sonnet 5.5 High | reports/A-claude.md | 待启动 |
-| B | Gemini 独立会话 / Antigravity 新会话 / Gemini 4 Neon（高推理）；若只能使用 Gemini Deep Research，也可 | reports/B-gemini.md | 待启动 |
-| C | Trae / DeepSeek V4 Pro；不可用时选 GLM 5.4 | reports/C-deepseek.md | 待启动 |
-| D | 豆包工作任务 Agent / Kimi K3.1 Pro；不可用时选 Qwen 4 Max | reports/D-kimi.md | 待启动 |
-| E | Antigravity | DECISIONS.md / FINAL-PLAN.md / NEXT-TASK.md | 待启动 |
+## 隔离工作目录与输出路径
 
-阶段 0–1 不读旧报告及其他提案，不预设算法、模块或技术路线。提案冻结后仅引入 dsh-memory-v3-research.md、brain-companion-research.md 作为待核验的补充证据。其他旧报告继续归档。公开后记录实际挑战者及实验，不强求共识。
+为避免四位研究员互相看见未完成提案或覆盖文件，已基于本看板更新后的 `research/brain-council` 创建 4 个独立 Git worktree（源码树与 `main` `209bcca621746496ca49baa60f6fe5a2b417063e` 完全一致；注：历史旧报告按规则归档保留未删，隔离旧报告仍须研究员严格遵守输入禁令）：
 
-两份历史 Gemini 报告引入状态：未引入（提案冻结后由 E 更新）。核验结果：reviews/legacy-evidence.md（待生成）。
+| ID | 研究者 | 隔离 worktree / 分支 | 独立完整提案路径 | 实验目录（可选） | 状态 |
+|---|---|---|---|---|---|
+| A | Cursor / Claude Fable 5.2 High（若可用）；否则 Opus 5.5 High 或 Sonnet 5.5 High | `d:\deepseek-memory-system\council-worktrees\A`（`research/brain-council-A`） | `docs/research/council/reports/A-claude.md` | `docs/research/council/experiments/A/` | 待启动 |
+| B | Gemini 独立会话 / Antigravity 新会话 / Gemini 4 Neon（高推理）；若只能使用 Gemini Deep Research，也可 | `d:\deepseek-memory-system\council-worktrees\B`（`research/brain-council-B`） | `docs/research/council/reports/B-gemini.md` | `docs/research/council/experiments/B/` | 待启动 |
+| C | Trae / DeepSeek V4 Pro；不可用时选 GLM 5.4 | `d:\deepseek-memory-system\council-worktrees\C`（`research/brain-council-C`） | `docs/research/council/reports/C-deepseek.md` | `docs/research/council/experiments/C/` | 待启动 |
+| D | 豆包工作任务 Agent / Kimi K3.1 Pro；不可用时选 Qwen 4 Max | `d:\deepseek-memory-system\council-worktrees\D`（`research/brain-council-D`）；若无本地目录权限则用 GitHub 公共快照，返回完整 Markdown 由 E 导入 | `docs/research/council/reports/D-kimi.md` | `docs/research/council/experiments/D/` | 待启动 |
+| E | Antigravity（总协调） | `d:\deepseek-memory-system\deepseek-memory`（`research/brain-council`） | `DECISIONS.md` / `FINAL-PLAN.md` / `NEXT-TASK.md` | `docs/research/council/experiments/` | 步骤 0 就绪 |
+
+阶段 0–1 不读旧报告及其他提案，不预设算法、模块或技术路线。提案冻结后仅引入 `dsh-memory-v3-research.md`、`brain-companion-research.md` 作为待核验的补充证据。其他旧报告继续归档。公开后记录实际挑战者及实验，不强求共识。
+
+两份历史 Gemini 报告引入状态：未引入（提案冻结后由 E 更新）。核验结果：`reviews/legacy-evidence.md`（待生成）。
