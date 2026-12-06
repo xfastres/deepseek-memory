@@ -1,6 +1,6 @@
 # 开放式研究轮次 3 · 看板
 
-状态：阶段 0–1 已完成并已冻结独立提案快照（`ecdc4dadfb94598a5f767c0f8b7771d4100b2724`，标签 `council-r3-proposals-freeze`）；现已进入阶段 2–4（历史证据核验、反方挑战、统一竞争实验、Codex 独立终审与定版）。E（反重力）维护。研究基线已锁定为核对后的真实 `main` SHA；研究分支仅用于协作交接，不将研究文档当作生产实现。
+状态：阶段 0–4 已完成（独立提案已冻结于 `ecdc4dad` / `council-r3-proposals-freeze`；两份历史 Gemini 报告已核验；4 组独立反方审查、3 项争议统一实验及本地 Codex MCP 只读独立终审与 1 轮关键修订全部落盘），**当前处于 `READY_FOR_USER_4B_APPROVAL`（待用户审批 `FINAL-PLAN.md` 中的 P-1～P-7；用户批准前零生产代码改动）**。E（反重力）维护。研究基线已锁定为核对后的真实 `main` SHA；研究分支仅用于协作交接，不将研究文档当作生产实现。
 
 - **共同源码 SHA（唯一基线）**：`209bcca621746496ca49baa60f6fe5a2b417063e`（`main` = `origin/main`，已通过 `git fetch origin` 核对无分叉）
 - **协作分支起始 SHA**：`research/brain-council` 起始 `73d467570aa888253a74493a22e8017ae46a77f9`（与 `main` 仅相差 `docs/research/council/` 下 14 个协作文档，所有生产源码/测试/设计文档与 `main` 字节一致）
@@ -61,4 +61,15 @@
 - D：`reports/D-kimi.md` + `experiments/D/`（`0546a31`）。
 - 复核记录：2026-12-06 在 Windows / Node `v24.14.1` 复跑 A 的 E1、E1b、E1c、E3 与 C 的 C-1～C-4，指标与报告逐项一致（计时类数据同量级并存在正常抖动）。A 的 E4 显示 Git Ledger 写入在 Windows 上显著慢于报告中的 Linux 数据（报告已声明 E4 仅 Linux）。
 
-两份历史 Gemini 报告引入状态：未引入（提案冻结后由 E 更新）。核验结果：`reviews/legacy-evidence.md`（待生成）。
+两份历史 Gemini 报告引入状态：已于提案冻结（`ecdc4dad` / `council-r3-proposals-freeze`）后由 E 引入并完成逐项原始来源核验。核验结果：`reviews/legacy-evidence.md`。
+
+## 阶段 2–4 执行记录（全部零生产代码改动）
+
+- **并行反方审查（4 组独立只读子 Agent）**：均由 `Antigravity research 子 Agent (Model: inherit / Gemini 4 Neon XHigh)` 独立执行（不冒充原外部提案模型），报告已落盘：
+  - `reviews/R1-context-recall.md`（上下文注入、核心卡预算与召回；主攻 A，交叉攻击 B/C/D）
+  - `reviews/R2-write-security.md`（写入授权、防 Sleeper 投毒与注入卫生；主攻 A/B，交叉攻击 C/D）
+  - `reviews/R3-storage-temporal.md`（SQLite 投影、双时态链表与迁移兼容；主攻 C，交叉攻击 A/B/D）
+  - `reviews/R4-companion-proactivity.md`（陪伴体验、情绪/表情包、主动提醒与宿主契约；主攻 D，交叉攻击 A/B/C）
+- **统一竞争实验（3 项争议，先写协议再执行）**：协议 `experiments/PROTOCOL.md`；脚本与原始 JSON 位于 `experiments/round3/`（`c1-retrieval-card-temporal.mjs`、`c2-write-security-hygiene.mjs`、`c3-companion-proactivity.mjs`，全部退出码 `0`，失败用例原样保留）；汇总 `experiments/round3/SUMMARY.md`。
+- **本地 Codex MCP 只读独立终审**：通道 `agy-powertools_external` → `codex::gpt-6.2-sol`（`reasoningEffort: "high"`，`effectivePermission: "read-only"`，`ephemeral: true`，`touchedFiles: []`），结论 `CHANGES_REQUIRED`（4 BLOCKER / 7 HIGH / 3 MEDIUM），全文归档于 `reviews/codex-final-audit.md`。
+- **关键修订与定版草案**：已完成 1 轮关键修订并更新 `DECISIONS.md`、`FINAL-PLAN.md`、`NEXT-TASK.md`，现等待用户发送 `PROMPTS.md` 4b 确认批准事项（P-1～P-7）。

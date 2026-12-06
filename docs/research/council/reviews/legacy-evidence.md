@@ -1,0 +1,46 @@
+# 历史 Gemini 研究报告补充证据核验（Legacy Evidence Audit）
+
+> **审查角色**：总协调 E（Antigravity / Gemini 4 Neon）
+> **核验日期**：2026-12-06
+> **唯一源码基线**：`main` `209bcca621746496ca49baa60f6fe5a2b417063e`
+> **冻结提案快照**：`ecdc4dadfb94598a5f767c0f8b7771d4100b2724`（本地注释标签 `council-r3-proposals-freeze`，已于提交 `3198756` 冻结在 `BOARD.md` 后方引入两份历史报告）
+> **纳入范围**：仅限 `docs/research/dsh-memory-v3-research.md`（745 行）与 `docs/research/brain-companion-research.md`（473 行）。其余历史报告（`01-kimi-research.md`、`02-minimax-companion.md`、DOCX 资产）继续封存，未读取。
+> **纪律声明**：两份旧报告仅作为**待核验的补充证据库**，不视为第三轮标准答案；报告间或与既有设计文档重复出现的观点不计为独立证据；旧报告结论未经原始来源或本地实验核验不得直接进入定版。
+
+---
+
+## 1. 逐项原始来源核验表
+
+| ID | 来源报告与位置 | 原始证据链接与版本 / 仓内代码位置 | 核验状态 | 相关候选 | 反例与局限 | 处置与理由 |
+|---|---|---|---|---|---|---|
+| **L1** | `v3-research.md` §二 P1-4, §四 #4 (L165, L337, L393) | He et al. (UIUC 等), *Memory Tax: Dissecting the Net Value of Agent Memory*, `arXiv:2610.34073` (2026-10) | **已核验-主源**（联网核对标题、作者与核心结论：多种专用记忆系统因加工丢信息导致相对原始历史 RAG 呈负净值，需原文回退缓解） | A / B / C / D | 通用 Agent 记忆基准，非中文个人伴侣/DSH 实测；未直接测冻结画像卡 | **接受为评测硬约束**：支持将“等预算对照简单基线”与保留 L0 原文证据链纳入评测与架构原则；否决任何丢弃原话的纯摘要覆盖方案 |
+| **L2** | `v3-research.md` §二, §四 #3 (L24, L336, L389) | Zhang et al. (UIUC/清华), *Useful Memories Become Faulty When Continuously Updated by LLMs*, `arXiv:2605.12978` (NeurIPS) | **已核验-主源**（联网核对标题、作者与发现：LLM 迭代重写摘要/规则会随轮次过拟合、过度泛化并出现效用非单调崩塌） | **直接挑战 B（V1.5 闲时巩固）、C（离线 merge）**；支持 A/D 克制自动重写 | 论文测的是跨任务技能/摘要重写（WebShop/ALFWorld），未直接测单用户显式确认后的轻合并 | **接受为反证依据**：支持阶段 4 否决 V1 任何无确认后台 LLM 周期重写/巩固；未来若做整理，须由用户显式触发且保留不可变原文证据 |
+| **L3** | `companion-research.md` §1.2 反模式 1 (L34-37, L385) | *Hidden in Memory: Sleeper Memory Poisoning in LLM Agents*, `arXiv:2605.15338` (2026-05) | **已核验-主源**（联网核实论文与核心攻击模型：外部不可信文本经写入通道落入持久记忆后跨会话延迟触发劫持；报告所述具体数字 90–98%/88.0% 源自二手解读页，**具体百分比标为部分核验**） | **直接挑战 A（G3 推断写入）、C（提示级数据围栏）** | 攻击前提是外部文本可触发写入或注入不被结构化隔离；若写门严格锚定人类原话且剥离粘贴内容，攻击面大幅缩小但仍存在边界绕过风险 | **纳入竞争实验（争议 2）与安全红线**：证明“仅靠提示词声明数据非指令”不可靠；必须对 A 的推断写门（G3）与 C 的注入卫生做统一对抗测试（含冒号/换行/间接引述/投毒载荷） |
+| **L4** | `companion-research.md` §1.1, §1.2 反模式 2 (L24, L38-41, L383) | *ZifaMem: Structured Memory for Persona, Preference, and Emotional Continuity in AI Companions*, `arXiv:2607.17564` (2026-07) | **已核验-主源**（联网核实论文及核心消融：在已有结构化记忆前提下，**独立情绪状态机在全部 5 项评测终点上均未产生可测量的显著增益**） | **直接证伪 B（BHAR 连续情绪寄存器）** 与旧报告自身的模块二心境状态机；支持 A/C/D 不做持久连续情绪数值 | 评测为英文/特定伴侣数据集，未在中文 DSH 长期真机中做 2 周盲测 | **接受为关键反证**：否决首版引入连续情绪数值状态机（包括 B 的 `bhar-state.js` 与旧报告的 `extensions/affect` 8 维动力学）；表达层收敛为无持久分数的模式/契约，除非后续真机 A/B 推翻 |
+| **L5** | `companion-research.md` §2.4 细节 4 (L244-246, L384) | Leins et al., *Prompting Against Persona Drift: Comparing Intervention Timing and Content in LLM-Simulated Conversations*, `arXiv:2609.24532` (2026-09) | **已核验-主源**（联网核实论文与主题：研究多轮对话中全量重注、反思提醒与行为化指令对防漂移的作用；“自适应监测不优于固定周期”的细粒度数值未逐表读 PDF，标为**部分核验**） | A / B / C / D（表达层防漂移） | 基于 LLM 模拟对话（28 轮），非真实人类多周交互 | **接受为候选低成本机制（延后微调）**：支持优先使用静态简洁行为规则，反对新增额外监测模型；固定周期 2 句微锚仅在真机观察到长聊漂移时按需开启 |
+| **L6** | `companion-research.md` §1.2 反模式 3 (L42-45, L382) | Cheng et al., *Sycophantic AI decreases prosocial intentions and promotes dependence*, *Science* Vol. 391 Issue 6792 (2026)；Ibrahim et al., `arXiv:2605.07912` (2026-05/06) | **已核验-主源**（联网确认 *Science* 论文与 `2605.07912` 均真实存在，证实谄媚型 AI 削弱亲社会意图、助长依赖并降低现实人际满意度） | **补足 A/B/C/D 共同遗漏**：四份提案关注了 MIT RCT 依赖与告别内疚话术，但均未显式把“反谄媚/允许友善不同意”写进表达层规则 | 未在个人工作+陪伴混合场景单独测反谄媚措辞对留存的影响 | **接受为表达层安全原则**：写入 `FINAL-PLAN.md` 表达层静态规范（诚实非人边界 + 禁止冷落/依恋话术 + 温和反谄媚） |
+| **L7** | `companion-research.md` §1.2 反模式 5 (L50-53, L381) | Fu et al., *PRISM: Festina Lente Proactivity—Risk-Sensitive, Uncertainty-Aware Deliberation for Proactive Agents*, ICLR 2026（与 C 引用之 `arXiv:2410.12361` ProactiveBench 同域） | **已核验-主源**（联网核实 ICLR 2026 PRISM 论文真实存在；报告所引 50.22%→22.94% 需读正文表核对，标为**部分核验**） | A / B / C / D（主动性门控） | 多模态/通用主动基准，非 DSH Schedule 提醒场景 | **接受为保守约束佐证（不重复计票）**：与 A/B/C/D 结论一致，支持首版仅做“经用户显式同意/订阅的 Schedule 或开场轻摘要”，禁止无门控主动搭话 |
+| **L8** | `v3-research.md` §二 P1-1, §四 #1 (L125-141, L334, L373, L421) | HippoRAG 2 (`arXiv:2502.14802`, ICML 2025)；Elio896/dsh-familiar-memory（GitHub） | **论文已核验；社区数字部分核验**（HippoRAG 2 论文与 `Elio896/dsh-familiar-memory` 仓库均存在；但 18 题消融 33%→64% 噪音数据未在本地复跑，仅作社区警示） | 佐证 A/B/C/D 均否决图扩散的立场 | 社区自测题仅 18 道且为朴素无阻尼扩散，不能彻底证伪带阻尼 PPR，但足以阻止首版无证据引入图检索 | **拒绝 P1-1（稀疏 PPR）进入 V1**：维持 `hops = 0` 基线；仅保留 `related_ids` 数据字段不建图检索主路径 |
+| **L9** | `v3-research.md` §二 P0-3 (L50-92, L387) | FadeMem (`arXiv:2601.18642`, 2026)；FSRS Wiki；ACT-R Hybrid 方程 | **文献存在，但效用主张未验证**（旧报告图 1 仅为公式数值绘图，**无任务级准确率对照实验**；且已批准文档 `docs/design/memory-engine-v3-final.md:164` 已明确决定 Phase 1–2 彻底不上 ACT-R/FSRS 与迟滞阈值） | 与 C/A/D 拒绝仿生衰减一致；部分呼应 B 的淡忘设想 | 无证据表明 FSRS/ACT-R 能修复当前真实瓶颈（写不进去、中文检索失效、slot 冲突、无日期） | **拒绝进入 V1**：遵循既有定稿边界与简洁基线原则，不在 V1 引入 `l1_dynamics` 与闭式遗忘公式 |
+| **L10** | `v3-research.md` §三 3.2 (L227-327) | Cordis 三钩子 `resolve-turn-affect` / `rank-nudge` / `committed` 与 `schema.js` 预留 `affect` 字段 | **已与已批准基线冲突并被 L4 反证**（`docs/design/memory-engine-v3-final.md:190` 已明确否决 `schema.js` 预留 `affect` 字段及 `resolve-turn-affect`/`rank-nudge`） | 与 A/C/D 反对 `affect` 进账本一致 | 违反已批准约束且无任务增益证据（见 L4） | **明确拒绝**：严禁在权威 `schema.js` 引入 `affect` 字段或心境重排钩子 |
+| **L11** | `v3-research.md` §二 P0-6 (L113-122) & `memory-engine-v3-final.md:156-159` | **仓内真实源码核查**：`packages/provider-git-ledger/src/projection.js:130-155` | **已核验-仓内实码证实**（实测确认 `projection.js` 的 `rebuild()` 在活库上执行 `DELETE FROM memories` 后无条件 ack 全部 `pendingOutbox()`，存在并发竞态；且 Windows 下单文件删库重建会撞 `EBUSY/EPERM` 文件锁） | **补足 A/B/C/D 共同重大遗漏**：B 提出“删 `.sqlite` 后 `rebuild()`”，A/C/D 未处理 Windows 切代与 outbox 竞态 | 若单进程极简用法短期不建 Worker，也至少须避免删活文件并修复 outbox 仅 ack 已覆盖提交 | **接受为工程硬要求**：SQLite Projection v2 升级必须修复 outbox ack 竞态，并在 Windows 上采用版本化切代（`catalog.sqlite` + `index-v<gen>.sqlite` 影子建库切换）或安全只读切换策略 |
+| **L12** | `companion-research.md` §1.1, §2.1 (L14, L79) | 社区二手引用 `Yuuyuko-uu/dsh-fish-memory` Issue #37（库内 IDF 误杀高频专名如主人姓名） | **部分核验（二手来源，数学机理成立）**（`dsh-fish-memory` 仓库存在，Issue #37 原文未直接抓到；但标准 IDF 在单用户高重复实体上确实会将高频专名权重压近 0） | **直接挑战 B（IDF 拒答门槛）与 C（IDF-BM25）** | 在千条个人记忆里若 30%+ 提到同一人名/项目名，纯库内 IDF 会给该专名极低权重 | **纳入竞争实验（争议 1）**：在统一检索评测集中显式构造高频专名/核心实体查询，检验 BM25/IDF 是否误杀并决定是否需要专名底线或非零下界 |
+| **L13** | `companion-research.md` §1.2 反模式 7 (L58-61) | `plur.ai/blog/deepseek-harness-memory-plugin/` + **仓内源码核查** `packages/dsh-memory/index.js:544-601` | **已核验-主源+仓内实码**（检索证实 DSH `systemPrompt.section` 支持函数回调按请求重算；实码证实本仓库 `index.js:544-601` 已采用启动时全局单次注册 `section`/`context`，并在回调内按 `sessionId`/`scope` 分流） | **影响 A（冻结 section）与 B（双段拆分）**：需结合 A 核查的 DSH `admission.ts:87-147` 语义，确保绝不退化为按会话重复注册，且冻结策略按 `sessionId` 独立缓存 | 未在本机启动真实 DSH 0.2.2-rc.5 进程抓包验证 `prompt_cache_hit_tokens`（标为**未验证**） | **接受为宿主集成硬约束**：维持启动全局单次注册，按 `sessionId` 维护冻结态；真实 KV Cache 命中率须在真实 DSH 联调时实测验证 |
+| **L14** | `companion-research.md` §1.1, §1.2 反模式 5, §2.3 (L17, L52, L187-195) | `Yuuyuko-uu/dsh-speak-up`（仓库存在；v0.2.9–0.3.2 具体 release 细则未逐条抓取，标为**部分核验**） | **部分核验（工程反例逻辑自洽）** | **补足 A/B/C/D 主动提醒边角**：空回复/仅工具调用不扣冷却、念头必须附当前时刻与闭合标签、禁止唤醒冷会话、`source.kind="proactive"` 禁写 L1 | 不代表需要采纳其“随机掷骰闲聊搭话”本身 | **接受其防翻车清单，拒绝随机闲聊掷骰**：将“真实吐正文才计冷却、带时钟闭合标签、禁拉起冷会话、非用户轮禁写”吸收为 Schedule/提醒切片的不变量 |
+| **L15** | `companion-research.md` §1.2 反模式 6, §2.4 (L54-57, L234) | `whyever77/dafeiyu-astrbot` 23 坑与 `lecheng2018/dsh-qq-hub`（社区经验，未在本地复现） | **未验证（社区经验）** | A/B/C/D 表达层提示词写法 | 仅作工程提示设计参考，不作硬性实验依据 | **低成本参考（不增模块）**：表达层提示词优先用简短正向示例而非冗长“禁止词清单”；首版不做 IM 分泡与 TTS，故不引入拆句/语音复杂度 |
+| **L16** | `companion-research.md` §2.1–2.5 (L66-331) | 五合一全景（三抽屉、自我生活日记、社交圈、流式 TTS CosyVoice 3/Qwen3-TTS、QQ/微信/飞书/B站/抖音多渠道） | **TTS 延迟数据明确未验证（维护者自报）；多渠道方案超出首版范围** | 仅其“硬代码白名单隔离而非提示词隔离”与不可变 UID 原则可沉淀为远期安全规范 | 直接落地会严重违背 `MISSION.md` 首版最小垂直切片原则并剧增攻击面与维护面 | **延后至 V2+**：首版聚焦 DSH 本机单用户闭环；明确记录多渠道/自我生活/TTS 为非首版范围，保留 `extensions/<ns>` 隔离原则 |
+| **L17** | `v3-research.md` §四 #8 (L341) | `AirPineApplea/feiyu-memory` Issue #6（本地 HTTP `/forget` 缺跨站防线）+ **仓内源码核查** `packages/dsh-memory/host/http-app.js:48-110` | **已核验-仓内实码**（本仓库 `isTrustedRead`/`isTrustedWrite` 已检查 loopback socket + loopback Host + `sec-fetch-site !== 'cross-site'` + `Origin` 同源，且 `requiresJson` 要求 `application/json`） | 安全底座基线核查 | 需在 Codex 终审中复核是否存在绕过 `requiresJson` 的写路由（如空 body POST） | **保留为安全审计项**：交本地 Codex MCP 终审核实 `http-app.js` 全写路由 |
+| **L18** | `v3-research.md` + `companion-research.md` + `B-gemini.md` 多处重复 | 重复主张清单：KV Prefix Cache 击穿、`MemoryAgentBench` 20,000× 成本、`feiyu-memory` 2,000 token 动态块、`dsh-fish-memory` 半衰期/factKey、`dsh-familiar-memory` 图扩散噪声 | **重复观点（不计为独立证据）** | 防止 B 与历史 Gemini 报告因同源知识库而产生“虚假多数共振” | 多份由同系模型或同一生态调研产出的报告反复提及同一事实，不增加其统计独立性 | **严格去重**：所有重复引用的外部资料只按其唯一原始来源计 1 次证据权重 |
+
+---
+
+## 2. 历史报告对第三轮提案的核心补充与挑战摘要
+
+1. **补足了四份独立提案（A/B/C/D）的四个真实盲区**：
+   - **盲区 1（Windows SQLite 切代与 outbox 竞态，L11）**：四份提案均未发现 `projection.js:153` 的无条件 outbox ack 竞态与 Windows 下删除重建 `.sqlite` 的文件锁风险。
+   - **盲区 2（连续情绪状态机的直接同行消融反证，L4）**：`ZifaMem (arXiv:2607.17564)` 提供了比四份提案更直接的消融证据——已有结构化记忆时，额外情绪状态机在 5 项终点上均无显著收益。
+   - **盲区 3（高频专名的库内 IDF 误杀陷阱，L12）**：对 B/C 主张的 BM25/IDF 门槛提出了具体的数学反例，必须纳入统一检索对照实验验证。
+   - **盲区 4（反谄媚护栏与持续重写退化，L2 & L6）**：`Useful Memories Become Faulty (arXiv:2605.12978)` 为否决后台 LLM 自动巩固提供了强学术反证；*Science* 391(6792) / `arXiv:2605.07912` 补齐了表达层的反谄媚伦理边界。
+2. **明确拒绝未经验证的旧报告惯性主张**：
+   - 拒绝 `v3-research.md` 的 **ACT-R/FSRS 闭式打分（L9）**、**稀疏 PPR 检索（L8）** 与 **`schema.js` 预留 `affect` 字段（L10）**；
+   - 拒绝 `companion-research.md` 的 **五合一首版大包（三抽屉/自我生活/TTS/多渠道，L16）** 与 **8 维连续心境动力学（L4）**。
