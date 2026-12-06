@@ -1,0 +1,111 @@
+{
+  "scope": "isolated synthetic policy examples; not repository integration or production implementation",
+  "total": 26,
+  "passed": 26,
+  "results": [
+    {
+      "name": "P01 ordinary approved request reaches cloud",
+      "pass": true
+    },
+    {
+      "name": "P02 private raw input blocked before send",
+      "pass": true
+    },
+    {
+      "name": "P03 unknown sensitivity blocked",
+      "pass": true
+    },
+    {
+      "name": "P04 private earlier history blocks cloud",
+      "pass": true
+    },
+    {
+      "name": "P05 provider allowlist enforced",
+      "pass": true
+    },
+    {
+      "name": "P06 queued request route epoch changed",
+      "pass": true
+    },
+    {
+      "name": "P07 local-only allowed on local endpoint",
+      "pass": true
+    },
+    {
+      "name": "P08 private excluded from local model by default",
+      "pass": true
+    },
+    {
+      "name": "L01 private derived global blocked",
+      "pass": true
+    },
+    {
+      "name": "L02 cross-workspace direct blocked",
+      "pass": true
+    },
+    {
+      "name": "L03 global trait depending on workspace blocked",
+      "pass": true
+    },
+    {
+      "name": "L04 default workspace only global",
+      "pass": true
+    },
+    {
+      "name": "L05 missing provenance blocked",
+      "pass": true
+    },
+    {
+      "name": "L06 cyclic dependencies fail closed",
+      "pass": true
+    },
+    {
+      "name": "L07 two-history serialized visible state equal",
+      "pass": true
+    },
+    {
+      "name": "L08 explicit withdrawal cascades",
+      "pass": true
+    },
+    {
+      "name": "U01 undo one root preserves other privacy root",
+      "pass": true
+    },
+    {
+      "name": "U02 invalid undo rejected",
+      "pass": true
+    },
+    {
+      "name": "Q01 retry after journal commit before cursor advance is no-op",
+      "pass": true
+    },
+    {
+      "name": "Q02 same idempotency key different payload conflicts",
+      "pass": true
+    },
+    {
+      "name": "G01 stable personality frozen before calibration",
+      "pass": true
+    },
+    {
+      "name": "G02 self quote alone cannot consolidate",
+      "pass": true
+    },
+    {
+      "name": "G03 calibrated evidence bounded per update",
+      "pass": true
+    },
+    {
+      "name": "G04 negative evidence permits reversible change",
+      "pass": true
+    },
+    {
+      "name": "O01 pressure neither flips position nor raises certainty",
+      "pass": true
+    },
+    {
+      "name": "O02 verified new evidence allows revision",
+      "pass": true
+    }
+  ]
+}
