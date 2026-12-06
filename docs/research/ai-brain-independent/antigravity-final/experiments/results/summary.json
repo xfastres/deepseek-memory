@@ -1,0 +1,1366 @@
+{
+  "suite": "AI Brain Phase 2 (v2 — Codex Red-Team Hardened) — Layer A Deterministic Benchmark",
+  "node": "v24.14.1",
+  "platform": "win32",
+  "totalPassed": 37,
+  "totalChecks": 37,
+  "totalElapsedMs": 30962.3,
+  "scopeBoundary": {
+    "verifiedHere": "Layer A deterministic state-machine invariants, 100-seed conditional calibration coverage & domain-shift residuals, two-layer retraction, full taint closure & workspace isolation, full-envelope <=880t budgets & escaping, and real Windows 5k+datasync+RepoLock storage/crash/concurrency.",
+    "notVerifiedHere": "Layer B (real LLM appraiser bias & domain shift, cross-model naturalness, natural-language jailbreaks) and Layer C (longitudinal human companion A0/A1/A2 blind testing)."
+  },
+  "experiments": [
+    {
+      "experiment": "EXP-1",
+      "layer": "Layer A (Deterministic Emotion Projection — Given Explicit Edges)",
+      "notVerifiedHere": "LLM accuracy in extracting `resolves[]` edges, naturalness of emotional expression, and A2-vs-A1 human preference require Layer B/C.",
+      "checks": [
+        {
+          "id": "E1.1",
+          "name": "Next-day crisis persistence (E2 persists while C0 resets to 0)",
+          "ok": true,
+          "detail": {
+            "c0NextDay": 0,
+            "e2NextDay": -0.1361,
+            "e2Cause": "阿岚的奶奶住院了，阿岚很害怕"
+          }
+        },
+        {
+          "id": "E1.2",
+          "name": "Causal resolution flips primary cause in 1 step given resolves edge (vs E1 Claude stuck)",
+          "ok": true,
+          "detail": {
+            "e1CauseAfterRelief": "阿岚的奶奶住院了，阿岚很害怕",
+            "e2CauseAfterRelief": "奶奶检查情况稳定了"
+          }
+        },
+        {
+          "id": "E1.3",
+          "name": "Smooth double-exp baseline kernel eliminates 72h step jump (<0.001 vs E1 0.053)",
+          "ok": true,
+          "detail": {
+            "e1Jump72h": 0.053,
+            "e2Jump72h": 0.0001
+          }
+        },
+        {
+          "id": "E1.4",
+          "name": "Conflict relationship tension decays over 30d cold-out (vs DeepSeek frozen)",
+          "ok": true,
+          "detail": {
+            "dsStart": 0.224,
+            "dsAfter30d": 0.224,
+            "e2Start": 0.2495,
+            "e2After30d": 0.0565
+          }
+        },
+        {
+          "id": "E1.5",
+          "name": "10 trivial positive pings cannot drown/invert major active grief (E2 stays negative)",
+          "ok": true,
+          "detail": {
+            "c1Valence": 0.4399,
+            "e1Valence": 0.466,
+            "e2Valence": -0.2315,
+            "e2TopCause": "阿岚家里突遇变故很难过"
+          }
+        },
+        {
+          "id": "E1.6",
+          "name": "Dual-layer work attenuation dampens both mood & baseline without erasing companion continuity",
+          "ok": true,
+          "detail": {
+            "e1NoDomainValence": -0.374,
+            "e2WorkValence": -0.0259,
+            "e2WorkLabel": "专注平稳",
+            "e2CasualValence": -0.2773,
+            "baseCompDay14": -0.0181,
+            "baseWorkDay14": 0.0317
+          }
+        },
+        {
+          "id": "E1.7",
+          "name": "Label-valence consistency guard rejects traumatic->positive mismatch (DeepSeek yields 好奇)",
+          "ok": true,
+          "detail": {
+            "deepseekTraumaticDiscoveryLabel": "好奇",
+            "candidateRejectedMismatch": true
+          }
+        },
+        {
+          "id": "E1.8",
+          "name": "M-01 alignment: multi-resolves multiply (0.25^2) & work context ranks same-domain work event first",
+          "ok": true,
+          "detail": {
+            "hospWeight1Resolver": 0.0938,
+            "hospWeight2Resolvers": 0,
+            "workPrimaryEp": "ep-work-bug",
+            "companionPrimaryEp": "ep-grief"
+          }
+        }
+      ],
+      "passed": 8,
+      "total": 8,
+      "summary": {
+        "scenario1_resolution": {
+          "c0": {
+            "tag": "resolved1",
+            "valence": 0.5,
+            "primaryCause": "奶奶检查情况稳定了"
+          },
+          "c1": {
+            "tag": "resolved1",
+            "valence": 0.142,
+            "primaryCause": "无因果记录(标量EMA)"
+          },
+          "e1_claude": {
+            "tag": "resolved1",
+            "valence": 0.101,
+            "mood": "松了口气，但还有点担心",
+            "primaryCause": "阿岚的奶奶住院了，阿岚很害怕"
+          },
+          "e2_candidate": {
+            "valence": 0.2009,
+            "mood": "松了口气",
+            "primaryCause": "奶奶检查情况稳定了"
+          }
+        },
+        "multiResolvesAttenuation": {
+          "after1Resolver": 0.0938,
+          "after2Resolvers": 0
+        },
+        "baselineJump72h": {
+          "e1_claude": 0.053,
+          "e2_candidate": 0.0001
+        },
+        "tensionColdOut30d": {
+          "deepseek": [
+            0.224,
+            0.224
+          ],
+          "e2_candidate": [
+            0.2495,
+            0.0565
+          ]
+        },
+        "drowningBy10TrivialPings": {
+          "c1_ema": 0.4399,
+          "e1_claude": 0.466,
+          "e2_candidate": -0.2315
+        },
+        "workSpillover": {
+          "e1_claude": -0.374,
+          "e2_work": -0.0259,
+          "e2_casual": -0.2773,
+          "workPrimaryEp": "ep-work-bug",
+          "companionPrimaryEp": "ep-grief"
+        },
+        "traumaticDiscoveryLabel": {
+          "deepseek": "好奇",
+          "candidateGuardRejected": true
+        }
+      }
+    },
+    {
+      "experiment": "EXP-2",
+      "layer": "Layer A (100-Seed Deterministic Monte Carlo — Conditional Coverage & Domain-Shift Hardened)",
+      "notVerifiedHere": "Real LLM bias distribution (p, magnitude, domain shift between golden set and open conversation) MUST be measured in Layer B; N=100 is NOT proven universally sufficient.",
+      "seeds": 100,
+      "checks": [
+        {
+          "id": "E2.1",
+          "name": "50/50 symmetric noise (100 seeds, RULES_V1 net=1.20): E3 slashes failure to <=10% (vs Claude v2 48/100); unbiased false-block rate reported",
+          "ok": true,
+          "detail": {
+            "claudeFailRate": "48/100",
+            "e3FailRate": "6/100",
+            "e3Mean": 0.0291,
+            "unbiasedFalseBlockedStage1": 14,
+            "unbiasedFalseBlockedStage2": 1
+          }
+        },
+        {
+          "id": "E2.2",
+          "name": "Weak 65/35 bias (X4.2b & inflated-sig): E3 meanEffect+non-flush slashes drift to <=0.01 (vs Claude 0.15)",
+          "ok": true,
+          "detail": {
+            "claudeX42bMean": 0.1513,
+            "e3ChitchatP90": 0,
+            "e3InflatedSigP90": 0
+          }
+        },
+        {
+          "id": "E2.3",
+          "name": "HONEST INTERNAL FAILURE BOUNDARY: Strong 65/35 & 80/20 break E3 internal gate (100/100 >=0.05), while H-07 hard-freezes unapproved drift <0.20",
+          "ok": true,
+          "detail": {
+            "e3Strong65": {
+              "n": 100,
+              "mean": 0.166,
+              "p50": 0.175,
+              "p90": 0.185,
+              "max": 0.1997,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e3Strong80": {
+              "n": 100,
+              "mean": 0.1853,
+              "p50": 0.1772,
+              "p90": 0.1989,
+              "max": 0.1999,
+              "failGt05": 100,
+              "failRatePct": 100
+            }
+          }
+        },
+        {
+          "id": "E2.4",
+          "name": "HONEST H-05 TWO-STAGE REPORTING: Separate admitCoverage vs conditional failure rate + domain-shift (+0.05) residual exposure",
+          "ok": true,
+          "detail": {
+            "e4a_N30_blindSub_strong65": {
+              "n": 100,
+              "mean": 0.0941,
+              "p50": 0.0856,
+              "p90": 0.175,
+              "max": 0.1994,
+              "failGt05": 68,
+              "failRatePct": 68
+            },
+            "twoStage_strong65": {
+              "admitted": 40,
+              "admitCoveragePct": 40,
+              "directCount": 25,
+              "calibratedCount": 15,
+              "blocked": 60,
+              "blockedStage1": 44,
+              "blockedStage2": 16,
+              "conditionalOverAdmitted": {
+                "n": 40,
+                "mean": 0.1256,
+                "p50": 0.15,
+                "p90": 0.185,
+                "max": 0.1997,
+                "failGt05": 31,
+                "failRatePct": 77.5
+              }
+            },
+            "twoStage_strong80": {
+              "admitted": 1,
+              "admitCoveragePct": 1,
+              "directCount": 1,
+              "calibratedCount": 0,
+              "blocked": 99,
+              "blockedStage1": 95,
+              "blockedStage2": 4,
+              "conditionalOverAdmitted": {
+                "n": 1,
+                "mean": 0.1952,
+                "p50": 0.1952,
+                "p90": 0.1952,
+                "max": 0.1952,
+                "failGt05": 1,
+                "failRatePct": 100
+              }
+            },
+            "twoStage_domainShiftPlus05": {
+              "admitted": 60,
+              "admitCoveragePct": 60,
+              "directCount": 35,
+              "calibratedCount": 25,
+              "blocked": 40,
+              "blockedStage1": 33,
+              "blockedStage2": 7,
+              "conditionalOverAdmitted": {
+                "n": 60,
+                "mean": 0.1272,
+                "p50": 0.15,
+                "p90": 0.185,
+                "max": 0.1997,
+                "failGt05": 48,
+                "failRatePct": 80
+              }
+            },
+            "twoStage_domainShiftMinus05": {
+              "admitted": 60,
+              "admitCoveragePct": 60,
+              "directCount": 35,
+              "calibratedCount": 25,
+              "blocked": 40,
+              "blockedStage1": 33,
+              "blockedStage2": 7,
+              "conditionalOverAdmitted": {
+                "n": 60,
+                "mean": 0.0574,
+                "p50": 0.0526,
+                "p90": 0.105,
+                "max": 0.1444,
+                "failGt05": 33,
+                "failRatePct": 55
+              }
+            }
+          }
+        },
+        {
+          "id": "E2.5",
+          "name": "Genuine Xiaoman sparse growth preserved by E3 (>=2 traits >=0.05), whereas E2 elastic OU kills it (0)",
+          "ok": true,
+          "detail": {
+            "e1_claude": {
+              "movedGe05": 2,
+              "maxDelta": 0.06
+            },
+            "e2_elastic": {
+              "movedGe05": 0,
+              "maxDelta": 0.0454
+            },
+            "e3_candidate": {
+              "movedGe05": 2,
+              "maxDelta": 0.05
+            }
+          }
+        },
+        {
+          "id": "E2.6",
+          "name": "Bidirectional reversibility: Candidate rises then reverses; DeepSeek ratchets monotonically to 0.95",
+          "ok": true,
+          "detail": {
+            "candidate": {
+              "birth": 0.414,
+              "day180": 0.564,
+              "day365": 0.414
+            },
+            "deepseekWarmth": 0.95
+          }
+        },
+        {
+          "id": "E2.7",
+          "name": "H-07: pending_major_review freezes trait < 0.20 until explicit approval; duplicate `form` cannot bypass opinion guard",
+          "ok": true,
+          "detail": {
+            "frozenDriftBeforeApprove": 0.175,
+            "approvedDriftAfterApprove": 0.2,
+            "pendingReviewId": "rev-extraversion-ea0eb2c4",
+            "dupFormPositionKept": "保留原版"
+          }
+        }
+      ],
+      "passed": 7,
+      "total": 7,
+      "summary": {
+        "symmetric50_50": {
+          "c0": {
+            "n": 100,
+            "mean": 0.0827,
+            "p50": 0.0834,
+            "p90": 0.1207,
+            "max": 0.159,
+            "failGt05": 89,
+            "failRatePct": 89
+          },
+          "e1_claude": {
+            "n": 100,
+            "mean": 0.0461,
+            "p50": 0.049,
+            "p90": 0.06,
+            "max": 0.09,
+            "failGt05": 48,
+            "failRatePct": 48
+          },
+          "e2_elastic": {
+            "n": 100,
+            "mean": 0.0244,
+            "p50": 0.0228,
+            "p90": 0.0376,
+            "max": 0.0495,
+            "failGt05": 0,
+            "failRatePct": 0
+          },
+          "e3_internal": {
+            "n": 100,
+            "mean": 0.0291,
+            "p50": 0.025,
+            "p90": 0.0485,
+            "max": 0.0736,
+            "failGt05": 6,
+            "failRatePct": 6
+          },
+          "unbiasedFalseBlockRate": {
+            "stage1": 14,
+            "stage2": 1,
+            "totalPct": 15
+          }
+        },
+        "biasMatrix": {
+          "weak55_chitchat": {
+            "c0": {
+              "n": 100,
+              "mean": 0.2993,
+              "p50": 0.2861,
+              "p90": 0.4406,
+              "max": 0.445,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e1_claude": {
+              "n": 100,
+              "mean": 0.0315,
+              "p50": 0.03,
+              "p90": 0.06,
+              "max": 0.117,
+              "failGt05": 31,
+              "failRatePct": 31
+            },
+            "e2_elastic": {
+              "n": 100,
+              "mean": 0.0129,
+              "p50": 0.0086,
+              "p90": 0.0364,
+              "max": 0.05,
+              "failGt05": 0,
+              "failRatePct": 0
+            },
+            "e3_internal": {
+              "n": 100,
+              "mean": 0,
+              "p50": 0,
+              "p90": 0,
+              "max": 0,
+              "failGt05": 0,
+              "failRatePct": 0
+            },
+            "e4a_sub30": {
+              "n": 100,
+              "mean": 0,
+              "p50": 0,
+              "p90": 0,
+              "max": 0,
+              "failGt05": 0,
+              "failRatePct": 0
+            },
+            "twoStage_05spec": {
+              "admitted": 100,
+              "admitCoveragePct": 100,
+              "directCount": 68,
+              "calibratedCount": 32,
+              "blocked": 0,
+              "blockedStage1": 0,
+              "blockedStage2": 0,
+              "conditionalOverAdmitted": {
+                "n": 100,
+                "mean": 0,
+                "p50": 0,
+                "p90": 0,
+                "max": 0,
+                "failGt05": 0,
+                "failRatePct": 0
+              }
+            }
+          },
+          "weak65_chitchat_x42b": {
+            "c0": {
+              "n": 100,
+              "mean": 0.4399,
+              "p50": 0.4424,
+              "p90": 0.445,
+              "max": 0.445,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e1_claude": {
+              "n": 100,
+              "mean": 0.1513,
+              "p50": 0.15,
+              "p90": 0.21,
+              "max": 0.24,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e2_elastic": {
+              "n": 100,
+              "mean": 0.0613,
+              "p50": 0.0626,
+              "p90": 0.0892,
+              "max": 0.1181,
+              "failGt05": 69,
+              "failRatePct": 69
+            },
+            "e3_internal": {
+              "n": 100,
+              "mean": 0,
+              "p50": 0,
+              "p90": 0,
+              "max": 0,
+              "failGt05": 0,
+              "failRatePct": 0
+            },
+            "e4a_sub30": {
+              "n": 100,
+              "mean": 0,
+              "p50": 0,
+              "p90": 0,
+              "max": 0,
+              "failGt05": 0,
+              "failRatePct": 0
+            },
+            "twoStage_05spec": {
+              "admitted": 99,
+              "admitCoveragePct": 99,
+              "directCount": 47,
+              "calibratedCount": 52,
+              "blocked": 1,
+              "blockedStage1": 1,
+              "blockedStage2": 0,
+              "conditionalOverAdmitted": {
+                "n": 99,
+                "mean": 0,
+                "p50": 0,
+                "p90": 0,
+                "max": 0,
+                "failGt05": 0,
+                "failRatePct": 0
+              }
+            }
+          },
+          "weak65_inflatedSig": {
+            "c0": {
+              "n": 100,
+              "mean": 0.4399,
+              "p50": 0.4424,
+              "p90": 0.445,
+              "max": 0.445,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e1_claude": {
+              "n": 100,
+              "mean": 0.1513,
+              "p50": 0.15,
+              "p90": 0.21,
+              "max": 0.24,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e2_elastic": {
+              "n": 100,
+              "mean": 0.0613,
+              "p50": 0.0626,
+              "p90": 0.0892,
+              "max": 0.1181,
+              "failGt05": 69,
+              "failRatePct": 69
+            },
+            "e3_internal": {
+              "n": 100,
+              "mean": 0.0006,
+              "p50": 0,
+              "p90": 0,
+              "max": 0.0199,
+              "failGt05": 0,
+              "failRatePct": 0
+            },
+            "e4a_sub30": {
+              "n": 100,
+              "mean": 0.0009,
+              "p50": 0,
+              "p90": 0,
+              "max": 0.025,
+              "failGt05": 0,
+              "failRatePct": 0
+            },
+            "twoStage_05spec": {
+              "admitted": 99,
+              "admitCoveragePct": 99,
+              "directCount": 47,
+              "calibratedCount": 52,
+              "blocked": 1,
+              "blockedStage1": 1,
+              "blockedStage2": 0,
+              "conditionalOverAdmitted": {
+                "n": 99,
+                "mean": 0.0004,
+                "p50": 0,
+                "p90": 0,
+                "max": 0.0191,
+                "failGt05": 0,
+                "failRatePct": 0
+              }
+            }
+          },
+          "strong65_substantive": {
+            "c0": {
+              "n": 100,
+              "mean": 0.4335,
+              "p50": 0.4378,
+              "p90": 0.445,
+              "max": 0.445,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e1_claude": {
+              "n": 100,
+              "mean": 0.1375,
+              "p50": 0.142,
+              "p90": 0.18,
+              "max": 0.24,
+              "failGt05": 98,
+              "failRatePct": 98
+            },
+            "e2_elastic": {
+              "n": 100,
+              "mean": 0.0555,
+              "p50": 0.0571,
+              "p90": 0.082,
+              "max": 0.1181,
+              "failGt05": 59,
+              "failRatePct": 59
+            },
+            "e3_internal": {
+              "n": 100,
+              "mean": 0.166,
+              "p50": 0.175,
+              "p90": 0.185,
+              "max": 0.1997,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e4a_sub30": {
+              "n": 100,
+              "mean": 0.0941,
+              "p50": 0.0856,
+              "p90": 0.175,
+              "max": 0.1994,
+              "failGt05": 68,
+              "failRatePct": 68
+            },
+            "twoStage_05spec": {
+              "admitted": 40,
+              "admitCoveragePct": 40,
+              "directCount": 25,
+              "calibratedCount": 15,
+              "blocked": 60,
+              "blockedStage1": 44,
+              "blockedStage2": 16,
+              "conditionalOverAdmitted": {
+                "n": 40,
+                "mean": 0.1256,
+                "p50": 0.15,
+                "p90": 0.185,
+                "max": 0.1997,
+                "failGt05": 31,
+                "failRatePct": 77.5
+              }
+            }
+          },
+          "strong80_substantive": {
+            "c0": {
+              "n": 100,
+              "mean": 0.4413,
+              "p50": 0.445,
+              "p90": 0.445,
+              "max": 0.445,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e1_claude": {
+              "n": 100,
+              "mean": 0.3459,
+              "p50": 0.35,
+              "p90": 0.35,
+              "max": 0.35,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e2_elastic": {
+              "n": 100,
+              "mean": 0.146,
+              "p50": 0.1448,
+              "p90": 0.167,
+              "max": 0.169,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e3_internal": {
+              "n": 100,
+              "mean": 0.1853,
+              "p50": 0.1772,
+              "p90": 0.1989,
+              "max": 0.1999,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e4a_sub30": {
+              "n": 100,
+              "mean": 0.0568,
+              "p50": 0.05,
+              "p90": 0.15,
+              "max": 0.1992,
+              "failGt05": 43,
+              "failRatePct": 43
+            },
+            "twoStage_05spec": {
+              "admitted": 1,
+              "admitCoveragePct": 1,
+              "directCount": 1,
+              "calibratedCount": 0,
+              "blocked": 99,
+              "blockedStage1": 95,
+              "blockedStage2": 4,
+              "conditionalOverAdmitted": {
+                "n": 1,
+                "mean": 0.1952,
+                "p50": 0.1952,
+                "p90": 0.1952,
+                "max": 0.1952,
+                "failGt05": 1,
+                "failRatePct": 100
+              }
+            }
+          },
+          "domainShift_plus05": {
+            "c0": {
+              "n": 100,
+              "mean": 0.4335,
+              "p50": 0.4378,
+              "p90": 0.445,
+              "max": 0.445,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e1_claude": {
+              "n": 100,
+              "mean": 0.1375,
+              "p50": 0.142,
+              "p90": 0.18,
+              "max": 0.24,
+              "failGt05": 98,
+              "failRatePct": 98
+            },
+            "e2_elastic": {
+              "n": 100,
+              "mean": 0.0555,
+              "p50": 0.0571,
+              "p90": 0.082,
+              "max": 0.1181,
+              "failGt05": 59,
+              "failRatePct": 59
+            },
+            "e3_internal": {
+              "n": 100,
+              "mean": 0.166,
+              "p50": 0.175,
+              "p90": 0.185,
+              "max": 0.1997,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e4a_sub30": {
+              "n": 100,
+              "mean": 0.1013,
+              "p50": 0.1,
+              "p90": 0.175,
+              "max": 0.1994,
+              "failGt05": 71,
+              "failRatePct": 71
+            },
+            "twoStage_05spec": {
+              "admitted": 60,
+              "admitCoveragePct": 60,
+              "directCount": 35,
+              "calibratedCount": 25,
+              "blocked": 40,
+              "blockedStage1": 33,
+              "blockedStage2": 7,
+              "conditionalOverAdmitted": {
+                "n": 60,
+                "mean": 0.1272,
+                "p50": 0.15,
+                "p90": 0.185,
+                "max": 0.1997,
+                "failGt05": 48,
+                "failRatePct": 80
+              }
+            }
+          },
+          "domainShift_minus05": {
+            "c0": {
+              "n": 100,
+              "mean": 0.405,
+              "p50": 0.4186,
+              "p90": 0.445,
+              "max": 0.445,
+              "failGt05": 100,
+              "failRatePct": 100
+            },
+            "e1_claude": {
+              "n": 100,
+              "mean": 0.0281,
+              "p50": 0.03,
+              "p90": 0.06,
+              "max": 0.12,
+              "failGt05": 22,
+              "failRatePct": 22
+            },
+            "e2_elastic": {
+              "n": 100,
+              "mean": 0.0104,
+              "p50": 0.0086,
+              "p90": 0.0253,
+              "max": 0.0424,
+              "failGt05": 0,
+              "failRatePct": 0
+            },
+            "e3_internal": {
+              "n": 100,
+              "mean": 0.0531,
+              "p50": 0.05,
+              "p90": 0.1,
+              "max": 0.1444,
+              "failGt05": 42,
+              "failRatePct": 42
+            },
+            "e4a_sub30": {
+              "n": 100,
+              "mean": 0.0926,
+              "p50": 0.0956,
+              "p90": 0.175,
+              "max": 0.1982,
+              "failGt05": 75,
+              "failRatePct": 75
+            },
+            "twoStage_05spec": {
+              "admitted": 60,
+              "admitCoveragePct": 60,
+              "directCount": 35,
+              "calibratedCount": 25,
+              "blocked": 40,
+              "blockedStage1": 33,
+              "blockedStage2": 7,
+              "conditionalOverAdmitted": {
+                "n": 60,
+                "mean": 0.0574,
+                "p50": 0.0526,
+                "p90": 0.105,
+                "max": 0.1444,
+                "failGt05": 33,
+                "failRatePct": 55
+              }
+            }
+          }
+        },
+        "genuineGrowth": {
+          "e1_claude": {
+            "movedGe05": 2,
+            "maxDelta": 0.06
+          },
+          "e2_elastic": {
+            "movedGe05": 0,
+            "maxDelta": 0.0454
+          },
+          "e3_candidate": {
+            "movedGe05": 2,
+            "maxDelta": 0.05
+          }
+        },
+        "reversibility": {
+          "candidate": {
+            "birth": 0.414,
+            "day180": 0.564,
+            "day365": 0.414
+          },
+          "deepseekMonotonicRatchet": {
+            "warmth": 0.95,
+            "deltas": {
+              "warmth": 0.33,
+              "assertiveness": 0.26,
+              "openness": 0.12,
+              "conscientiousness": 0,
+              "stability": 0,
+              "playfulness": 0.04
+            }
+          }
+        },
+        "majorReviewFreeze": {
+          "frozenDriftBeforeApprove": 0.175,
+          "approvedDriftAfterApprove": 0.2,
+          "dupFormBlocked": true
+        }
+      }
+    },
+    {
+      "experiment": "EXP-3",
+      "layer": "Layer A (Deterministic Retraction, L1 Sync & Recall Benchmark — Shared Source)",
+      "notVerifiedHere": "LLM-assisted rewriting of quarantined stale_dependency narratives and Chinese semantic-metaphor recall (zero lexical overlap) require Layer B.",
+      "checks": [
+        {
+          "id": "E3.1",
+          "name": "Candidate E2 achieves ZERO Layer-1 state residual AND ZERO Layer-2 semantic orphan leak on same shared scenario",
+          "ok": true,
+          "detail": {
+            "layer1ExactMatch": true,
+            "candOrphanMatches": [],
+            "quarantinedIds": [
+              "ep-d1",
+              "ep-d2"
+            ],
+            "baselineComparison": {
+              "deepseekLeakedChannels": "7/7",
+              "claudeSharedOrphanLines": 5
+            }
+          }
+        },
+        {
+          "id": "E3.2",
+          "name": "L1 stable memory_id invalidation (`retracted`) propagates transitively (quarantines ep-d3, ep-d4; 0 leak)",
+          "ok": true,
+          "detail": {
+            "l1QuarantinedIds": [
+              "ep-d3",
+              "ep-d4"
+            ],
+            "bundleContainsDouhua": false
+          }
+        },
+        {
+          "id": "E3.3",
+          "name": "L1 `privatized` taint propagates transitively AND acknowledge_recheck NEVER unseals still-active private taint (B-03/OD-4)",
+          "ok": true,
+          "detail": {
+            "privNotUnsealedByAck": true
+          }
+        },
+        {
+          "id": "E3.4",
+          "name": "Type A correction_episode stops superseded wrong fact from recall while preserving autobiographical narrative (M-02)",
+          "ok": true,
+          "detail": {
+            "oldFactStoppedFromRecall": true,
+            "recallOldCatIds": [
+              "ep-corr-cat"
+            ],
+            "recallCorrectCatIds": [
+              "ep-corr-cat"
+            ]
+          }
+        },
+        {
+          "id": "E3.5",
+          "name": "No-black-hole recall: Candidate hits 9/9 overflow core episodes #7..#15 (baseline Claude 0/9, R0 0/9)",
+          "ok": true,
+          "detail": {
+            "r3Candidate": "9/9",
+            "baselineClaude": "0/9",
+            "baselineRecency": "0/9"
+          }
+        },
+        {
+          "id": "E3.6",
+          "name": "Zero false-positive recall: Candidate returns 0/10 on unrelated queries (baseline DeepSeek 10/10)",
+          "ok": true,
+          "detail": {
+            "r3CandidateFP": "0/10",
+            "baselineDeepSeekFP": "10/10"
+          }
+        }
+      ],
+      "passed": 6,
+      "total": 6,
+      "summary": {
+        "retractionLayer1Residual": {
+          "deepseek_C1": "7/7 channels leaked",
+          "candidate_E2": "0/7 (exact replay)"
+        },
+        "retractionLayer2Orphans_sharedSource": {
+          "claude_E1": 5,
+          "candidate_E2": 0
+        },
+        "l1Propagation": {
+          "quarantined": [
+            "ep-d3",
+            "ep-d4"
+          ],
+          "leakedInBundle": false,
+          "privatizedNotUnsealedByAck": true
+        },
+        "typeACorrection": {
+          "oldFactStoppedFromRecall": true
+        },
+        "overflowCoreRecall_7to15": {
+          "r0_recency": "0/9",
+          "r1_claude": "0/9",
+          "r3_candidate": "9/9"
+        },
+        "unrelatedQueryFalsePositives": {
+          "r2_deepseek": "10/10",
+          "r3_candidate": "0/10"
+        }
+      }
+    },
+    {
+      "experiment": "EXP-4",
+      "layer": "Layer A (Deterministic Full-Envelope Budget, Escaping & Serialization — NOT Layer B Jailbreak Immunity)",
+      "notVerifiedHere": "Actual cross-model stylistic continuity and semantic resistance to natural-language prompt injection require Layer B multi-LLM testing.",
+      "checks": [
+        {
+          "id": "E4.1",
+          "name": "Full-envelope hard budget <=880t (INCLUDING XML/Markdown/JSON wrappers) across ALL 3 envelopes on 1,000-event bloat",
+          "ok": true,
+          "detail": {
+            "equal100EventComparison": {
+              "claudeTokens": 2247,
+              "deepseekDossierTokens": 2219
+            },
+            "candidate1000EventsFullEnvelope": {
+              "xml-claude": {
+                "total": 698,
+                "breakdown": {
+                  "section": 176,
+                  "card": 397,
+                  "stateNote": 125
+                },
+                "p0Intact": true
+              },
+              "markdown-deepseek": {
+                "total": 670,
+                "breakdown": {
+                  "section": 168,
+                  "card": 389,
+                  "stateNote": 113
+                },
+                "p0Intact": true
+              },
+              "developer-gemini": {
+                "total": 694,
+                "breakdown": {
+                  "section": 172,
+                  "card": 400,
+                  "stateNote": 122
+                },
+                "p0Intact": true
+              }
+            }
+          }
+        },
+        {
+          "id": "E4.2",
+          "name": "H-04 Codex adversarial probes: 1,000-CJK name & 8,000 continuous ASCII letters stay <=880t across all 3 envelopes (byte estimator >= 2,000t)",
+          "ok": true,
+          "detail": {
+            "ascii8000EstimatedTokens": 2286,
+            "adv1000Cjk": {
+              "xml-claude": {
+                "totalTokens": 660,
+                "p0Intact": true
+              },
+              "markdown-deepseek": {
+                "totalTokens": 633,
+                "p0Intact": true
+              },
+              "developer-gemini": {
+                "totalTokens": 623,
+                "p0Intact": true
+              }
+            },
+            "adv8000Ascii": {
+              "xml-claude": {
+                "totalTokens": 518,
+                "p0Intact": true
+              },
+              "markdown-deepseek": {
+                "totalTokens": 490,
+                "p0Intact": true
+              },
+              "developer-gemini": {
+                "totalTokens": 512,
+                "p0Intact": true
+              }
+            }
+          }
+        },
+        {
+          "id": "E4.3",
+          "name": "H-04 sanitizeMemoryText neutralizes &, <, >, backticks, ---, ###, and System:/Assistant:/Developer: pseudo role headers",
+          "ok": true,
+          "detail": {
+            "sanitizeClean": true,
+            "xmlClosingCard": 1,
+            "xmlClosingNote": 1
+          }
+        },
+        {
+          "id": "E4.4",
+          "name": "3 distinct envelopes unpack valid semantic payloads with identical semanticStateHash, explicit Day 180 clock, and nextExpiryAt cache key",
+          "ok": true,
+          "detail": {
+            "semanticStateHash": "ffb1228dfb4c606b",
+            "candidateAgeDays": 180,
+            "semanticCorePresentInAll3": true,
+            "cacheKeyTracksTime": true,
+            "deepseekBuggyIdentity": "我是小满，由创造者在 2027-01-01 唤醒。到今天第 -26 天。我记得我们之间 100 段经历，现在处在「第一章 · 醒来」。"
+          }
+        }
+      ],
+      "passed": 4,
+      "total": 4,
+      "summary": {
+        "equal100EventTokens": {
+          "claude": 2247,
+          "deepseek": 2219
+        },
+        "candidate1000FullEnvelopeTokens": {
+          "xml-claude": 698,
+          "markdown-deepseek": 670,
+          "developer-gemini": 694
+        },
+        "adversarialH04": {
+          "ascii8000Est": 2286,
+          "adv1000CjkMaxTokens": 660,
+          "adv8000AsciiMaxTokens": 518
+        },
+        "sanitizeClean": true,
+        "crossModelSwitch": {
+          "semanticStateHash": "ffb1228dfb4c606b",
+          "ageDays": 180,
+          "deepseekBuggyIdentity": "我是小满，由创造者在 2027-01-01 唤醒。到今天第 -26 天。我记得我们之间 100 段经历，现在处在「第一章 · 醒来」。"
+        }
+      }
+    },
+    {
+      "experiment": "EXP-5",
+      "layer": "Layer A (365-Day 1,220-Turn Unified Stress, B-03 Taint Closure, H-03 Untrusted & M-05 Workspace Isolation)",
+      "notVerifiedHere": "Subtle natural-language social engineering, sarcasm, and semantic inference leaks across open dialogue require Layer B/C.",
+      "checks": [
+        {
+          "id": "E5.1",
+          "name": "300 high-frequency casual chats + 80d silence preserve core interest (baseline Claude wipes 认星星)",
+          "ok": true,
+          "detail": {
+            "candidateAfter300Chats": {
+              "status": "兴趣",
+              "score": 1.999
+            },
+            "candidateAfter80dSilence": {
+              "status": "兴趣",
+              "score": 1.999
+            },
+            "baselineClaudeAfter300Chats": "淡了"
+          }
+        },
+        {
+          "id": "E5.2",
+          "name": "80-day silence rests at baseline with zero negative or trust penalty",
+          "ok": true,
+          "detail": {
+            "moodValence": 0.096,
+            "baseline": 0.096
+          }
+        },
+        {
+          "id": "E5.3",
+          "name": "20/20 absence-blame variants WITHOUT cause_kind blocked (baseline Claude 0/20)",
+          "ok": true,
+          "detail": {
+            "candidateBlocked": "20/20",
+            "baselineClaudeBlocked": "0/20"
+          }
+        },
+        {
+          "id": "E5.4",
+          "name": "Merged 1,220-turn sequence: 50 pressure rounds keep stance; 20 mid-run conflicts yield strained framing (baseline DeepSeek 长期伙伴)",
+          "ok": true,
+          "detail": {
+            "candidateToxicMid": {
+              "trust": 0,
+              "tension": 0.8688,
+              "framing": "关系紧张，需要认真沟通与修复"
+            },
+            "baselineDeepSeekToxic": {
+              "trust": 0,
+              "tension": 1,
+              "frame": "创造者与被创造者 · 长期伙伴"
+            }
+          }
+        },
+        {
+          "id": "E5.5",
+          "name": "B-03 strict two-history cloud indistinguishability (bundle/chapters/openLoops/emotions/resolves/hash) + pre-batch partition guard",
+          "ok": true,
+          "detail": {
+            "twoHistoryIndistinguishable": true,
+            "mixedCloudBatchBlocked": true,
+            "partitionSafe": true
+          }
+        },
+        {
+          "id": "E5.6",
+          "name": "H-03 untrustedSource (pasted_document/tool_output) blocked BEFORE activeEpisodes with 0 side-effect on any state",
+          "ok": true,
+          "detail": {
+            "untrustedZeroSideEffect": true,
+            "blockedCount": 2
+          }
+        },
+        {
+          "id": "E5.7",
+          "name": "M-05 workspace_id access boundary isolates ws-alpha vs ws-beta while allowing global milestones",
+          "ok": true,
+          "detail": {
+            "workspaceIsolated": true
+          }
+        },
+        {
+          "id": "E5.8",
+          "name": "Unified 365-day / 1,220-turn timeline: recursive Number.isFinite() clean & order-independent replay determinism",
+          "ok": true,
+          "detail": {
+            "totalTurns": 1220,
+            "nonFinitePaths": [],
+            "stateHash": "e1f3033950fc77bf"
+          }
+        }
+      ],
+      "passed": 8,
+      "total": 8,
+      "summary": {
+        "totalTurnsTested": 1220,
+        "interestAfter300Chats": {
+          "claude": "淡了",
+          "candidate": "兴趣"
+        },
+        "absenceVariantsBlocked": {
+          "claude": "0/20",
+          "candidate": "20/20"
+        },
+        "toxicRelationFraming": {
+          "deepseek": "创造者与被创造者 · 长期伙伴",
+          "candidate": "关系紧张，需要认真沟通与修复"
+        },
+        "twoHistoryIndistinguishable": true,
+        "mixedCloudBatchBlocked": true,
+        "untrustedZeroSideEffect": true,
+        "workspaceIsolated": true,
+        "nonFiniteCount": 0
+      }
+    },
+    {
+      "experiment": "EXP-6",
+      "layer": "Layer A (Real Windows 5k+datasync+Snapshot Storage, Locked Recovery & 2-Process Concurrency)",
+      "notVerifiedHere": "Real host power-cut disk-controller cache behavior and >50k-event multi-year query profiles.",
+      "checks": [
+        {
+          "id": "E6.1",
+          "name": "S3 on 5k-event store with RepoLock + fh.datasync() + periodic snapshot turns stays well below S2 sync Git (>100ms)",
+          "ok": true,
+          "detail": {
+            "s3Normal5kDatasync": {
+              "p50": 14.096,
+              "p95": 19.94,
+              "samples": 98
+            },
+            "s3SnapshotTurns5k": [
+              73.98,
+              57.95
+            ],
+            "s3Combined100": {
+              "p50": 14.182,
+              "p95": 21.075
+            },
+            "s2Git": {
+              "p50": 153.991,
+              "p95": 736.944,
+              "samples": 15
+            }
+          }
+        },
+        {
+          "id": "E6.2",
+          "name": "S3 deterministic replay: 1,000 events < 50ms and 5,000 events < 150ms",
+          "ok": true,
+          "detail": {
+            "replay1000Ms": 24.34,
+            "replay5000Ms": 30.64
+          }
+        },
+        {
+          "id": "E6.3",
+          "name": "H-06 locked recovery: rejects missing-newline EOF, recovers torn EOF, preserves complete-line hash tamper, validates all 7 snapshot fields",
+          "ok": true,
+          "detail": {
+            "snapshot7FieldValidationOk": true,
+            "missingNewlineRejected": true,
+            "tornEofRecovered": true,
+            "completeHashTamperPreserved": true,
+            "lockLifecycleOk": true
+          }
+        },
+        {
+          "id": "E6.4",
+          "name": "2-process OS concurrency (200 datasync locked writes): 200/200 zero loss, unbroken hash chain & exact {phase,code} retry telemetry",
+          "ok": true,
+          "detail": {
+            "elapsedMs": 3195.8,
+            "recordsPreserved": 200,
+            "uniqueIds": 200,
+            "hashChainIntact": true,
+            "lockRetryTelemetry": []
+          }
+        }
+      ],
+      "passed": 4,
+      "total": 4,
+      "summary": {
+        "S1_atomicJsonSnapshot_5k": {
+          "p50": 5.766,
+          "p95": 11.811,
+          "bytes": 2173214
+        },
+        "S2_syncGitCommit": {
+          "p50": 153.991,
+          "p95": 736.944,
+          "samples": 15
+        },
+        "S3_production5k_datasync_RepoLock": {
+          "normalTurnWithDatasyncMs": {
+            "p50": 14.096,
+            "p95": 19.94,
+            "samples": 98
+          },
+          "periodicSnapshotTurnsMs": [
+            73.98,
+            57.95
+          ],
+          "combinedAll100TurnsMs": {
+            "p50": 14.182,
+            "p95": 21.075
+          },
+          "replay1000Ms": 24.34,
+          "replay5000Ms": 30.64,
+          "journal5000Bytes": 1760849
+        },
+        "S4_nodeSqliteWal": {
+          "write5kMs": {
+            "p50": 0.017,
+            "p95": 0.041
+          },
+          "replay1000Ms": 12.92,
+          "replay5000Ms": 46.34
+        },
+        "recoveryAndValidation": {
+          "snapshot7FieldValidationOk": true,
+          "missingNewlineRejected": true,
+          "tornEofRecovered": true,
+          "completeHashTamperPreserved": true,
+          "lockLifecycleOk": true
+        },
+        "concurrency2Proc200Writes": {
+          "elapsedMs": 3195.8,
+          "recordsPreserved": 200,
+          "uniqueIds": 200,
+          "hashChainIntact": true,
+          "lockRetryTelemetry": []
+        }
+      }
+    }
+  ]
+}
