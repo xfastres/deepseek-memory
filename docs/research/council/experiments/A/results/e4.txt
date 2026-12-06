@@ -1,0 +1,5 @@
+ledger ADD x30: p50=30ms p90=32ms max=40ms
+engine memory_search linear scan n=100: 1.9ms/query (hits 5)
+engine memory_search linear scan n=1000: 9.2ms/query (hits 8)
+engine memory_search linear scan n=5000: 45.3ms/query (hits 8)
+engine memory_search linear scan n=20000: 179.1ms/query (hits 8)

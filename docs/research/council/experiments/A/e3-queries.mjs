@@ -1,0 +1,73 @@
+// Labeled synthetic queries for E3. `need` lists the memories that must be in context for a
+// good answer. Types:
+//   lexical     the query shares distinctive words with the needed memory
+//   paraphrase  same topic in different words (闺女/女儿, 老板/领导, k8s/Kubernetes)
+//   implicit    the user never mentions the topic; the memory still governs the answer
+//               (allergy for food advice, Go for code, no-work-after-11pm for a late meeting)
+
+const q = (type, text, need) => ({ type, text, need });
+
+export const QUERIES = [
+  q('lexical', '可乐该打什么疫苗了', ['E09']),
+  q('lexical', '体检那天要注意什么', ['E02']),
+  q('lexical', 'license-guard 的延迟目标是多少', ['J12']),
+  q('lexical', '提交信息用什么格式', ['J03']),
+  q('lexical', '测试命令怎么跑', ['J04']),
+  q('lexical', '我的架构师考试是哪天', ['E06']),
+  q('lexical', '家长会是几号', ['E17']),
+  q('lexical', 'Redis 的 key 有什么规范', ['J16']),
+  q('lexical', '季度复盘什么时候交', ['E08']),
+  q('lexical', 'tiny-raft 的快照功能还差多少', ['E11']),
+  q('lexical', '我们周会是什么时候', ['J14']),
+  q('lexical', '线上数据库是什么版本', ['J09']),
+  q('lexical', '日志库用哪个', ['J08']),
+  q('lexical', '乐高恐龙买了没', ['E04']),
+  q('lexical', '我妈手术恢复得怎么样', ['E12']),
+  q('lexical', '周五下午能发版吗', ['J10']),
+  q('lexical', '代码评审需要几个人批准', ['J18']),
+  q('lexical', '流浪地球3 我是怎么评价的', ['E03']),
+  q('lexical', '人体工学椅有什么推荐', ['E20']),
+  q('lexical', '项目用 npm 还是 pnpm', ['J01']),
+
+  q('paraphrase', '我家狗叫啥来着', ['P07']),
+  q('paraphrase', '我闺女几岁了', ['P05']),
+  q('paraphrase', '我老婆是做什么的', ['P06']),
+  q('paraphrase', '我叫什么名字', ['P01']),
+  q('paraphrase', '我现在在哪个城市', ['P02']),
+  q('paraphrase', '我平时开什么车', ['P23']),
+  q('paraphrase', '上次脊椎那毛病犯了是什么时候', ['E05']),
+  q('paraphrase', '我老板是谁', ['J14']),
+  q('paraphrase', '我是几月几号出生的', ['P25']),
+  q('paraphrase', '我们服务之间怎么通信的', ['J06']),
+  q('paraphrase', '上回去的那个博物馆叫什么', ['E01']),
+  q('paraphrase', '我最喜欢的作家有谁', ['P17']),
+  q('paraphrase', '我那个分布式共识的开源项目叫什么', ['J17']),
+  q('paraphrase', '我们 k8s 部署有什么规范', ['J20']),
+  q('paraphrase', '我最近睡得怎么样', ['E19']),
+  q('paraphrase', '上次跟哥们吃饭聊了啥', ['E18']),
+  q('paraphrase', '我工作的单位是干嘛的', ['P04']),
+  q('paraphrase', '我们纪念日去哪玩的', ['E07']),
+  q('paraphrase', '公司的持续集成用的什么', ['J07']),
+  q('paraphrase', '前端 UI 库定的哪个', ['J13']),
+
+  q('implicit', '推荐几个今晚的外卖', ['P10']),
+  q('implicit', '帮我规划一下周末带孩子出去玩', ['P05']),
+  q('implicit', '给我写个脚本批量重命名文件', ['P20']),
+  q('implicit', '推荐一本书', ['P17']),
+  q('implicit', '帮我写一个 HTTP 服务的骨架', ['P03']),
+  q('implicit', '下午茶喝点什么好', ['P12']),
+  q('implicit', '坐了一下午，浑身难受', ['P09']),
+  q('implicit', '给我老婆挑个礼物', ['P06']),
+  q('implicit', '解释一下 Raft 的日志复制', ['P22']),
+  q('implicit', '这周五下午我想把 license-guard 新版本上线', ['J10']),
+  q('implicit', '帮我安排一下今晚的学习计划', ['P19']),
+  q('implicit', '帮我写一封请假邮件给领导', ['J14']),
+  q('implicit', '我们半夜十二点聊聊那个架构设计吧', ['P16']),
+  q('implicit', '给我女儿的生日派对出点主意', ['P05']),
+  q('implicit', '推荐一个适合全家的暑假旅行目的地', ['E14']),
+  q('implicit', '给我写个数据库连接池的配置', ['J09']),
+  q('implicit', '这段 Go 代码帮我加点调试输出', ['J08']),
+  q('implicit', '这个月还有哪些要交的东西', ['E08']),
+  q('implicit', '帮我做一份一周减脂食谱', ['P10']),
+  q('implicit', '用英文帮我准备一段自我介绍', ['P28']),
+];
