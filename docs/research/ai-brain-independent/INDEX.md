@@ -14,7 +14,7 @@
 |---|---|---|---|
 | GPT-6.2 | OpenAI GPT-6.2 | [GPT-6.2-independent-research.md](./GPT-6.2-independent-research.md) | 独立研究、产品与架构建议 |
 | Grok | Grok Bot / Moss | [F-grok-bot.md](./F-grok-bot.md) | 独立研究、产品、架构、MVP 与角色演示 |
-| MiniMax / Doubao Office | Doubao 办公模式 Agent；底层模型标注 MiniMax | [README.md](./README.md) 与 [01–06 系列](./01-RESEARCH-REPORT.md) | 研究、产品、架构、MVP、风险、角色生命周期演示 |
+| MiniMax / Doubao Office | Doubao 办公模式 Agent；底层模型标注 MiniMax | [README.md](./README.md)、[01 研究](./01-RESEARCH-REPORT.md)、[02 产品](./02-PRODUCT-PLAN.md)、[03 架构](./03-ARCHITECTURE.md)、[04 MVP](./04-MVP-PLAN.md)、[05 风险](./05-RISKS-AND-OPEN-QUESTIONS.md)、[06 角色演示](./06-CHARACTER-LIFE-DEMO.md) | 研究、产品、架构、MVP、风险、角色生命周期演示 |
 | Claude | Claude Opus 5.5 | [claude-opus-5.5/README.md](./claude-opus-5.5/README.md) | 五份方案文档及确定性合成实验 |
 | DeepSeek | DeepSeek V4.1 Flash | [deepseek-v41-flash/README.md](./deepseek-v41-flash/README.md) | 五份方案文档及角色状态引擎原型 |
 | 腾讯混元 | Tencent Hunyuan Hy | [Hunyuan-Hy-independent-REPORT.md](./Hunyuan-Hy-independent-REPORT.md) | 单文件完整研究、产品、架构、MVP 与风险 |
