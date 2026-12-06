@@ -1,0 +1,11 @@
+E3b repeat runs (overall recall out of 60; q8 ONNX on CPU, same inputs, Node v22.23.5).
+Runs 1 = the saved results/e3b-*.txt file; runs 2-5 = re-runs on 2026-12-06.
+
+bge-small-zh-v1.5      70+0: E1 52,51,52,52,51  E2 57 x5  E3 59 x5
+                       70+1500: E1 43,44,45,45,45  E2 53 x5  E3 58 x5
+multilingual-e5-small  70+0: E1 53,54,54,52,52  E2 60 x5  E3 60 x5
+                       70+1500: E1 44,43,43,42,43  E2 56,56,56,55,56  E3 57 x5
+
+Embedding-only (E1) moves by 1-3 queries between identical runs; fused routes are stable
+except one +/-1 wobble (e5, E2, 70+1500). Suspected cause: nondeterministic multithreaded
+float reductions flipping near-ties at the top-k boundary. Not investigated further.
