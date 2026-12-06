@@ -4,7 +4,7 @@
 > 交接文档整理模型：OpenAI GPT-6.2  
 > 日期：2026-12-06  
 > 仓库：https://github.com/xfastres/deepseek-memory  
-> 当前 main：be1a7a70eadc710a238cd3879eec3603253c9dd4  
+> 研究归档基线：be1a7a70eadc710a238cd3879eec3603253c9dd4（实施前请拉取最新 main）  
 > 任务性质：基于第四轮多 Agent 研究，进行真实代码审查并实现可运行的角色连续性 MVP  
 > 授权边界：允许在独立功能分支开发、测试和推送；不允许直接修改 main 或自行合并
 
@@ -29,19 +29,19 @@
 
 ### 2.1 整合结论
 
-- docs/research/ai-brain-independent/INTEGRATED-RESEARCH-SYNTHESIS.md
-- docs/research/ai-brain-independent/INDEX.md
+- docs/research/ai-brain-independent/integration/INTEGRATED-RESEARCH-SYNTHESIS.md
+- docs/research/ai-brain-independent/README.md
 
 ### 2.2 八组独立研究
 
-- docs/research/ai-brain-independent/GPT-6.2-independent-research.md
-- docs/research/ai-brain-independent/F-grok-bot.md
-- docs/research/ai-brain-independent/README.md
+- docs/research/ai-brain-independent/gpt-6.2/GPT-6.2-independent-research.md
+- docs/research/ai-brain-independent/grok-bot/F-grok-bot.md
+- docs/research/ai-brain-independent/minimax-doubao-office/README.md
 - docs/research/ai-brain-independent/claude-opus-5.5/README.md
 - docs/research/ai-brain-independent/deepseek-v41-flash/README.md
-- docs/research/ai-brain-independent/Hunyuan-Hy-independent-REPORT.md
-- docs/research/ai-brain-independent/doubao-REPORT.md
-- docs/research/ai-brain-independent/step5-REPORT.md
+- docs/research/ai-brain-independent/hunyuan-hy/Hunyuan-Hy-independent-REPORT.md
+- docs/research/ai-brain-independent/doubao-mainagent/doubao-REPORT.md
+- docs/research/ai-brain-independent/step5/step5-REPORT.md
 
 不要只读 README。遇到具体架构冲突时，回到相应原始报告、实验脚本和结果文件核对。
 

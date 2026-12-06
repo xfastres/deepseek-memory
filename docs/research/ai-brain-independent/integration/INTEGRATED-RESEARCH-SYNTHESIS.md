@@ -333,14 +333,14 @@
 
 ## 10. 原始来源索引
 
-- [GPT-6.2 独立研究](./GPT-6.2-independent-research.md)
-- [Grok Bot / Moss 独立研究](./F-grok-bot.md)
-- [MiniMax / Doubao Office 研究单元](./README.md)
-- [Claude Opus 5.5 研究单元与实验](./claude-opus-5.5/README.md)
-- [DeepSeek V4.1 Flash 研究单元与原型](./deepseek-v41-flash/README.md)
-- [腾讯混元 Hy 独立研究](./Hunyuan-Hy-independent-REPORT.md)
-- [Doubao MainAgent 独立研究](./doubao-REPORT.md)
-- [Step-5 独立研究](./step5-REPORT.md)
-- [第三轮历史研究与审查](../council/)
+- [GPT-6.2 独立研究](../gpt-6.2/GPT-6.2-independent-research.md)
+- [Grok Bot / Moss 独立研究](../grok-bot/F-grok-bot.md)
+- [MiniMax / Doubao Office 研究单元](../minimax-doubao-office/README.md)
+- [Claude Opus 5.5 研究单元与实验](../claude-opus-5.5/README.md)
+- [DeepSeek V4.1 Flash 研究单元与原型](../deepseek-v41-flash/README.md)
+- [腾讯混元 Hy 独立研究](../hunyuan-hy/Hunyuan-Hy-independent-REPORT.md)
+- [Doubao MainAgent 独立研究](../doubao-mainagent/doubao-REPORT.md)
+- [Step-5 独立研究](../step5/step5-REPORT.md)
+- [第三轮历史研究与审查](../../council/)
 
 本报告是跨研究的工程整合建议，不替代原始研究，也不把任何一组研究者的实验结果提升为生产验收结论。
