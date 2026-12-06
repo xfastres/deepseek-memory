@@ -1,0 +1,14 @@
+explicit-save    want=save   prod=[] cand=[save]  你要记得我对花生过敏
+explicit-save    want=save   prod=[] cand=[save]  这个你记一下，我老板姓王
+forget           want=forget prod=[] cand=[forget]  别再提我前任了
+forget           want=forget prod=[] cand=[forget]  把关于我体检的那条记忆删了
+forget           want=forget prod=[] cand=[forget]  那个项目的事你不用记了
+
+┌───────────────────────────┬────────────┬───────────┐
+│ (index)                   │ production │ candidate │
+├───────────────────────────┼────────────┼───────────┤
+│ save granted              │ '6/8'      │ '8/8'     │
+│ forget granted            │ '2/5'      │ '5/5'     │
+│ update granted            │ '5/9'      │ '5/9'     │
+│ save/forget on none|infer │ '0/28'     │ '0/28'    │
+└───────────────────────────┴────────────┴───────────┘

@@ -1,0 +1,18 @@
+Code baseline audited by researcher A (2026-12-06, Linux VM, Node v22.23.5)
+
+deepseek-memory main            209bcca621746496ca49baa60f6fe5a2b417063e
+research/brain-council          73d467570aa888253a74493a22e8017ae46a77f9  (git diff 209bcca 73d4675 -- packages: empty)
+deepseek-harness HEAD           da0d9842537f4ce472691d53ad9467eaa5a0b0a8 (2026-12-05), tag dsh-v0.2.2-rc.5 also inspected
+letta-ai/letta-code             7d783360caa0e3c3ef088f1c49cdaf1de20c0629 (external reference only)
+
+Production test suites (run read-only, no changes):
+  packages/memory-engine        npm test                       54/54 pass, exit 0
+  packages/l0-conversation      npm test                       7/7 pass, exit 0
+  packages/dsh-memory           node --test test/*.test.*      409/409 pass, exit 0
+  packages/provider-git-ledger  node --test test/*.test.*      81/82; the failure is
+      adapter.test.js:80 "registers through the real 0.5.19 provider SDK": ERR_MODULE_NOT_FOUND
+      'dsh-mnemon-source-memory-spaces' (external package not installed in this VM; environment, not code)
+  Note: `npm test` in provider-git-ledger runs `node --test test/` which, on Node 22, reports a single
+  failing "test" entry for the directory argument; the explicit glob above is what was counted.
+
+Not run: real DSH session, any LLM call, Windows.
