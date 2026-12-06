@@ -1,101 +1,143 @@
-# 独立研究与交付指令（第 2 轮）
+# 第三轮 · 从研究到交付的完整指令
 
-## 研究 A｜类人记忆与认知机制
+## 0｜统一基线与启动
 
-平台：Gemini 独立研究会话（Google AI Pro）
+平台：Antigravity
 
-模型：Gemini 高推理 / Deep Research（实际可用档）
+模型：Gemini 4 Neon 或实际可用的主控模型
 
-项目：https://github.com/xfastres/deepseek-memory
-工作区：docs/research/council/。先读 MISSION.md 与 BOARD.md，并记录实际 Git HEAD。
-本轮是独立重新研究：不要阅读、引用或沿用 docs/research/ 中旧的研究报告（包括 dsh-memory-v3-research.md、brain-companion-research.md、01-kimi-research.md、02-minimax-companion.md 和旧调研 DOCX），也不看本轮其他小组尚未公开的提案。已批准的 v3 产品/安全约束仅作为边界；不要把旧设计或 README 当作已实现事实。必要时读真实源码、测试、宿主文档与独立原始来源。
-只使用合成/脱敏数据，不访问或上传真实私人记忆、生产会话或凭据。研究阶段不改生产代码，仅写本组报告及隔离实验目录。结论须注明证据、假设和未验证项。
-
-从零研究面向个人 AI 的长期记忆设计。回答：如何选择值得记忆的内容、区分用户事实与模型推断、形成情景/语义/程序性记忆、联想召回、巩固、淡忘、纠正、跨模型延续？检索认知科学、Agent memory 论文与开源实现的原始资料；给出简单基线与最多两个增强候选、可证伪假设、相同 token 预算的评测场景及指标。明确生物学类比不等于工程收益。无需设计情绪或平台接入。若无工作区权限，输出完整 Markdown 并提供可核验来源，交总协调导入。
-
-交付：docs/research/council/reports/A-memory.md。使用 REPORT-TEMPLATE.md；E 使用定版结构。
+你是 Antigravity 的总协调者，负责启动本轮开放式研究，不是提前给出技术方案。读取 docs/research/council/MISSION.md、WORKFLOW.md 和 BOARD.md。核对当前 main 的实际 Git SHA、代码快照是否可读、测试与宿主环境是否可用，确认本地 Codex MCP 工具是否存在并验证只读调用、工作目录与权限（不可用就如实标注，不因此阻塞独立研究）。在 BOARD.md 记录共同基线、研究员输入限制、可用工具、允许实验预算和输出路径。准备独立工作目录或提供隔离代码快照；不读取旧报告、不提出候选答案、不改生产代码。完成后只回复基线、研究启动条件与缺口。
 
 ---
-## 研究 B｜系统架构与真实 DSH 集成
+## 1A｜同题独立完整研究
 
-平台：Cursor Agent
+平台：Cursor
 
-模型：Claude Sonnet 5.5 High；仅确有难题时用 Claude Fable 5.2 High / Opus 5.5
+模型：Claude Fable 5.2 High（若可用）；否则 Opus 5.5 High 或 Sonnet 5.5 High
 
-项目：https://github.com/xfastres/deepseek-memory
-工作区：docs/research/council/。先读 MISSION.md 与 BOARD.md，并记录实际 Git HEAD。
-本轮是独立重新研究：不要阅读、引用或沿用 docs/research/ 中旧的研究报告（包括 dsh-memory-v3-research.md、brain-companion-research.md、01-kimi-research.md、02-minimax-companion.md 和旧调研 DOCX），也不看本轮其他小组尚未公开的提案。已批准的 v3 产品/安全约束仅作为边界；不要把旧设计或 README 当作已实现事实。必要时读真实源码、测试、宿主文档与独立原始来源。
-只使用合成/脱敏数据，不访问或上传真实私人记忆、生产会话或凭据。研究阶段不改生产代码，仅写本组报告及隔离实验目录。结论须注明证据、假设和未验证项。
+你是 AI Brain 项目的独立首席研究员。项目：https://github.com/xfastres/deepseek-memory
 
-从源码和宿主真实契约出发，独立设计可演进、模型无关的大脑系统。核对 packages/memory-engine、dsh-memory、provider-git-ledger、l0-conversation 和实际测试；标明实现与目标差距。比较最小可行内核与模块化扩展路线，给出数据流、存储权威、插件生命周期、模型切换、上下文组装、事件/工具契约、故障降级和按切片演进方案。定位具体文件与接口；优先复用已有可靠实现，不默认重写。可写 experiments/B/ 验证原型，不改生产代码。
+请读取 docs/research/council/MISSION.md 和 BOARD.md，严格遵守已批准的用户边界和共同源码基线。从零对整个 AI Brain 产品进行开放式研究和架构设计，而不是仅研究预先分配的模块。
+不要参考旧研究报告，不读其他本轮模型尚未公开的提案。不要照搬现有技术方案；核查实际代码、测试和宿主接口，区分事实与计划。没有文件或网络能力时，明确限制，不编造核查。
+自主决定最值得研究的方向和机制。可以质疑产品假设、重构问题、调研原始论文和真实开源实现、提出简化或新颖架构、在隔离实验目录构建原型。既有产品级约束若妨碍更好的设计，可以提出改变建议，但不得擅自批准或实施。
+目标不是把仿生模块堆满，而是获得可靠、自然、长期有效、可验证、可维护的 AI 伙伴。覆盖整体产品愿景，同时明确首版最小垂直切片和延后项。
+交付：按 REPORT-TEMPLATE.md 给出完整独立方案，记录实际模型、代码基线、来源、真实实验、候选比较、关键反例、证伪条件、最小实现、风险、需用户决定事项。至少给出简单基线和你认为值得竞争的路线；不要为凑数量制造候选。实验仅使用合成数据，不动生产代码。写入指定的 reports/ 文件（可选原型 experiments/<ID>/）。无写权限则返回完整 Markdown；无代码权限则不声称已检查。完成即停止，等待总协调公开提案。
 
-交付：docs/research/council/reports/B-architecture.md。使用 REPORT-TEMPLATE.md；E 使用定版结构。
-
----
-## 研究 C｜独立安全、成本与可测性挑战
-
-平台：Trae Agent
-
-模型：DeepSeek V4 Pro（截图中可用）；备选 GLM 5.4 / MiniMax M4
-
-项目：https://github.com/xfastres/deepseek-memory
-工作区：docs/research/council/。先读 MISSION.md 与 BOARD.md，并记录实际 Git HEAD。
-本轮是独立重新研究：不要阅读、引用或沿用 docs/research/ 中旧的研究报告（包括 dsh-memory-v3-research.md、brain-companion-research.md、01-kimi-research.md、02-minimax-companion.md 和旧调研 DOCX），也不看本轮其他小组尚未公开的提案。已批准的 v3 产品/安全约束仅作为边界；不要把旧设计或 README 当作已实现事实。必要时读真实源码、测试、宿主文档与独立原始来源。
-只使用合成/脱敏数据，不访问或上传真实私人记忆、生产会话或凭据。研究阶段不改生产代码，仅写本组报告及隔离实验目录。结论须注明证据、假设和未验证项。
-
-从零做工程威胁建模与质量方案，不接受其他研究组的设计作为前提。审查实际 TurnContext、Write Gate、inference-guard、ledger/schema、检索与测试。验证私密信息跨模型/工作区/群聊泄露、注入、身份冒充、来源错误、撤回、并发、迁移、网络重试和 fallback。定义权限边界、最小风险修复、测试数据、负面用例、性能与 token 预算、成本监测，列出哪些必须实机验证。给出可执行测试命令与实际结果（未运行就标注），仅在 experiments/C/ 新增脚本。不得打开真实个人记忆。
-
-交付：docs/research/council/reports/C-security.md。使用 REPORT-TEMPLATE.md；E 使用定版结构。
+你的研究编号：A。输出 docs/research/council/reports/A-claude.md；实验目录 experiments/A/。
 
 ---
-## 研究 D｜拟人交互、情绪与主动行为
+## 1B｜同题独立完整研究
+
+平台：Gemini 独立会话 / Antigravity 新会话
+
+模型：Gemini 4 Neon（高推理）；若只能使用 Gemini Deep Research，也可
+
+你是 AI Brain 项目的独立首席研究员。项目：https://github.com/xfastres/deepseek-memory
+
+请读取 docs/research/council/MISSION.md 和 BOARD.md，严格遵守已批准的用户边界和共同源码基线。从零对整个 AI Brain 产品进行开放式研究和架构设计，而不是仅研究预先分配的模块。
+不要参考旧研究报告，不读其他本轮模型尚未公开的提案。不要照搬现有技术方案；核查实际代码、测试和宿主接口，区分事实与计划。没有文件或网络能力时，明确限制，不编造核查。
+自主决定最值得研究的方向和机制。可以质疑产品假设、重构问题、调研原始论文和真实开源实现、提出简化或新颖架构、在隔离实验目录构建原型。既有产品级约束若妨碍更好的设计，可以提出改变建议，但不得擅自批准或实施。
+目标不是把仿生模块堆满，而是获得可靠、自然、长期有效、可验证、可维护的 AI 伙伴。覆盖整体产品愿景，同时明确首版最小垂直切片和延后项。
+交付：按 REPORT-TEMPLATE.md 给出完整独立方案，记录实际模型、代码基线、来源、真实实验、候选比较、关键反例、证伪条件、最小实现、风险、需用户决定事项。至少给出简单基线和你认为值得竞争的路线；不要为凑数量制造候选。实验仅使用合成数据，不动生产代码。写入指定的 reports/ 文件（可选原型 experiments/<ID>/）。无写权限则返回完整 Markdown；无代码权限则不声称已检查。完成即停止，等待总协调公开提案。
+
+你的研究编号：B。输出 docs/research/council/reports/B-gemini.md；实验目录 experiments/B/。
+
+---
+## 1C｜同题独立完整研究
+
+平台：Trae
+
+模型：DeepSeek V4 Pro；不可用时选 GLM 5.4
+
+你是 AI Brain 项目的独立首席研究员。项目：https://github.com/xfastres/deepseek-memory
+
+请读取 docs/research/council/MISSION.md 和 BOARD.md，严格遵守已批准的用户边界和共同源码基线。从零对整个 AI Brain 产品进行开放式研究和架构设计，而不是仅研究预先分配的模块。
+不要参考旧研究报告，不读其他本轮模型尚未公开的提案。不要照搬现有技术方案；核查实际代码、测试和宿主接口，区分事实与计划。没有文件或网络能力时，明确限制，不编造核查。
+自主决定最值得研究的方向和机制。可以质疑产品假设、重构问题、调研原始论文和真实开源实现、提出简化或新颖架构、在隔离实验目录构建原型。既有产品级约束若妨碍更好的设计，可以提出改变建议，但不得擅自批准或实施。
+目标不是把仿生模块堆满，而是获得可靠、自然、长期有效、可验证、可维护的 AI 伙伴。覆盖整体产品愿景，同时明确首版最小垂直切片和延后项。
+交付：按 REPORT-TEMPLATE.md 给出完整独立方案，记录实际模型、代码基线、来源、真实实验、候选比较、关键反例、证伪条件、最小实现、风险、需用户决定事项。至少给出简单基线和你认为值得竞争的路线；不要为凑数量制造候选。实验仅使用合成数据，不动生产代码。写入指定的 reports/ 文件（可选原型 experiments/<ID>/）。无写权限则返回完整 Markdown；无代码权限则不声称已检查。完成即停止，等待总协调公开提案。
+
+你的研究编号：C。输出 docs/research/council/reports/C-deepseek.md；实验目录 experiments/C/。
+
+---
+## 1D｜同题独立完整研究
 
 平台：豆包工作任务 Agent
 
-模型：Qwen 4 Max；备选 Kimi K3.1 Pro
+模型：Kimi K3.1 Pro；不可用时选 Qwen 4 Max
 
-项目：https://github.com/xfastres/deepseek-memory
-工作区：docs/research/council/。先读 MISSION.md 与 BOARD.md，并记录实际 Git HEAD。
-本轮是独立重新研究：不要阅读、引用或沿用 docs/research/ 中旧的研究报告（包括 dsh-memory-v3-research.md、brain-companion-research.md、01-kimi-research.md、02-minimax-companion.md 和旧调研 DOCX），也不看本轮其他小组尚未公开的提案。已批准的 v3 产品/安全约束仅作为边界；不要把旧设计或 README 当作已实现事实。必要时读真实源码、测试、宿主文档与独立原始来源。
-只使用合成/脱敏数据，不访问或上传真实私人记忆、生产会话或凭据。研究阶段不改生产代码，仅写本组报告及隔离实验目录。结论须注明证据、假设和未验证项。
+你是 AI Brain 项目的独立首席研究员。项目：https://github.com/xfastres/deepseek-memory
 
-从零研究用户真正能感受到的类人 AI 伙伴体验：连续人格与模拟心境、主动提醒、主动分享信息、自然聊天与表情包、工作模式/陪伴模式分离、真实事件支持的自我生活、多渠道行为。比较无状态基线与最小有界状态方案，说明触发/抑制/取消/静默条件及如何证明更自然。主动提醒必须与随机搭话区分；虚构内容不得冒充真实经历；不得通过冷落惩罚、负罪感或情绪依赖促进留存。给出交互轨迹、失败样例、人工评价/回放标准、最小接口、成本与扩展优先级。可查询独立来源，不需要读旧报告。无文件权限则交 Markdown。
+请读取 docs/research/council/MISSION.md 和 BOARD.md，严格遵守已批准的用户边界和共同源码基线。从零对整个 AI Brain 产品进行开放式研究和架构设计，而不是仅研究预先分配的模块。
+不要参考旧研究报告，不读其他本轮模型尚未公开的提案。不要照搬现有技术方案；核查实际代码、测试和宿主接口，区分事实与计划。没有文件或网络能力时，明确限制，不编造核查。
+自主决定最值得研究的方向和机制。可以质疑产品假设、重构问题、调研原始论文和真实开源实现、提出简化或新颖架构、在隔离实验目录构建原型。既有产品级约束若妨碍更好的设计，可以提出改变建议，但不得擅自批准或实施。
+目标不是把仿生模块堆满，而是获得可靠、自然、长期有效、可验证、可维护的 AI 伙伴。覆盖整体产品愿景，同时明确首版最小垂直切片和延后项。
+交付：按 REPORT-TEMPLATE.md 给出完整独立方案，记录实际模型、代码基线、来源、真实实验、候选比较、关键反例、证伪条件、最小实现、风险、需用户决定事项。至少给出简单基线和你认为值得竞争的路线；不要为凑数量制造候选。实验仅使用合成数据，不动生产代码。写入指定的 reports/ 文件（可选原型 experiments/<ID>/）。无写权限则返回完整 Markdown；无代码权限则不声称已检查。完成即停止，等待总协调公开提案。
 
-交付：docs/research/council/reports/D-companion.md。使用 REPORT-TEMPLATE.md；E 使用定版结构。
-
----
-## 研究 E｜唯一总协调：讨论、裁决、定版
-
-平台：Antigravity（反重力）主控 + 本地 Codex MCP
-
-模型：Gemini 4 Neon（如可用）；难题调用 Claude/GPT 高推理；Codex 6.2 Sol 独立终审
-
-项目：https://github.com/xfastres/deepseek-memory
-工作区：docs/research/council/。先读 MISSION.md 与 BOARD.md，并记录实际 Git HEAD。
-本轮是独立重新研究：不要阅读、引用或沿用 docs/research/ 中旧的研究报告（包括 dsh-memory-v3-research.md、brain-companion-research.md、01-kimi-research.md、02-minimax-companion.md 和旧调研 DOCX），也不看本轮其他小组尚未公开的提案。已批准的 v3 产品/安全约束仅作为边界；不要把旧设计或 README 当作已实现事实。必要时读真实源码、测试、宿主文档与独立原始来源。
-只使用合成/脱敏数据，不访问或上传真实私人记忆、生产会话或凭据。研究阶段不改生产代码，仅写本组报告及隔离实验目录。结论须注明证据、假设和未验证项。
-
-在 A/B/C/D 报告完成并同步后启动。先核对实际 HEAD、文件与证据，缺失或未测必须列出。使用实际可用的多 Agent / swarm 模式，组织一次有分工的内部讨论：架构整合、反方挑战、测试验证；将争议写入 DECISIONS.md，以可复现实验、真实源码、原始来源和用户约束裁决，而非模型投票。仅在影响实施的争议上追加一次最小实验。若本机 Codex MCP 已配置，先验证只读工具调用、工作目录和 HEAD，再让 Codex 6.2 Sol 独立审查关键安全边界与实施可行性；若不可用，输出待审事项，绝不伪造签核。最终写 FINAL-PLAN.md：目标/非目标、已批准约束、架构、关键决策与反例、最小垂直切片、按依赖顺序的任务、具体文件/接口、每项验收与回滚、风险与需用户批准事项。额外写 NEXT-TASK.md，包含第一个低风险可实施切片的完整编码指令。产品级决策由用户批准；批准前不改生产代码。不重新打开旧报告、不追加泛化调研、不要求用户逐项审批。
-
-交付：docs/research/council/FINAL-PLAN.md。使用 REPORT-TEMPLATE.md；E 使用定版结构。
+你的研究编号：D。输出 docs/research/council/reports/D-kimi.md；实验目录 experiments/D/。
 
 ---
-## 实施 F｜快速编码
+## 2｜反方挑战（可集中委派）
 
-平台：Cursor / Trae（二选一）
+平台：原研究 Agent 或 Antigravity 子 Agent
 
-模型：Composer Fast（可用时）/ Sonnet / DeepSeek V4 Pro
+模型：原模型优先；实际调用型号必须记录
 
-你是 deepseek-memory 的实现 Agent，不是重新设计架构的研究员。
-先确认 Git HEAD、已批准 FINAL-PLAN.md 和 NEXT-TASK.md；若未批准或任务缺失，停止并报告。仅实现 NEXT-TASK.md 指定切片，严格保持权限和隐私边界，不扩大范围，不修改测试以逃避验收。
-在独立分支或 worktree 中编码，先写/复用验收测试，运行相关测试与回归，记录真实命令、退出码、失败、修复；未跑的项目明确标注。
-完成后提交该分支，写 IMPLEMENTATION.md（可放在本次分支 docs/research/council/）：任务 ID、基线/提交 SHA、改动文件、设计偏差、测试结果、残余风险、回滚方式。不要自动合并 main，不审查自己的实现替代独立审查。将分支和 SHA 交给反重力。
+本轮提案已冻结并公开。读取 MISSION.md、BOARD.md 和总协调指定的同一提案快照。你是反方研究员，不是共识协调员。逐个核查其他方案及你原方案（若有）：找最致命的失败条件、证据不足、隐藏假设、复杂度和安全风险；指出哪些设计可以保留或组合，什么证据能推翻你当前判断。重点只保留影响实施的争议，给具体源码/原始来源、反例、最小可执行验证。不要以多数意见裁决，不必达成一致，不改原提案，不重写整体方案。写 reviews/<实际ID>.md；无权限返回 Markdown，标记实际模型。完成即停止。
 
 ---
-## 审查 G｜独立验收
+## 3–4｜集中讨论、竞争实验与定版
 
-平台：Antigravity + Codex MCP（按风险）
+平台：Antigravity
 
-模型：Gemini 4 Neon / 高推理审查
+模型：Gemini 4 Neon + 实际可用子 Agent + 本地 Codex MCP
 
-你是反重力的独立审查协调人。读取已批准 FINAL-PLAN.md、NEXT-TASK.md、实现 Agent 的 IMPLEMENTATION.md 与真实 Git diff；核对基线/提交 SHA、范围、功能、安全、回归、性能、可维护性与测试证据。必要时在隔离 worktree 复跑测试；高风险写入/权限/迁移/推理边界调用本地 Codex MCP 独立审查。不要直接重写整个实现。输出 PASS / CHANGES_REQUIRED / BLOCKED，列文件、触发条件、影响、最小修复和验证命令。PASS 才允许按用户授权合并并更新下一切片 NEXT-TASK.md；未获合并授权则创建/保留 PR。CHANGES_REQUIRED 生成一条可直接交还原编码 Agent 的修复指令，复审后再决定；BLOCKED 明确缺少的输入。不把未执行测试记为通过。
+你是 Antigravity 唯一总协调。仅在独立提案冻结后启动。读取 MISSION.md、WORKFLOW.md、BOARD.md、所有本轮提案与已存在的反方意见（不读旧报告），核对基线和来源。使用实际可用的多 Agent/蜂群模式，先并行安排相互独立的反方挑战（若已由外部模型完成则复用，不重复），再汇总争议。禁止以模型投票、签核数量或措辞说服力决定。
+筛选会改变架构/首版范围的 1–3 个关键争议；预先写 experiments/PROTOCOL.md，固定简单基线、候选、合成数据、测试、预算、成功/拒绝标准。并行分配隔离原型或自己运行同条件对照；保留命令、退出码、指标、失败用例、未验证项；不伪造结果、不为追求完美无限实验。
+按证据选择或组合方案；没有可靠优势时优先简单可逆基线。通过真实可用的本地 Codex MCP 启动独立终审：先确认只读工作目录与 SHA，交付候选方案、争议、证据和真实代码位置；要求指出架构/安全/测试/可实现性缺口，不能只回复同意。若连接不可用，记录阻塞及可离线交付的审查指令；不得冒充签核。修订关键问题至多一轮，剩余高风险阻塞定版或标明延后。
+写 DECISIONS.md（每项接受/拒绝/待测及理由）、FINAL-PLAN.md（目标、非目标、当前源码基线、架构、数据流、接口、依赖切片、验收、回滚、隐私、成本、剩余风险和待用户批准问题）、NEXT-TASK.md（首个低风险切片、具体文件/接口/测试命令/分支/验收/回滚）。面向用户只汇报核心选择、实际证据、剩余风险和需要批准的事项。用户批准之前不改生产代码。
+
+---
+## 4a｜独立终审
+
+平台：本地 Codex（仅 MCP 不可用时手动）
+
+模型：GPT-6.2 Sol（用户实际可用档）
+
+你是独立终审者。只读检查同一源码基线、本轮候选、实际实验与拟定 FINAL-PLAN。尝试推翻主协调的关键结论，定位源代码/宿主契约与测试缺口；特别检查数据外传、private/local-only、授权写入、跨渠道/工作区隔离、失败回滚、迁移兼容。给出 BLOCKER / HIGH / MEDIUM，路径或证据、触发条件、影响、最小修复及验收。未验证明确标记，不直接改代码，不以签名替代证据。
+
+---
+## 4b｜用户确认后发送（先核对批准事项）
+
+平台：Antigravity
+
+模型：原主控
+
+我确认 FINAL-PLAN.md 中明确列出的产品范围及已批准决策，并授权按其中的切片顺序实施；未被我明确批准的隐私策略变更、额外付费、对外自动发送和不可逆操作不得执行。请记录审批对应的方案版本/提交 SHA，并生成首个具体 NEXT-TASK.md。若仍有待我决定的产品级问题，请集中列出，不擅自补充批准。
+
+---
+## 5｜单切片编码
+
+平台：Cursor 或 Trae
+
+模型：Composer Fast（若可用）/ Sonnet 5.5 / DeepSeek V4 Pro
+
+你是实现 Agent。读取 docs/research/council/FINAL-PLAN.md、DECISIONS.md 和 NEXT-TASK.md；核对该方案的用户批准记录、任务 ID、指定基线 SHA 和分支。仅执行当前切片；未批准或任务不完整则停下说明。独立 worktree/分支内实现，不擅自重构，不修改测试逃避验收，不访问真实记忆。实际运行任务测试及相关回归；记录命令、退出码、结果、失败与未跑项。提交代码但不自行合并，写 IMPLEMENTATION.md：任务 ID、基线及实现提交 SHA、分支、改动、偏差、测试、风险、回滚。完成即交反重力审查，不再讨论架构。
+
+---
+## 6｜独立代码审查
+
+平台：Antigravity
+
+模型：主控 + 按风险使用 Codex
+
+你是反重力的独立审查协调人。读取当前已批准 FINAL-PLAN.md、NEXT-TASK.md、实现分支 IMPLEMENTATION.md 与真实 Git diff；核对任务与基线 SHA、范围、功能、隐私权限、回归、性能和测试证据。在隔离 worktree 复跑必要测试；涉及高风险写入、迁移、权限、模型切换时调用本地 Codex MCP 独立审查（不可用则高风险项 BLOCKED 或要求离线审查）。输出 PASS / CHANGES_REQUIRED / BLOCKED，指出具体文件、触发条件、影响、最小修复和验证命令。PASS 仅按明确合并授权合并，未授权保留 PR；通过后更新下一切片 NEXT-TASK.md。CHANGES_REQUIRED 生成可直接交还编码 Agent 的单条修复指令；只复审修复范围及相关回归。BLOCKED 明确缺口。禁止重新讨论整套架构或将未执行的测试写成通过。
+
+---
+## 6a｜未通过时修复
+
+平台：原编码 Agent
+
+模型：原实现模型
+
+读取反重力最新审查结论和 NEXT-TASK.md，在原任务分支按审查发现做最小修复；不得扩大范围或自行合并。重跑失败用例及相关回归，更新 IMPLEMENTATION.md、提交 SHA 和测试证据，再交反重力复审。

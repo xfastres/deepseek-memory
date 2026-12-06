@@ -1,3 +1,3 @@
-# 本轮独立研究报告
+# 第三轮独立提案
 
-A-memory.md、B-architecture.md、C-security.md、D-companion.md。独立研究，不读取旧研究报告或尚未公开的本轮其他组提案。
+A-claude.md、B-gemini.md、C-deepseek.md、D-kimi.md；模型替换时在报告内标记实际模型，文件名只是任务 ID 的固定约定。独立阶段禁止读其他提案及旧报告。完成后冻结并统一公开。

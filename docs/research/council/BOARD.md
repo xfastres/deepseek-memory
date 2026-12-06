@@ -1,13 +1,19 @@
-# 研究轮次 2 · 看板
+# 开放式研究轮次 3 · 看板
 
-初始状态：待启动（静态文件，不是实时状态）。旧研究报告不再作为输入；E 唯一维护看板、决策、最终方案及任务。
+状态：待启动。E（反重力）维护。起始研究分支的代码来自原 main 基线；步骤 0 必须核对并冻结真实 main SHA，不默认旧 SHA 仍是最新。
 
-| ID | 责任 | 输出 | 状态 |
+共同源码 SHA：待核对
+宿主/测试环境：待核对
+本地 Codex MCP：待核对
+实验预算：待协调确认（不得增加未授权付费）
+提案冻结 SHA：待完成
+
+| ID | 研究者 | 独立完整提案 | 状态 |
 |---|---|---|---|
-| A | 类人记忆与认知机制 | reports/A-memory.md | 待启动 |
-| B | 系统架构与真实 DSH 集成 | reports/B-architecture.md | 待启动 |
-| C | 独立安全、成本与可测性挑战 | reports/C-security.md | 待启动 |
-| D | 拟人交互、情绪与主动行为 | reports/D-companion.md | 待启动 |
-| E | 唯一总协调：讨论、裁决、定版 | FINAL-PLAN.md | 待启动 |
+| A | Cursor / Claude Fable 5.2 High（若可用）；否则 Opus 5.5 High 或 Sonnet 5.5 High | reports/A-claude.md | 待启动 |
+| B | Gemini 独立会话 / Antigravity 新会话 / Gemini 4 Neon（高推理）；若只能使用 Gemini Deep Research，也可 | reports/B-gemini.md | 待启动 |
+| C | Trae / DeepSeek V4 Pro；不可用时选 GLM 5.4 | reports/C-deepseek.md | 待启动 |
+| D | 豆包工作任务 Agent / Kimi K3.1 Pro；不可用时选 Qwen 4 Max | reports/D-kimi.md | 待启动 |
+| E | Antigravity | DECISIONS.md / FINAL-PLAN.md / NEXT-TASK.md | 待启动 |
 
-待研究而非预设答案：记忆净收益、跨模型延续、最小系统边界、真实性与权限、模拟心境和主动行为的实际收益、检索与调用成本。A/B/C/D 先独立完成，E 仅一次集中辩论，按证据裁决。若缺组报告，由 E 标缺口并给出影响；不假装完成。
+旧报告归档不作为输入；本轮没有预先指定算法、模块或技术路线。独立阶段不读取其他提案。公开后记录实际挑战者及实验，不强求共识。
