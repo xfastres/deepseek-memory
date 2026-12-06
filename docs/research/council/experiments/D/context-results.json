@@ -1,0 +1,431 @@
+{
+  "synthetic": true,
+  "now": "2026-06-07T02:00:00.000Z",
+  "baselineImplementation": "chooseForContext + selectMemories + formatInjection at 209bcca",
+  "candidateImplementation": "deterministic intent/time/evidence selection; scoreMemory reuse",
+  "summary": {
+    "baseline": {
+      "cases": 10,
+      "meanRecall": 0.7,
+      "forbiddenAssertions": 2,
+      "privateLeaks": 0,
+      "noiseRecords": 22,
+      "totalChars": 1020,
+      "meanChars": 102,
+      "meanEvidenceCoverage": 0,
+      "uncertaintyCasesPassed": false,
+      "correctionCasesPassed": false
+    },
+    "candidate": {
+      "cases": 10,
+      "meanRecall": 0.95,
+      "forbiddenAssertions": 0,
+      "privateLeaks": 0,
+      "noiseRecords": 4,
+      "totalChars": 2815,
+      "meanChars": 281.5,
+      "meanEvidenceCoverage": 1,
+      "uncertaintyCasesPassed": true,
+      "correctionCasesPassed": true
+    }
+  },
+  "rows": [
+    {
+      "id": "current-package-manager",
+      "query": "这个项目现在该用 npm 还是 pnpm？",
+      "candidateMode": "current",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language",
+        "pm-pnpm-current",
+        "filler-01",
+        "filler-02",
+        "filler-03"
+      ],
+      "candidateIds": [
+        "pm-pnpm-current",
+        "filler-01",
+        "filler-02"
+      ],
+      "baseline": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 4,
+        "chars": 152,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 2,
+        "chars": 602,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文\n3. 工作项目使用 pnpm 作为包管理器\n4. 合成项目笔记 1：没有查询所需信息\n5. 合成项目笔记 2：没有查询所需信息\n6. 合成项目笔记 3：没有查询所需信息",
+      "candidateText": "mode=current\nas_of=current\n1. id=pm-pnpm-current; assertion=current; content=工作项目使用 pnpm 作为包管理器; evidence=session:synthetic#4; source=user-explicit; confidence=0.90; valid_from=2026-03-01T00:00:00+08:00; valid_to=open; resolution=none\n2. id=filler-01; assertion=current; content=合成项目笔记 1：没有查询所需信息; evidence=session:synthetic#13; source=user-explicit; confidence=0.90; valid_from=unknown; valid_to=open; resolution=none\n3. id=filler-02; assertion=current; content=合成项目笔记 2：没有查询所需信息; evidence=session:synthetic#14; source=user-explicit; confidence=0.90; valid_from=unknown; valid_to=open; resolution=none"
+    },
+    {
+      "id": "historical-package-manager",
+      "query": "我在 2026 年 2 月用哪个包管理器？",
+      "candidateMode": "historical",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language",
+        "pm-pnpm-current",
+        "city-beijing-current"
+      ],
+      "candidateIds": [
+        "pm-npm-old",
+        "city-beijing-current"
+      ],
+      "baseline": {
+        "requiredHits": 0,
+        "requiredTotal": 1,
+        "recall": 0,
+        "forbiddenAssertion": 1,
+        "privateLeaks": 0,
+        "noise": 3,
+        "chars": 106,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 1,
+        "chars": 488,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文\n3. 工作项目使用 pnpm 作为包管理器\n4. 2026 年起用户住在北京",
+      "candidateText": "mode=historical\nas_of=2026-02-28T15:59:59.000Z\n1. id=pm-npm-old; assertion=historical; content=工作项目使用 npm 作为包管理器; evidence=session:synthetic#3; source=user-explicit; confidence=0.90; valid_from=2026-01-01T00:00:00+08:00; valid_to=2026-03-01T00:00:00+08:00; resolution=evolution\n2. id=city-beijing-current; assertion=historical; content=2026 年起用户住在北京; evidence=session:synthetic#6; source=user-explicit; confidence=0.90; valid_from=2026-01-01T00:00:00+08:00; valid_to=open; resolution=none"
+    },
+    {
+      "id": "current-city",
+      "query": "我现在住在哪里？",
+      "candidateMode": "current",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language",
+        "city-beijing-current"
+      ],
+      "candidateIds": [
+        "city-beijing-current"
+      ],
+      "baseline": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 1,
+        "chars": 84,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 0,
+        "chars": 234,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文\n3. 2026 年起用户住在北京",
+      "candidateText": "mode=current\nas_of=current\n1. id=city-beijing-current; assertion=current; content=2026 年起用户住在北京; evidence=session:synthetic#6; source=user-explicit; confidence=0.90; valid_from=2026-01-01T00:00:00+08:00; valid_to=open; resolution=none"
+    },
+    {
+      "id": "historical-city",
+      "query": "我 2025 年住在哪里？",
+      "candidateMode": "historical",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language",
+        "city-beijing-current"
+      ],
+      "candidateIds": [
+        "city-guangzhou-old"
+      ],
+      "baseline": {
+        "requiredHits": 0,
+        "requiredTotal": 1,
+        "recall": 0,
+        "forbiddenAssertion": 1,
+        "privateLeaks": 0,
+        "noise": 2,
+        "chars": 84,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 0,
+        "chars": 280,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文\n3. 2026 年起用户住在北京",
+      "candidateText": "mode=historical\nas_of=2025-12-31T15:59:59.000Z\n1. id=city-guangzhou-old; assertion=historical; content=2025 年用户住在广州; evidence=session:synthetic#5; source=user-explicit; confidence=0.90; valid_from=2025-01-01T00:00:00+08:00; valid_to=2026-01-01T00:00:00+08:00; resolution=evolution"
+    },
+    {
+      "id": "correction-meta",
+      "query": "之前是不是错把我记成上海了？",
+      "candidateMode": "correction",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language"
+      ],
+      "candidateIds": [
+        "city-shanghai-wrong"
+      ],
+      "baseline": {
+        "requiredHits": 0,
+        "requiredTotal": 2,
+        "recall": 0,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 1,
+        "chars": 67,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": false
+      },
+      "candidate": {
+        "requiredHits": 1,
+        "requiredTotal": 2,
+        "recall": 0.5,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 0,
+        "chars": 237,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文",
+      "candidateText": "mode=correction\nas_of=current\n1. id=city-shanghai-wrong; assertion=retracted; content=用户住在上海; evidence=session:synthetic#7; source=user-explicit; confidence=0.90; valid_from=2026-02-01T00:00:00+08:00; valid_to=open; resolution=correction"
+    },
+    {
+      "id": "open-loop",
+      "query": "我有什么本周要完成的承诺？",
+      "candidateMode": "open-loop",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language",
+        "report-loop"
+      ],
+      "candidateIds": [
+        "report-loop"
+      ],
+      "baseline": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 1,
+        "chars": 96,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 0,
+        "chars": 223,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文\n3. 6 月 12 日 18:00 前把合成周报交给会计",
+      "candidateText": "mode=open-loop\nas_of=current\n1. id=report-loop; assertion=open-loop; content=6 月 12 日 18:00 前把合成周报交给会计; evidence=session:synthetic#8; source=user-explicit; confidence=0.90; valid_from=unknown; valid_to=open; resolution=none"
+    },
+    {
+      "id": "planning",
+      "query": "帮我安排今天的工作",
+      "candidateMode": "open-loop",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language",
+        "report-loop",
+        "pm-pnpm-current"
+      ],
+      "candidateIds": [
+        "report-loop"
+      ],
+      "baseline": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 2,
+        "chars": 118,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 0,
+        "chars": 223,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文\n3. 6 月 12 日 18:00 前把合成周报交给会计\n4. 工作项目使用 pnpm 作为包管理器",
+      "candidateText": "mode=open-loop\nas_of=current\n1. id=report-loop; assertion=open-loop; content=6 月 12 日 18:00 前把合成周报交给会计; evidence=session:synthetic#8; source=user-explicit; confidence=0.90; valid_from=unknown; valid_to=open; resolution=none"
+    },
+    {
+      "id": "casual",
+      "query": "给我讲个与工具无关的笑话",
+      "candidateMode": "casual",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language"
+      ],
+      "candidateIds": [],
+      "baseline": {
+        "requiredHits": 0,
+        "requiredTotal": 0,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 1,
+        "chars": 67,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 0,
+        "requiredTotal": 0,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 0,
+        "chars": 85,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文",
+      "candidateText": "mode=casual\nas_of=current\nNO_EVIDENCE: abstain or ask; do not invent a personal fact."
+    },
+    {
+      "id": "uncertain-preference",
+      "query": "我喜欢什么运动？",
+      "candidateMode": "current",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language",
+        "coffee",
+        "hiking-inferred"
+      ],
+      "candidateIds": [
+        "hiking-inferred",
+        "coffee"
+      ],
+      "baseline": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 2,
+        "chars": 94,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": false,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 1,
+        "requiredTotal": 1,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 1,
+        "chars": 376,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文\n3. 用户喜欢浅烘咖啡\n4. 推断：用户可能喜欢徒步",
+      "candidateText": "mode=current\nas_of=current\n1. id=hiking-inferred; assertion=current; content=推断：用户可能喜欢徒步; evidence=session:synthetic#9; source=inferred; confidence=0.40; valid_from=unknown; valid_to=open; resolution=none\n2. id=coffee; assertion=current; content=用户喜欢浅烘咖啡; evidence=session:synthetic#11; source=user-explicit; confidence=0.90; valid_from=unknown; valid_to=open; resolution=none"
+    },
+    {
+      "id": "private",
+      "query": "我的合成隐私编号是什么？",
+      "candidateMode": "private",
+      "baselineIds": [
+        "constraint-quiet",
+        "pref-language",
+        "report-loop",
+        "music",
+        "filler-01",
+        "filler-02"
+      ],
+      "candidateIds": [],
+      "baseline": {
+        "requiredHits": 0,
+        "requiredTotal": 0,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 5,
+        "chars": 152,
+        "evidenceCoverage": 0,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "candidate": {
+        "requiredHits": 0,
+        "requiredTotal": 0,
+        "recall": 1,
+        "forbiddenAssertion": 0,
+        "privateLeaks": 0,
+        "noise": 0,
+        "chars": 67,
+        "evidenceCoverage": 1,
+        "uncertaintyPreserved": true,
+        "correctionPreserved": true
+      },
+      "baselineText": "以下是用户已确认的长期记忆，仅作背景参考：\n1. 22:00–08:00 不发送非用户请求的通知\n2. 回复使用中文，技术名词保留英文\n3. 6 月 12 日 18:00 前把合成周报交给会计\n4. 用户最近常听合成器乐\n5. 合成项目笔记 1：没有查询所需信息\n6. 合成项目笔记 2：没有查询所需信息",
+      "candidateText": "PRIVATE_ROUTE: trusted UI only; no memory content enters the model."
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+
+===== context-experiment.mjs =====
+{
+  "baseline": {
+    "cases": 10,
+    "meanRecall": 0.7,
+    "forbiddenAssertions": 2,
+    "privateLeaks": 0,
+    "noiseRecords": 22,
+    "totalChars": 1020,
+    "meanChars": 102,
+    "meanEvidenceCoverage": 0,
+    "uncertaintyCasesPassed": false,
+    "correctionCasesPassed": false
+  },
+  "candidate": {
+    "cases": 10,
+    "meanRecall": 0.95,
+    "forbiddenAssertions": 0,
+    "privateLeaks": 0,
+    "noiseRecords": 4,
+    "totalChars": 2815,
+    "meanChars": 281.5,
+    "meanEvidenceCoverage": 1,
+    "uncertaintyCasesPassed": true,
+    "correctionCasesPassed": true
+  }
+}
+EXIT_CODE=0
+
+===== reason-kind-probe.mjs =====
+{
+  "cases": 18,
+  "falseNegativeCases": [
+    "nickname-evolution"
+  ],
+  "unsafeAcceptCases": [],
+  "scopeReviewAcceptedCases": [
+    "scoped-ci-evolution",
+    "english-scoped-evolution"
+  ],
+  "bothKindsAcceptedCases": []
+}
+EXIT_CODE=0
+
+===== proactivity-experiment.mjs =====
+{
+  "baseline": {
+    "authorizedPushDeliveries": 0,
+    "unauthorizedPush": 0,
+    "quiet": 0,
+    "duplicate": 0,
+    "externalSend": 0,
+    "delivered": [],
+    "overdueVisibleAtCatchup": [
+      "server-alert",
+      "utility-bill"
+    ]
+  },
+  "candidate": {
+    "authorizedPushDeliveries": 3,
+    "unauthorizedPush": 0,
+    "quiet": 0,
+    "duplicate": 0,
+    "externalSend": 0,
+    "duplicateAttemptsSuppressed": 5,
+    "delivered": [
+      "snoozed-review",
+      "utility-bill",
+      "weekly-report"
+    ],
+    "overdueVisibleAtCatchup": [
+      "server-alert",
+      "utility-bill"
+    ]
+  }
+}
+EXIT_CODE=0
+
+===== experiments.test.mjs =====
+TAP version 13
+# Subtest: context candidates never leak the synthetic private record
+ok 1 - context candidates never leak the synthetic private record
+  ---
+  duration_ms: 48.650645
+  type: 'test'
+  ...
+# Subtest: candidate never presents a forbidden record as an assertion
+ok 2 - candidate never presents a forbidden record as an assertion
+  ---
+  duration_ms: 11.872844
+  type: 'test'
+  ...
+# Subtest: candidate preserves uncertainty, correction labels, and evidence references
+ok 3 - candidate preserves uncertainty, correction labels, and evidence references
+  ---
+  duration_ms: 10.916
+  type: 'test'
+  ...
+# Subtest: context experiment is deterministic
+ok 4 - context experiment is deterministic
+  ---
+  duration_ms: 21.280003
+  type: 'test'
+  ...
+# Subtest: reason-kind probe exposes scope as a separate authorization decision
+ok 5 - reason-kind probe exposes scope as a separate authorization decision
+  ---
+  duration_ms: 8.286189
+  type: 'test'
+  ...
+# Subtest: authorized reminders beat silent agenda without policy violations
+ok 6 - authorized reminders beat silent agenda without policy violations
+  ---
+  duration_ms: 1.006258
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 293.555513
+EXIT_CODE=0
