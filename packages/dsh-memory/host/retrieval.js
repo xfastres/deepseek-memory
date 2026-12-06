@@ -1,3 +1,5 @@
+import { detectPII, scanSecrets } from '../../memory-engine/src/security.js';
+
 // Retrieval and injection for the memory Host half.
 //
 // The roadmap asks for the simplest thing that can be explained: every memory
@@ -134,7 +136,11 @@ export function contentQuality(text) {
 export function eligibility(memory, { now = new Date(), scope = 'global', includePrivate = false } = {}) {
   if (memory.status !== 'active') return 'not-active';
   if (isExpired(memory, now)) return 'expired';
-  if (memory.sensitivity === 'private' && !includePrivate) return 'private';
+  if (memory.valid_from != null && !(Date.parse(memory.valid_from) <= now.getTime())) return 'not-yet-valid';
+  if (!includePrivate && (memory.sensitivity === 'private' || detectPII([
+    memory.content, memory.tags, memory.entities, memory.slot_key, memory.scope,
+  ]))) return 'private';
+  if (scanSecrets([memory.content, memory.tags, memory.entities, memory.slot_key, memory.scope])) return 'secret';
   const quality = contentQuality(memory.content);
   if (quality !== null) return quality;
   const memoryScope = memory.scope ?? 'global';
@@ -154,7 +160,7 @@ export function scoreMemory(memory, query, options = {}) {
   const recency = recencyScore(memory.accepted_at ?? memory.updated_at, now);
   const importance = Math.min(5, Math.max(1, Number(memory.importance) || 3)) / 5;
   const confidence = Math.min(1, Math.max(0, Number(memory.confidence) || 0.6));
-  const pinned = memory.pinned === true;
+  const pinned = memory.pinned === true || memory.tier === 'core';
   const total = pinned ? 1 : lexical.score * 0.6 + recency * 0.15 + importance * 0.15 + confidence * 0.1;
   return {
     total,
@@ -209,6 +215,10 @@ export function selectMemories(memories, query, options = {}) {
       continue;
     }
     const digest = typeof item.digest === 'string' ? item.digest.trim() : '';
+    if (detectPII(digest) || scanSecrets(digest)) {
+      excluded.push({ id, reason: 'sensitive-digest', pool: 'constraint' });
+      continue;
+    }
     if (digest === '') {
       excluded.push({ id, reason: 'digest-empty', pool: 'constraint' });
       continue;
@@ -346,7 +356,7 @@ export function formatInjection(chosen, { header = '以下是用户已确认的�
   chosen.forEach((entry, index) => {
     const scope = entry.memory.scope && entry.memory.scope !== 'global' ? `（范围：${entry.memory.scope}）` : '';
     const body = typeof entry.text === 'string' ? entry.text : String(entry.memory.content).replace(/\s+/g, ' ').trim();
-    lines.push(`${index + 1}. ${body}${scope}`);
+    lines.push(`${index + 1}. ${entry.ref ? entry.ref + ' ' : ''}${body}${scope}`);
   });
   return lines.join('\n');
 }

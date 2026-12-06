@@ -18,6 +18,8 @@ import { createInjectionLog } from './injection-log.js';
 export const CONTEXT_NAME = 'dsh-memory';
 export const DEFAULT_LIMIT = 6;
 export const DEFAULT_BUDGET = 800;
+// Reserve the maximum width permitted by the engine's HANDLE_PATTERN.
+const HANDLE_PLACEHOLDER = 'M#' + 'x'.repeat(128) + '~' + 'x'.repeat(64);
 
 /** Pull readable text out of a message without depending on one content shape. */
 export function messageText(message) {
@@ -54,7 +56,7 @@ export function chooseForContext(memories, query, options = {}) {
   const { now = new Date(), limit = DEFAULT_LIMIT, budget = DEFAULT_BUDGET } = options;
   return selectMemories(memories, query, {
     now,
-    scope: 'global',
+    scope: options.scope ?? 'global',
     limit,
     budget,
     constraints: options.constraints ?? [],
@@ -227,7 +229,8 @@ export function createInjectionRuntime(options = {}) {
    * as no context rather than an empty block.
    */
   function buildText(scope, options2 = {}) {
-    const observation = lookup(scope);
+    const observation = options2.observation ?? lookup(scope);
+    if (options2.observation) lastPath = 'agent';
     // Precedence: explicit option, then the configured budget, then the default.
     // The config file is the user's contract; an option is the caller's override.
     const configuredBudget = constraintState.config !== null && constraintState.config !== undefined && Number.isInteger(constraintState.config.budget)
@@ -235,11 +238,14 @@ export function createInjectionRuntime(options = {}) {
       : DEFAULT_BUDGET;
     const budget = Number.isInteger(options2.budget) ? options2.budget : configuredBudget;
     const limit = options2.limit ?? DEFAULT_LIMIT;
-    const selected = chooseForContext(snapshot.memories, observation.text, {
+    const selected = chooseForContext(options2.memories ?? snapshot.memories, observation.text, {
       now: now(),
       limit,
       budget,
-      constraints: constraintState.usable,
+      scope: observation.workspaceId ? `workspace:${observation.workspaceId}` : 'global',
+      constraints: options2.available
+        ? constraintState.usable.filter(item => options2.available.get(item.memory.id) === item.memory.last_change_id)
+        : constraintState.usable,
       constraintBudget: constraintState.config === null ? undefined : constraintState.config.constraints.budget,
       constraintMaxChars: constraintState.config === null ? undefined : constraintState.config.constraints.maxChars,
       constraintMaxItems: constraintState.config === null ? undefined : constraintState.config.constraints.maxItems,
@@ -249,7 +255,10 @@ export function createInjectionRuntime(options = {}) {
     // and labels too. So shrink the selection until the text that will really
     // be returned fits, and record why each entry left.
     const excluded = selected.excluded.slice();
-    let chosen = selected.chosen.slice();
+    const handleFor = options2.handleFor;
+    let chosen = selected.chosen.map(entry => ({
+      ...entry, ref: handleFor && entry.memory?.tier === 'core' ? HANDLE_PLACEHOLDER : undefined,
+    }));
     let rendered = formatInjection(chosen);
     while (rendered.length > budget && chosen.length > 0) {
       const dynamic = [...chosen].reverse().find((entry) => entry.kind !== 'constraint');
@@ -259,6 +268,14 @@ export function createInjectionRuntime(options = {}) {
         id: victim.memory && victim.memory.id ? victim.memory.id : null,
         reason: 'over-budget-after-format',
         pool: victim.kind === 'constraint' ? 'constraint' : 'dynamic',
+      });
+      rendered = formatInjection(chosen);
+    }
+    if (handleFor) {
+      chosen = chosen.map(entry => {
+        if (entry.ref !== HANDLE_PLACEHOLDER) return entry;
+        const ref = handleFor(entry.memory);
+        return { ...entry, ref: typeof ref === 'string' && ref.length <= HANDLE_PLACEHOLDER.length ? ref : undefined };
       });
       rendered = formatInjection(chosen);
     }

@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { createMemoryApp } from '../host/http-app.js';
-import { createLedgerService } from '../host/ledger-service.js';
-import { createRuntimeStore } from '../host/runtime-store.js';
 import {
   APP_ROUTE_NAMES,
   apply,
@@ -70,6 +64,8 @@ test('the Host half exposes the ping probe plus the memory routes', () => {
     '/api/dsh-memory/settings',
     '/api/dsh-memory/proposals',
     '/api/dsh-memory/injections',
+    '/api/dsh-memory/undo',
+    '/api/dsh-memory/receipts',
   ]);
   assert.equal(new Set(paths).size, paths.length, 'route paths must be distinct');
   for (const route of routes) {
@@ -154,62 +150,85 @@ test('the ping tool is a well-formed read-only tool definition', async () => {
   assert.match(blocks[0].text, /dsh-memory/);
 });
 
-test('apply registers every route and the tool through the documented service access', () => {
+test('apply registers every route and the four flat tools through the documented service access', async () => {
+  const disposers = [];
   const registered = [];
   const tooled = [];
   const webServer = { register(route) { registered.push(route); return () => {}; } };
   const tools = { register(definition) { tooled.push(definition); return () => {}; } };
   const ctx = {
     get: (name) => ({ webServer, tools })[name],
-    effect: (fn) => { fn(); return () => {}; },
+    effect: fn => disposers.push(fn()),
   };
-  apply(ctx);
-  // APP_ROUTE_NAMES plus the ping probe, the trace stream and its switch.
-  assert.equal(registered.length, APP_ROUTE_NAMES.length + 3);
-  assert.equal(registered[0].path, PING_PATH);
-  assert.equal(tooled.length, 3, 'the ping probe, the proposal tool and search');
-  assert.equal(tooled[0].name, 'dsh_memory_ping');
-  assert.equal(tooled[1].name, 'memory_propose');
-  assert.equal(tooled[2].name, 'memory_search');
+  try {
+    apply(ctx);
+    assert.equal(registered.length, APP_ROUTE_NAMES.length + 3);
+    assert.equal(registered[0].path, PING_PATH);
+    assert.deepEqual(tooled.map(definition => definition.name),
+      ['memory_write', 'memory_search', 'knowledge_search', 'knowledge_read']);
+    for (const tool of tooled) {
+      assert.equal(tool.parameters.type, 'object');
+      assert.equal(tool.parameters.oneOf, undefined);
+      const refusal = await tool.execute({}, {});
+      assert.deepEqual(refusal, { ok: false, code: 'NO_TURN_CONTEXT' });
+      assert.deepEqual(tool.output.render({}, refusal), [{ type: 'text', text: JSON.stringify(refusal) }]);
+    }
+  } finally {
+    for (const dispose of disposers.reverse()) await dispose();
+  }
 });
 
-test('apply also works when services arrive as context properties', () => {
+test('apply also works when services arrive as context properties', async () => {
   const registered = [];
+  const disposers = [];
   const webServer = { register(route) { registered.push(route); return () => {}; } };
-  apply({ webServer });
-  // APP_ROUTE_NAMES plus the ping probe, the trace stream and its switch.
-  assert.equal(registered.length, APP_ROUTE_NAMES.length + 3);
-  assert.equal(registered[0].path, PING_PATH);
+  try {
+    apply({ webServer, effect: start => disposers.push(start()) });
+    assert.equal(registered.length, APP_ROUTE_NAMES.length + 3);
+    assert.equal(registered[0].path, PING_PATH);
+  } finally {
+    for (const dispose of disposers.reverse()) await dispose();
+  }
 });
 
-test('apply never throws and registers the route once a web server exists', () => {
+test('apply never throws and registers the route once a web server exists', async () => {
   const registered = [];
+  const disposers = [];
+  const effect = start => disposers.push(start());
   const webServer = { register(route) { registered.push(route); return () => {}; } };
 
-  assert.doesNotThrow(() => apply(undefined));
-  assert.doesNotThrow(() => apply({}));
-  assert.doesNotThrow(() => apply({ get: () => undefined }));
-  assert.doesNotThrow(() => apply({ get: () => ({ register() { throw new Error('boom'); } }) }));
-
-  apply({ get: (name) => (name === 'webServer' ? webServer : undefined), effect: (fn) => { fn(); return () => {}; } });
-  // APP_ROUTE_NAMES plus the ping probe, the trace stream and its switch.
-  assert.equal(registered.length, APP_ROUTE_NAMES.length + 3);
-  assert.equal(registered[0].path, PING_PATH);
+  try {
+    assert.doesNotThrow(() => apply(undefined));
+    assert.doesNotThrow(() => apply({ effect }));
+    assert.doesNotThrow(() => apply({ effect, get: () => undefined }));
+    assert.doesNotThrow(() => apply({ effect, get: () => ({ register() { throw new Error('boom'); } }) }));
+    apply({ effect, get: name => name === 'webServer' ? webServer : undefined });
+    assert.equal(registered.length, APP_ROUTE_NAMES.length + 3);
+    assert.equal(registered[0].path, PING_PATH);
+  } finally {
+    for (const dispose of disposers.reverse()) await dispose();
+  }
 });
 
-test('one broken registration does not disable the others', () => {
+test('one broken registration does not disable the others', async () => {
   const listeners = [];
+  const disposers = [];
   const systemPrompt = { context() { return () => {}; } };
   const ctx = {
     get: (name) => ({
       tools: { register() { throw new Error('invalid definition'); } },
       systemPrompt,
     })[name],
-    effect: (fn) => { fn(); return () => {}; },
+    effect: fn => disposers.push(fn()),
     on: (event, handler) => { listeners.push({ event, handler }); return () => {}; },
   };
-  apply(ctx);
-  assert.equal(listeners.length, 1, 'the step observer still registers when the tool is refused');
+  try {
+    apply(ctx);
+    assert.ok(listeners.some(entry => entry.event === 'agent/pre-step'));
+    assert.ok(listeners.some(entry => entry.event === 'agent/request'));
+  } finally {
+    for (const dispose of disposers.reverse()) await dispose();
+  }
 });
 
 test('the ping tool schema stays inside the documented schema node shape', () => {
@@ -217,276 +236,22 @@ test('the ping tool schema stays inside the documented schema node shape', () =>
   assert.equal(typeof tool.output.schema.properties.injection.type, 'string', 'type must be one name, never an array');
 });
 
-test('apply keeps an empty ledger entirely out of prompt assembly', () => {
+
+test('startup registers an empty, uninterpolated prompt context and disposes it on unload', async () => {
   const contexts = [];
-  const systemPrompt = { context(entry) { contexts.push(entry); return () => {}; } };
-  apply({
-    get: (name) => ({ systemPrompt })[name],
-    effect: (fn) => { fn(); return () => {}; },
-    on: () => () => {},
-  });
-  assert.equal(contexts.length, 0, 'an empty store registers no prompt context at all');
-});
-
-test('the step observer records the query and feeds the probe', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-wire-'));
-  const previous = process.env.DSH_MEMORY_DATA_DIR;
-  process.env.DSH_MEMORY_DATA_DIR = dir;
+  const disposers = [];
+  const systemPrompt = { context(entry) { contexts.push(entry); return () => contexts.pop(); } };
   try {
-    const contexts = [];
-    const listeners = [];
-    const tooled = [];
-    const systemPrompt = { context(entry) { contexts.push(entry); return () => {}; } };
-    const tools = { register(definition) { tooled.push(definition); return () => {}; } };
-    const ctx = {
-      get: (name) => ({ systemPrompt, tools })[name],
-      effect: (fn) => { fn(); return () => {}; },
-      on: (event, handler) => { listeners.push({ event, handler }); return () => {}; },
-    };
-    apply(ctx);
-
-    let stepped = false;
-    const decision = { kind: 'enter', messages: [] };
-    // The Host binds a listener to its scope, so record under that same object.
-    const result = await listeners[0].handler.call(
-      ctx,
-      { agent: { id: 'session-x' }, messages: [{ role: 'user', content: '记住 pnpm 是包管理器' }], turn: 2, step: 1 },
-      () => { stepped = true; return decision; },
-    );
-    assert.equal(stepped, true);
-    assert.deepEqual(result, decision);
-    assert.equal(contexts.length, 0, 'an empty ledger still registers no prompt context');
-
-    const probe = await tooled[0].execute();
-    assert.equal(probe.injection.memories, 0);
-    assert.equal(probe.injection.observed, 'scope', 'the step was recorded under the bound scope object');
-    assert.equal(probe.injection.last_turn, 2);
-    assert.ok(probe.injection.last_query_chars > 0);
-    assert.equal(typeof probe.injection.snapshot_at, 'string');
-    assert.equal(probe.injection.candidates, 1, 'the durable sentence is proposed');
-    assert.equal(probe.injection.candidate_sample[0].rule, 'instruction');
-    assert.ok(probe.injection.candidate_sample[0].text.includes('pnpm'));
-  } finally {
-    if (previous === undefined) delete process.env.DSH_MEMORY_DATA_DIR;
-    else process.env.DSH_MEMORY_DATA_DIR = previous;
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test('a ledger with an active memory reaches the prompt, and only then', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-prompt-'));
-  const previous = process.env.DSH_MEMORY_DATA_DIR;
-  process.env.DSH_MEMORY_DATA_DIR = dir;
-  try {
-    const ref = { session_id: 'session-x', event_seq: 2, event_type: 'user/message' };
-    const seed = createMemoryApp({ dataDir: dir });
-    await seed.service.add({ content: '这个项目用 pnpm，不用 npm', type: 'fact', sourceRefs: [ref] });
-
-    const contexts = [];
-    const listeners = [];
-    const systemPrompt = { context(entry) { contexts.push(entry); return () => {}; } };
-    const ctx = {
-      get: (name) => ({ systemPrompt })[name],
-      effect: (fn) => { fn(); return () => {}; },
-      on: (event, handler) => { listeners.push({ event, handler }); return () => {}; },
-    };
-    apply(ctx);
-    assert.equal(contexts.length, 0, 'nothing is registered before the first step');
-
-    await listeners[0].handler.call(
-      ctx,
-      { agent: { id: 'session-x' }, messages: [{ role: 'user', content: 'pnpm 怎么装依赖' }], turn: 1, step: 1 },
-      () => ({ kind: 'enter', messages: [] }),
-    );
-
-    assert.equal(contexts.length, 1, 'the step boundary registers the context');
-    assert.equal(contexts[0].name, 'dsh-memory');
-    const text = contexts[0].text({ scope: ctx });
-    assert.match(text, /pnpm/);
-  } finally {
-    if (previous === undefined) delete process.env.DSH_MEMORY_DATA_DIR;
-    else process.env.DSH_MEMORY_DATA_DIR = previous;
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test('a durable sentence becomes a reviewable candidate, with its evidence', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-candidate-'));
-  const previous = process.env.DSH_MEMORY_DATA_DIR;
-  process.env.DSH_MEMORY_DATA_DIR = dir;
-  try {
-    const listeners = [];
-    const sessionQuery = {
-      async listEvents() { return [{ seq: 1, type: 'turn/start' }, { seq: 2, type: 'user/message' }]; },
-      async readEvent() { return { target: { data: { turn: 1 } } }; },
-    };
-    const ctx = {
-      get: (name) => ({ sessionQuery })[name],
-      effect: (fn) => { fn(); return () => {}; },
-      on: (event, handler) => { listeners.push({ event, handler }); return () => {}; },
-    };
-    apply(ctx);
-
-    await listeners[0].handler.call(ctx, {
-      agent: { id: 'session-x' },
-      turn: 1,
-      messages: [{ role: 'user', content: '记住这个项目用 pnpm，不要用 npm' }],
-    }, () => ({ kind: 'enter', messages: [] }));
-    await new Promise((resolve) => setTimeout(resolve, 120));
-
-    const check = createMemoryApp({ dataDir: dir, sessionQuery });
-    const candidates = await check.runtime.listCandidates();
-    assert.equal(candidates.length, 1, 'one durable sentence becomes one candidate');
-    assert.match(candidates[0].text, /pnpm/);
-    assert.equal(candidates[0].reason, 'instruction');
-    assert.equal(candidates[0].source_refs[0].event_seq, 2, 'the candidate carries the real event');
-    assert.equal(candidates[0].source_refs[0].session_id, 'session-x');
-  } finally {
-    if (previous === undefined) delete process.env.DSH_MEMORY_DATA_DIR;
-    else process.env.DSH_MEMORY_DATA_DIR = previous;
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test('a candidate is never created without provable evidence', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-candidate-'));
-  const previous = process.env.DSH_MEMORY_DATA_DIR;
-  process.env.DSH_MEMORY_DATA_DIR = dir;
-  try {
-    const listeners = [];
-    const sessionQuery = {
-      async listEvents() { throw new Error('no such session'); },
-      async readEvent() { throw new Error('no such session'); },
-    };
-    const ctx = {
-      get: (name) => ({ sessionQuery })[name],
-      effect: (fn) => { fn(); return () => {}; },
-      on: (event, handler) => { listeners.push({ event, handler }); return () => {}; },
-    };
-    apply(ctx);
-    await listeners[0].handler.call(ctx, {
-      agent: { id: 'session-missing' },
-      turn: 1,
-      messages: [{ role: 'user', content: '记住这个项目用 pnpm' }],
-    }, () => ({ kind: 'enter', messages: [] }));
-    await new Promise((resolve) => setTimeout(resolve, 120));
-
-    const check = createMemoryApp({ dataDir: dir, sessionQuery });
-    assert.deepEqual(await check.runtime.listCandidates(), [], 'an unprovable sentence must not become a candidate');
-  } finally {
-    if (previous === undefined) delete process.env.DSH_MEMORY_DATA_DIR;
-    else process.env.DSH_MEMORY_DATA_DIR = previous;
-    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
-  }
-});
-
-test('a natural-language correction hides the memory it clearly names', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-correct-'));
-  const previous = process.env.DSH_MEMORY_DATA_DIR;
-  process.env.DSH_MEMORY_DATA_DIR = dir;
-  try {
-    const ledger = createLedgerService({ root: join(dir, 'ledger') });
-    await ledger.add({
-      content: '项目使用 pnpm 管理依赖',
-      sourceRefs: [{ session_id: 's1', event_seq: 2, event_type: 'user/message' }],
+    apply({
+      get: name => ({ systemPrompt })[name],
+      effect: fn => disposers.push(fn()),
+      on: () => () => {},
     });
-    const listeners = [];
-    const tooled = [];
-    const ctx = {
-      get: () => undefined,
-      effect: (fn) => { fn(); return () => {}; },
-      on: (event, handler) => { listeners.push({ event, handler }); return () => {}; },
-    };
-    ctx.get = (name) => ({ webServer: { register() { return () => {}; } }, tools: { register(definition) { tooled.push(definition); return () => {}; } } })[name];
-    apply(ctx);
-
-    const decision = { kind: 'enter', messages: [] };
-    const handler = listeners.find((entry) => entry.event === 'agent/pre-step').handler;
-    await handler.call(ctx, {
-      agent: { id: 'session-x' },
-      messages: [{ role: 'user', content: '这条 pnpm 记忆已经过时了' }],
-      turn: 3,
-      step: 1,
-    }, () => decision);
-
-    const runtime = createRuntimeStore({ root: join(dir, 'runtime') });
-    let suppressed = [];
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      suppressed = await runtime.suppressedIds();
-      if (suppressed.length > 0) break;
-      await new Promise((resolve) => { setTimeout(resolve, 20); });
-    }
-    assert.equal(suppressed.length, 1, 'the objection was recorded without the user opening the panel');
-    const objections = await runtime.listObjections();
-    assert.equal(objections[0].kind, 'outdated');
-    assert.equal(objections[0].memory_id, suppressed[0]);
-    assert.ok(objections[0].reason.includes('pnpm'), 'the reason keeps the user words, not an invention');
-
-    const probe = await tooled[0].execute();
-    assert.equal(probe.injection.context.lastCorrection.recorded, true);
-    assert.equal(probe.injection.context.lastCorrection.narrowing, 'not-a-review',
-      'an "outdated" verdict is not a narrowing request, and the probe says so');
+    assert.equal(contexts.length, 1);
+    assert.equal(contexts[0].interpolate, false);
+    assert.equal(contexts[0].text({ scope: { sessionId: 'new' } }), '');
   } finally {
-    if (previous === undefined) delete process.env.DSH_MEMORY_DATA_DIR;
-    else process.env.DSH_MEMORY_DATA_DIR = previous;
-    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    for (const dispose of disposers.reverse()) await dispose();
   }
-});
-
-test('a proposed sentence inherits the entity names the ledger already holds', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-entity-'));
-  const previous = process.env.DSH_MEMORY_DATA_DIR;
-  process.env.DSH_MEMORY_DATA_DIR = dir;
-  try {
-    const ledger = createLedgerService({ root: join(dir, 'ledger') });
-    await ledger.add({
-      content: '项目使用 pnpm',
-      type: 'fact',
-      sourceRefs: [{ session_id: 's1', event_seq: 2, event_type: 'user/message' }],
-      entities: ['pnpm', 'yarn'],
-    });
-
-    const records = [
-      { seq: 1, type: 'turn/start' },
-      { seq: 2, type: 'user/message' },
-      { seq: 3, type: 'turn/end' },
-    ];
-    const sessionQuery = {
-      async listEvents() { return records; },
-      async readEvent({ seq }) {
-        const turn = 1;
-        const text = '记住：项目使用 pnpm 管理依赖';
-        return { target: { seq, data: { turn, message: { content: [{ type: 'text', text }] } } } };
-      },
-    };
-
-    const listeners = [];
-    const ctx = {
-      get: (name) => ({ sessionQuery, webServer: { register() { return () => {}; } }, tools: { register() { return () => {}; } } })[name],
-      effect: (fn) => { fn(); return () => {}; },
-      on: (event, handler) => { listeners.push({ event, handler }); return () => {}; },
-    };
-    apply(ctx);
-    const handler = listeners.find((entry) => entry.event === 'agent/pre-step').handler;
-    await handler.call(ctx, {
-      agent: { id: 's1' },
-      messages: [{ role: 'user', content: '记住：项目使用 pnpm 管理依赖' }],
-      turn: 1,
-      step: 1,
-    }, () => ({ kind: 'enter', messages: [] }));
-
-    const runtime = createRuntimeStore({ root: join(dir, 'runtime') });
-    let candidates = [];
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      candidates = (await runtime.listCandidates()).filter((entry) => entry.text.includes('pnpm'));
-      if (candidates.length > 0) break;
-      await new Promise((resolve) => { setTimeout(resolve, 20); });
-    }
-    assert.equal(candidates.length, 1);
-    assert.deepEqual(candidates[0].entities, ['pnpm'], 'only the named entity is inherited, never the unmentioned one');
-  } finally {
-    if (previous === undefined) delete process.env.DSH_MEMORY_DATA_DIR;
-    else process.env.DSH_MEMORY_DATA_DIR = previous;
-    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
-  }
+  assert.equal(contexts.length, 0);
 });

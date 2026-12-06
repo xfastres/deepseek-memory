@@ -46,9 +46,15 @@ async function call(app, path, options) {
 
 async function withDir(run) {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-security-'));
+  const apps = [];
   try {
-    await run(dir);
+    await run(dir, options => {
+      const app = createMemoryApp({ dataDir: dir, ...options });
+      apps.push(app);
+      return app;
+    });
   } finally {
+    await Promise.all(apps.map(app => app.close()));
     await rm(dir, { recursive: true, force: true });
   }
 }
@@ -67,8 +73,8 @@ async function writeHeaders(app, extra = {}) {
 }
 
 test('a write without the session token is refused even on loopback', async () => {
-  await withDir(async (dir) => {
-    const app = createMemoryApp({ dataDir: dir, allowUnverified: true });
+  await withDir(async (_dir, makeApp) => {
+    const app = makeApp({ allowUnverified: true });
     const bare = await call(app, '/api/dsh-memory/add', {
       method: 'POST',
       headers: { ...BROWSER, ...JSON_HEADERS },
@@ -101,8 +107,8 @@ test('a write without the session token is refused even on loopback', async () =
 });
 
 test('update and retract refuse a missing concurrency baseline', async () => {
-  await withDir(async (dir) => {
-    const app = createMemoryApp({ dataDir: dir, allowUnverified: true });
+  await withDir(async (_dir, makeApp) => {
+    const app = makeApp({ allowUnverified: true });
     const headers = await writeHeaders(app);
     const created = await call(app, '/api/dsh-memory/add', {
       method: 'POST',
@@ -143,8 +149,8 @@ test('update and retract refuse a missing concurrency baseline', async () => {
 });
 
 test('without sessionQuery, formal writes fail closed as evidence-unavailable', async () => {
-  await withDir(async (dir) => {
-    const app = createMemoryApp({ dataDir: dir });
+  await withDir(async (_dir, makeApp) => {
+    const app = makeApp();
     const headers = await writeHeaders(app);
     const added = await call(app, '/api/dsh-memory/add', {
       method: 'POST',
@@ -337,4 +343,3 @@ test('recovery after an in-process outage returns to live filtering, not the sta
   assert.deepEqual(runtime.snapshot.memories.map((entry) => entry.id), ['M-1']);
   assert.equal(runtime.snapshot.degraded, undefined);
 });
-

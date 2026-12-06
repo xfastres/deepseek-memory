@@ -1,83 +1,148 @@
-// Host-side memory service: the only writer of the local memory ledger.
-//
-// It wraps the already-tested Git ledger instead of reimplementing it, and
-// exposes the small surface the HTTP routes need: read state, add, update,
-// retract. Concurrency tokens are the ledger's own change ids, not version
-// numbers, so the client can detect a stale edit exactly.
-//
-// This module is deliberately free of Cordis, HTTP and filesystem layout
-// concerns so it can be tested against a temporary repository.
-
-import { MemoryLedger } from '../../provider-git-ledger/src/ledger.js';
-import { newChangeId } from '../../provider-git-ledger/src/schema.js';
+import { createMemoryEngine, EngineError, scanSecrets } from '../../memory-engine/src/index.js';
+import { EvidenceError, MemoryLedger, SchemaError } from '../../provider-git-ledger/src/ledger.js';
+import { newChangeId, validateSourceRef } from '../../provider-git-ledger/src/schema.js';
 
 export const OWNER_ID = 'local-user';
 
-/** Map a ledger error onto the API error table in docs/dsh-memory-host-api.md. */
+const codeErrors = Object.freeze({
+  STALE_TARGET: [409, 'stale'],
+  HANDLE_UNKNOWN: [404, 'missing'],
+  TARGET_CHANGE_NOT_FOUND: [404, 'missing'],
+  UNDO_SUPERSEDED_BY_LATER_CHANGE: [409, 'undo-superseded'],
+  SENSITIVITY_DOWNGRADE_FORBIDDEN: [403, 'sensitivity-downgrade-forbidden'],
+  SCOPE_FORBIDDEN: [403, 'scope-forbidden'],
+  SCOPE_MISMATCH: [409, 'scope-mismatch'],
+  DUPLICATE_EXISTS: [409, 'duplicate'],
+  POSSIBLE_CONFLICT: [409, 'possible-conflict'],
+  IDEMPOTENCY_CONFLICT: [409, 'idempotency-conflict'],
+  LOCAL_ONLY_BLOCKED: [403, 'local-only-blocked'],
+  REMOTE_TAINT_BLOCKED: [403, 'remote-taint-blocked'],
+  NO_TURN_CONTEXT: [422, 'no-evidence'],
+  NO_UI_CONTEXT: [403, 'forbidden'],
+  ENGINE_ROOT_IN_USE: [503, 'busy'],
+  ENGINE_NOT_OPEN: [503, 'unavailable'],
+  ENGINE_CLOSED: [503, 'unavailable'],
+});
+
 export function toApiError(error) {
-  const name = error && error.name;
-  const message = String((error && error.message) || '');
-  if (name === 'LedgerConflictError') {
-    if (/does not exist/.test(message)) return { status: 404, error: 'missing' };
-    if (/working tree is dirty/.test(message)) return { status: 503, error: 'ledger-dirty' };
-    return { status: 409, error: 'stale' };
+  if (error?.name === 'EvidenceError') return { status: 422, error: 'no-evidence' };
+  let code = error?.code ?? error?.details?.code;
+  if (['STALE_BASE', 'TARGET_INACTIVE'].includes(code)) code = 'STALE_TARGET';
+  if (code === 'SCOPE_ESCALATION') code = 'SCOPE_FORBIDDEN';
+  if (code === 'SECRET_DETECTED') {
+    return { status: 422, error: code, category: error.details?.category ?? error.category };
   }
-  if (name === 'LedgerLockError') return { status: 503, error: 'busy' };
-  if (name === 'SchemaError') return { status: 422, error: 'invalid' };
-  if (name === 'EvidenceError') return { status: 422, error: 'no-evidence' };
+  if (code === 'INVALID_ARGS' || error?.name === 'SchemaError') return { status: 422, error: 'invalid' };
+  if (Object.hasOwn(codeErrors, code)) {
+    const [status, label] = codeErrors[code];
+    return { status, error: label, code };
+  }
+  if (error?.name === 'LedgerConflictError') {
+    if (/does not exist/u.test(error.message)) return { status: 404, error: 'missing' };
+    if (/working tree is dirty/u.test(error.message)) return { status: 503, error: 'ledger-dirty' };
+    return { status: 409, error: 'stale', code: 'STALE_TARGET' };
+  }
+  if (error?.name === 'LedgerLockError') return { status: 503, error: 'busy' };
   return { status: 500, error: 'internal' };
 }
 
-function toUiMemory(record, version) {
-  const firstRef = Array.isArray(record.source_refs) && record.source_refs.length > 0 ? record.source_refs[0] : null;
+export function toUiMemory(record, version = record.version) {
+  const firstRef = record.source_refs?.[0];
   return {
+    ...record,
     id: record.memory_id,
     version,
-    status: record.status,
-    content: record.content,
-    type: record.type,
-    scope: record.scope,
-    importance: record.importance,
-    confidence: record.confidence,
     accepted_at: record.updated_at,
-    last_change_id: record.last_change_id,
-    // Where the record came from: user-explicit / user-correction /
-    // session-extraction / agent-inference. Absent stays null.
-    source_kind: typeof record.source_kind === 'string' ? record.source_kind : null,
-    source: firstRef === null ? null : { session_id: firstRef.session_id, event_seq: firstRef.event_seq },
-    source_refs: record.source_refs,
-    // Fields retrieval already consults. Without them the eligibility gate
-    // silently passed everything: expiry, private markers and tag scoring
-    // never fired because the row simply lacked the field.
-    valid_to: typeof record.valid_to === 'string' ? record.valid_to : null,
-    sensitivity: typeof record.sensitivity === 'string' ? record.sensitivity : null,
-    tags: Array.isArray(record.tags) ? record.tags.slice(0, 20) : [],
-    entities: Array.isArray(record.entities) ? record.entities.slice(0, 50) : [],
+    source_kind: record.source_kind ?? null,
+    source: record.source ?? (firstRef ? { session_id: firstRef.session_id, event_seq: firstRef.event_seq } : null),
+    sensitivity: record.sensitivity ?? null,
   };
 }
 
-export function createLedgerService(options = {}) {
-  const { root, ownerId = OWNER_ID, verifyEvidence, now, lockTimeoutMs } = options;
-  let writerToken;
-  if (typeof root !== 'string' || root === '') throw new Error('ledger root is required');
-  const ledger = new MemoryLedger({ root, ownerId, verifyEvidence, now, lockTimeoutMs });
-  let opening;
+const mutationFields = ['content', 'type', 'scope', 'tier', 'sensitivity', 'ttl_days',
+  'valid_to', 'slot_key', 'tags', 'entities', 'related_ids', 'reason_kind', 'reason'];
 
-  async function open() {
-    if (opening === undefined) opening = ledger.open();
-    await opening;
-    return ledger;
+function toolInput(op, input) {
+  const fields = op === 'forget' ? ['reason'] : mutationFields;
+  return { op, ...Object.fromEntries(fields.filter(key => input[key] !== undefined).map(key => [key, input[key]])) };
+}
+
+function requireResult(result) {
+  if (result.ok) return result;
+  const { code, ok, ...details } = result;
+  throw new EngineError(code, details);
+}
+
+export function createLedgerService(options = {}) {
+  const { root, ownerId = OWNER_ID, verifyEvidence, keepOpen = false, ...engineOptions } = options;
+  if (typeof root !== 'string' || root === '') throw new Error('ledger root is required');
+  const verifyRefs = async (refs, signal) => {
+    if (refs.length === 0) return { verified: false, reason: 'no-source-refs' };
+    if (!verifyEvidence) return { verified: false, reason: 'no session verifier configured' };
+    const checked = await verifyEvidence(refs, signal);
+    if (checked?.verified !== true) throw new EvidenceError('evidence does not verify against the session log', checked);
+    return { verified: true };
+  };
+  const makeEngine = () => createMemoryEngine({ ...engineOptions, root, ownerId, verifyEvidence: verifyRefs });
+  const engine = makeEngine();
+  const reader = new MemoryLedger({ root, ownerId, gitCommand: options.gitCommand });
+  let reading;
+  let operations = Promise.resolve();
+  let closing = false;
+  let retained = keepOpen;
+  let retaining;
+
+  function open() {
+    if (closing) return Promise.reject(new EngineError('ENGINE_CLOSED'));
+    if (retaining) return retaining;
+    if (retained) return engine.open();
+    retained = true;
+    // A convenience operation may still have a temporary root reservation.
+    retaining = operations.then(() => engine.open()).finally(() => { retaining = undefined; });
+    operations = retaining.catch(() => {});
+    return retaining;
   }
 
-  async function listMemories() {
-    const ready = await open();
-    const records = await ready.listMemories({ includeInactive: true });
-    const out = [];
-    for (const record of records) {
+  function withEngine(work) {
+    if (closing) return Promise.reject(new EngineError('ENGINE_CLOSED'));
+    const pending = operations.then(async () => {
+      // Legacy single-operation callers can share a root sequentially. Apps
+      // and callers of open() retain the engine and its handle table.
+      const scoped = retained ? engine : makeEngine();
+      try {
+        await scoped.open();
+        return await work(scoped);
+      } finally {
+        if (scoped !== engine) await scoped.close();
+      }
+    });
+    operations = pending.catch(() => {});
+    return pending;
+  }
+
+  function openReader() {
+    // Only called within withEngine(), after the engine has bootstrapped.
+    reading ??= reader.open();
+    return reading;
+  }
+
+  async function close() {
+    closing = true;
+    await operations;
+    await reading?.catch(() => {});
+    await engine.close();
+  }
+
+  async function listMemories(scoped, { workspaceId = null, scope = 'all', includeInactive = true, withVersions = true } = {}) {
+    const context = scoped.createUiContext({ workspaceId });
+    const { memories } = requireResult(scoped.trustedList(context, { scope, includeInactive }));
+    if (!withVersions) return memories.map(record => toUiMemory(record));
+    const ready = await openReader();
+    return Promise.all(memories.map(async record => {
       const versions = await ready.history(record.memory_id);
-      out.push(toUiMemory(record, versions.length === 0 ? 1 : versions.length));
-    }
-    return out;
+      const index = versions.findIndex(entry => entry.change_id === record.last_change_id);
+      return toUiMemory(record, Math.max(1, index + 1));
+    }));
   }
 
   /**
@@ -85,7 +150,7 @@ export function createLedgerService(options = {}) {
    * reads the Git history the writer already produced, it never writes.
    */
   async function recentChanges(limit = 20) {
-    const ready = await open();
+    const ready = await openReader();
     const head = await ready.readHead();
     let raw;
     try {
@@ -172,7 +237,7 @@ export function createLedgerService(options = {}) {
 
   /** Version timeline of one memory, oldest first. Read-only: no write path. */
   async function history(memoryId) {
-    const ready = await open();
+    const ready = await openReader();
     const entries = await ready.history(memoryId);
     return entries.map((entry, index) => {
       const change = entry && typeof entry.change === 'object' && entry.change !== null ? entry.change : {};
@@ -197,138 +262,111 @@ export function createLedgerService(options = {}) {
     });
   }
 
-  async function state() {
-    const ready = await open();
+  async function state(scoped, opts) {
+    const ready = await openReader();
     const head = await ready.readHead();
-    return { head, memories: await listMemories() };
+    return { head, memories: await listMemories(scoped, opts) };
   }
 
-  async function apply(proposal) {
-    const ready = await open();
-    const full = { ...proposal, owner_id: ownerId, actor: 'user', user_confirmed: true };
-    // The provider records the verification result, but writing is the Host's
-    // decision: a ref that no longer verifies must not become a memory
-    // (roadmap 4.1 / 5.1 "不可伪造引用"). Every writer path goes through here,
-    // so checks live in one place rather than in each route.
-    if (typeof verifyEvidence === 'function') {
-      const checked = await verifyEvidence(Array.isArray(full.source_refs) ? full.source_refs : []);
-      if (checked === null || checked === undefined || checked.verified !== true) {
-        const refused = new Error('evidence does not verify against the session log');
-        refused.name = 'EvidenceError';
-        refused.details = checked;
-        throw refused;
+  const findReceiptByKey = async key => (await openReader()).findCommittedReceipt(key);
+
+  function runWrite(op, input) {
+    return withEngine(async scoped => {
+      // Existing HTTP and migration callers use ledger-shaped responses.
+      const key = input.idempotencyKey === undefined ? newChangeId() : input.idempotencyKey;
+      const args = toolInput(op, input);
+      const category = scanSecrets(input);
+      if (category) throw new EngineError('SECRET_DETECTED', { category });
+      const workspaceId = input.workspaceId ?? null;
+      const writeOptions = {
+        idempotencyKey: key,
+        expectedBaseChangeId: input.expectedBaseChangeId,
+        expectedBaseChangeIds: input.expectedBaseChangeIds,
+      };
+      const prior = typeof key === 'string' ? await findReceiptByKey(key) : undefined;
+      let refs;
+      if (input.sourceRefs !== undefined) {
+        if (!Array.isArray(input.sourceRefs) || input.sourceRefs.length === 0) throw new SchemaError('source_refs must be non-empty');
+        refs = Array.from(input.sourceRefs, ref => {
+          const valid = validateSourceRef(ref);
+          const eventType = valid.event_type ?? 'user/message';
+          if (eventType !== 'user/message' && eventType !== 'user') throw new EvidenceError('a user message is required');
+          return { ...valid, event_type: eventType };
+        });
+        await verifyRefs(refs);
       }
-    }
-    // Callers may pass an explicit key for replay safety; otherwise the ledger
-    // gets a fresh one. An explicit `undefined` must not shadow the default.
-    if (typeof full.idempotency_key !== 'string' || full.idempotency_key === '') {
-      full.idempotency_key = newChangeId();
-    }
-    const result = await ready.apply(full);
-    return {
-      status: result.status,
-      change_id: result.change_id,
-      commit: result.commit,
-      memory: toUiMemory(result.memory, undefined),
-    };
-  }
-
-  /**
-   * Commit a proposal that MemoryWriter has already gated.
-   *
-   * MemoryWriter passes the Symbol it owns. A route or another host module
-   * does not have that Symbol, so this is not a second public write API.
-   * Actor and user_confirmed are taken from the proposal; this method does
-   * not invent "the user confirmed it".
-   */
-  async function applyGated(proposal, token) {
-    if (!writerToken || token !== writerToken || !proposal) {
-      const refused = new Error('applyGated is only available to MemoryWriter');
-      refused.name = 'WriteGateError';
-      refused.status = 403;
-      refused.error = 'forbidden';
-      throw refused;
-    }
-    const ready = await open();
-    const { token: _token, ...body } = proposal;
-    const result = await ready.apply({ ...body, owner_id: ownerId });
-    return {
-      status: result.status,
-      change_id: result.change_id,
-      commit: result.commit,
-      memory_id: result.memory_id,
-      memory: toUiMemory(result.memory, undefined),
-    };
-  }
-
-  /**
-   * Write one new memory.
-   *
-   * `tags` and `entities` are part of the ledger record schema and the UI already
-   * reads them (toUiMemory); dropping them here meant every memory promised
-   * structure the ledger could never hold. They stay optional: the schema turns
-   * an omitted list into [].
-   */
-  function add({ content, type = 'fact', sourceRefs, idempotencyKey, scope, reason, tags, entities }) {
-    return apply({
-      change_type: 'ADD',
-      content,
-      type,
-      source_kind: 'user-explicit',
-      source_refs: sourceRefs,
-      scope,
-      tags,
-      entities,
-      reason,
-      idempotency_key: idempotencyKey,
+      let result;
+      if (op === 'save' && refs && args.sensitivity !== 'private') {
+        if (args.sensitivity !== undefined && args.sensitivity !== 'normal') throw new SchemaError('invalid sensitivity');
+        delete args.sensitivity;
+        const [turnRef] = refs;
+        const context = scoped.createTurnContext({
+          ownerId, workspaceId, sessionId: turnRef.session_id, turnId: String(turnRef.event_seq),
+          requestId: key, sourceKind: 'user', sourceRefs: refs,
+          turnRef: { ...turnRef, event_type: turnRef.event_type ?? 'user/message' }, allowedOps: ['save'],
+        });
+        result = requireResult(await scoped.executeTool('memory_write', args, context, writeOptions));
+      } else {
+        const context = scoped.createUiContext({
+          workspaceId, allowDeclassify: input.allowDeclassify, allowScopeChange: input.allowScopeChange,
+        });
+        if (op === 'undo') {
+          result = requireResult(await scoped.trustedUndo(context, input.targetChangeId, { idempotencyKey: key, reason: input.reason }));
+        } else {
+          if (op === 'update' || op === 'forget') args.target = input.memoryId;
+          if (op === 'merge') args.targets = input.memoryIds ?? input.targets;
+          result = requireResult(await scoped.trustedWrite(context, args, writeOptions));
+        }
+      }
+      if (result.code === 'NOOP_UNCHANGED') return { status: result.code, memory_id: result.memoryId };
+      const receipt = prior ?? await findReceiptByKey(key);
+      if (!receipt) return { status: 'PRIVATE_NOOP' };
+      const memory = scoped.trustedGet(scoped.createUiContext({ workspaceId }), receipt.memory_id).memory;
+      const versions = memory ? await (await openReader()).history(receipt.memory_id) : [];
+      return {
+        status: prior ? 'replayed' : 'committed',
+        change_id: receipt.change_id,
+        commit: receipt.commit,
+        memory_id: receipt.memory_id,
+        committed_at: receipt.committed_at,
+        ...(memory ? { memory: toUiMemory(memory, Math.max(1, versions.findIndex(entry => entry.change_id === memory.last_change_id) + 1)) } : {}),
+        ...(result.notice ? { notice: result.notice } : {}),
+      };
     });
   }
 
-  function update({ memoryId, content, expectedBaseChangeId, sourceRefs, reason, tags, entities }) {
-    return apply({
-      change_type: 'UPDATE',
-      target_memory_id: memoryId,
-      content,
-      source_kind: 'user-correction',
-      source_refs: sourceRefs,
-      // The provider keeps the previous list when the new one is empty, so an
-      // update that says nothing about structure cannot erase it by accident.
-      tags,
-      entities,
-      expected_base_change_id: expectedBaseChangeId ?? null,
-      reason,
-    });
-  }
-
-  function retract({ memoryId, expectedBaseChangeId, reason, sourceRefs }) {
-    return apply({
-      change_type: 'RETRACT',
-      target_memory_id: memoryId,
-      source_kind: 'user-explicit',
-      source_refs: sourceRefs,
-      expected_base_change_id: expectedBaseChangeId ?? null,
-      reason,
+  function apply(proposal) {
+    const op = { ADD: 'save', UPDATE: 'update', SUPERSEDE: 'update', MERGE: 'merge', RETRACT: 'forget', UNDO: 'undo' }[proposal?.change_type];
+    if (!op) return Promise.reject(new SchemaError('unsupported change_type'));
+    return runWrite(op, {
+      ...proposal, memoryId: proposal.target_memory_id, targetChangeId: proposal.target_change_id,
+      memoryIds: proposal.targets?.map(target => target.memory_id),
+      expectedBaseChangeId: proposal.expected_base_change_id,
+      expectedBaseChangeIds: proposal.targets && Object.fromEntries(proposal.targets.map(target => [target.memory_id, target.expected_base_change_id])),
+      reason_kind: proposal.resolution_kind ?? proposal.reason_kind,
+      sourceRefs: Object.hasOwn(proposal, 'source_refs') ? proposal.source_refs : proposal.sourceRefs,
+      idempotencyKey: proposal.idempotency_key ?? proposal.idempotencyKey,
     });
   }
 
   return {
-    open,
-    state,
-    history,
-    recentChanges,
-    listMemories,
-    add,
-    update,
-    retract,
-    apply,
-    applyGated,
-    /** MemoryWriter calls this once. A second registration is refused. */
-    bindWriter(token) {
-      if (typeof token !== 'symbol') throw new Error('writer token must be a symbol');
-      if (writerToken !== undefined) throw new Error('a writer is already bound');
-      writerToken = token;
-    },
-    ownerId,
-    errorFor: toApiError,
+    engine, open, close,
+    state: opts => withEngine(scoped => state(scoped, opts)),
+    listMemories: opts => withEngine(scoped => listMemories(scoped, opts)),
+    history: memoryId => withEngine(() => history(memoryId)),
+    recentChanges: limit => withEngine(() => recentChanges(limit)),
+    findReceiptByKey: key => withEngine(() => findReceiptByKey(key)),
+    createTurnContext: engine.createTurnContext.bind(engine),
+    createUiContext: engine.createUiContext.bind(engine),
+    preloadSessionHandles: engine.preloadSessionHandles.bind(engine),
+    executeTool: engine.executeTool.bind(engine),
+    trustedWrite: engine.trustedWrite.bind(engine),
+    trustedUndo: engine.trustedUndo.bind(engine),
+    add: input => runWrite('save', input),
+    update: input => runWrite('update', input),
+    merge: input => runWrite('merge', input),
+    retract: input => runWrite('forget', input),
+    undo: input => runWrite('undo', input),
+    apply, ownerId, errorFor: toApiError,
   };
 }

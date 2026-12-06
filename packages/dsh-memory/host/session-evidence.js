@@ -17,17 +17,38 @@ export function quoteDigest(text) {
   return createHash('sha256').update(String(text), 'utf8').digest('hex');
 }
 
-/** The exact user text of one event's data, or '' when it holds none. */
-function eventText(data) {
-  if (data === null || data === undefined) return '';
-  const message = Array.isArray(data.content) ? data : (data.message ?? null);
-  if (message === null || !Array.isArray(message.content)) return '';
-  return message.content
-    .filter((block) => block !== null && typeof block === 'object' && block.type === 'text' && typeof block.text === 'string')
-    .map((block) => block.text)
-    .join('\n')
-    .trim();
+const humanOrigins = new Set([
+  'user', 'human', 'manual', 'user-input', 'user-rpc', 'web', 'web-ui',
+  'browser', 'desktop', 'ui', 'cli', 'terminal', 'keyboard',
+]);
+
+export function syntheticFlags(message) {
+  const source = message?.source;
+  const origin = source?.origin?.kind ?? source?.origin;
+  return message?.synthetic === true || message?.goalContinuation === true
+    || source?.synthetic === true || source?.plugin != null || source?.form != null
+    || (origin != null && (typeof origin !== 'string' || !humanOrigins.has(origin.toLowerCase())))
+    || message?.payload?.synthetic === true || message?.payload?.goalContinuation === true;
 }
+
+export function isHumanMessage(message) {
+  return message?.source?.kind === 'user' && (message.role === undefined || message.role === 'user') && !syntheticFlags(message);
+}
+
+/** Exact plain text for quote hashing, before removing document delimiters. */
+export function plainMessageText(message) {
+  const content = message?.content;
+  if (typeof content === 'string') return content.trim();
+  if (!Array.isArray(content)) return typeof message?.text === 'string' ? message.text.trim() : '';
+  return content.filter(block => block?.type === 'text' && typeof block.text === 'string'
+    && (block.role === undefined || block.role === 'user') && (block.source === undefined || isHumanMessage(block))
+    && (block.author === undefined || (block.author?.kind ?? block.author) === 'user')
+    && !syntheticFlags(block)).map(block => block.text).join('\n').trim();
+}
+
+const eventText = data => plainMessageText(data?.message ?? data);
+const syntheticEvent = data => [data, data?.message].some(message => syntheticFlags(message)
+  || (message?.source !== undefined && !isHumanMessage(message)));
 
 function ordered(records) {
   return [...records].sort((left, right) => left.seq - right.seq);
@@ -68,30 +89,10 @@ export function createEvidenceResolver({ sessionQuery }) {
   }
   const canReadEvents = typeof sessionQuery.readEvent === 'function';
 
-  async function turnOf(sessionId, seq) {
-    const window = await sessionQuery.readEvent({ sessionId, seq });
-    const data = window && window.target ? window.target.data : undefined;
-    return data === undefined ? undefined : data.turn;
-  }
-
-  /**
-   * Attach the sha256 of the exact words the ref points at, when the log can
-   * be read. The roadmap asks a memory record to keep the original quote hash
-   * so a later reader can tell whether the evidence still says what it said.
-   * Nothing is invented: no readable text means no hash.
-   */
-  async function withQuote(ref) {
-    if (ref === undefined || ref === null || !canReadEvents) return ref;
-    let data;
-    try {
-      const window = await sessionQuery.readEvent({ sessionId: ref.session_id, seq: ref.event_seq });
-      data = window && window.target ? window.target.data : undefined;
-    } catch {
-      return ref;
-    }
-    const text = eventText(data);
-    if (text === '') return ref;
-    return { ...ref, quote_sha256: quoteDigest(text) };
+  async function eventData(sessionId, seq) {
+    const event = (await sessionQuery.readEvent({ sessionId, seq }))?.target;
+    if (!event || (event.seq !== undefined && event.seq !== seq)) throw new Error('session event is unavailable');
+    return event.data;
   }
 
   return {
@@ -108,25 +109,31 @@ export function createEvidenceResolver({ sessionQuery }) {
       if (!Number.isInteger(turn) || turn < 1) return undefined;
       const records = await sessionQuery.listEvents(sessionId);
       if (!Array.isArray(records)) return undefined;
-      const starts = [...records].sort((left, right) => left.seq - right.seq)
-        .filter((record) => record.type === 'turn/start');
+      const events = ordered(records);
+      const starts = events.filter(record => record.type === 'turn/start');
       if (starts.length === 0) return undefined;
-
-      if (!canReadEvents) return buildSourceRef(records, { sessionId, turn });
-
-      const ordinal = starts[turn - 1];
-      if (ordinal !== undefined && await turnOf(sessionId, ordinal.seq) === turn) {
-        return withQuote(buildSourceRef(records, { sessionId, turn }));
+      if (!canReadEvents) {
+        return buildSourceRef(events.filter(record => record.type !== 'user/message' || !syntheticEvent(record.data)), { sessionId, turn });
       }
-      for (const start of starts.slice(0, 500)) {
-        if (await turnOf(sessionId, start.seq) !== turn) continue;
-        const startSeq = start.seq;
-        const message = [...records].sort((left, right) => left.seq - right.seq)
-          .find((record) => record.type === 'user/message' && record.seq > startSeq);
-        if (message === undefined) return undefined;
-        const nextStart = starts.find((other) => other.seq > startSeq);
-        if (nextStart !== undefined && message.seq > nextStart.seq) return undefined;
-        return withQuote({ session_id: String(sessionId), event_seq: message.seq, event_type: 'user/message' });
+      const ordinal = starts[turn - 1];
+      let start = ordinal && (await eventData(sessionId, ordinal.seq))?.turn === turn ? ordinal : undefined;
+      if (!start) {
+        for (const candidate of starts.slice(0, 500)) {
+          if (candidate !== ordinal && (await eventData(sessionId, candidate.seq))?.turn === turn) {
+            start = candidate;
+            break;
+          }
+        }
+      }
+      if (!start) return undefined;
+      const end = starts[starts.indexOf(start) + 1]?.seq ?? Infinity;
+      for (const message of events) {
+        if (message.type !== 'user/message' || message.seq <= start.seq || message.seq >= end) continue;
+        const data = await eventData(sessionId, message.seq);
+        if (syntheticEvent(data) || syntheticEvent(message.data)) continue;
+        const ref = { session_id: sessionId, event_seq: message.seq, event_type: 'user/message' };
+        const text = eventText(data);
+        return text ? { ...ref, quote_sha256: quoteDigest(text) } : ref;
       }
       return undefined;
     },
@@ -144,7 +151,7 @@ export function createEvidenceResolver({ sessionQuery }) {
           }
           seen.set(ref.session_id, records);
         }
-        if (records === null) {
+        if (!Array.isArray(records)) {
           missing.push({ ...ref, reason: 'session-unreadable' });
           continue;
         }
@@ -152,20 +159,23 @@ export function createEvidenceResolver({ sessionQuery }) {
         if (target === undefined) missing.push({ ...ref, reason: 'event-missing' });
         else if (ref.event_type !== undefined && target.type !== ref.event_type) {
           missing.push({ ...ref, reason: 'event-type-mismatch', actual: target.type });
-        } else if (typeof ref.quote_sha256 === 'string' && canReadEvents) {
-          // The words must still hash to the recorded value; a changed event
-          // means the memory is no longer backed by the evidence it cites.
-          let data;
-          try {
-            const window = await sessionQuery.readEvent({ sessionId: ref.session_id, seq: ref.event_seq });
-            data = window && window.target ? window.target.data : undefined;
-          } catch {
-            missing.push({ ...ref, reason: 'event-unreadable' });
-            continue;
+        } else if (target.type === 'user/message' || typeof ref.quote_sha256 === 'string') {
+          let data = target.data;
+          if (canReadEvents) {
+            try {
+              data = await eventData(ref.session_id, ref.event_seq);
+            } catch {
+              missing.push({ ...ref, reason: 'event-unreadable' });
+              continue;
+            }
           }
-          const text = eventText(data);
-          if (text === '') missing.push({ ...ref, reason: 'quote-unreadable' });
-          else if (quoteDigest(text) !== ref.quote_sha256) missing.push({ ...ref, reason: 'quote-mismatch' });
+          if (target.type === 'user/message' && (syntheticEvent(data) || syntheticEvent(target.data))) {
+            missing.push({ ...ref, reason: 'synthetic-message' });
+          } else if (typeof ref.quote_sha256 === 'string' && (canReadEvents || data !== undefined)) {
+            const text = eventText(data);
+            if (text === '') missing.push({ ...ref, reason: 'quote-unreadable' });
+            else if (quoteDigest(text) !== ref.quote_sha256) missing.push({ ...ref, reason: 'quote-mismatch' });
+          }
         }
       }
       return missing.length === 0

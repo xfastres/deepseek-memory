@@ -86,6 +86,31 @@ test('the formatted header and numbering are inside the budget', async () => {
   assert.ok(built.excluded.some((entry) => entry.reason === 'over-budget-after-format'), 'the entry that did not fit is named');
 });
 
+test('only core entries that survive the formatted prompt budget reserve handles', async () => {
+  const runtime = createInjectionRuntime({ service: { async state() { return { memories: [] }; } }, now: NOW });
+  const rows = [
+    { id: 'first', tier: 'core', content: 'Scope the review to the current workspace.', type: 'preference', status: 'active', importance: 1 },
+    { id: 'second', tier: 'core', content: 'Report each failed test with its clear reproduction steps.', type: 'preference', status: 'active', importance: 0.5 },
+  ];
+  const registered = [];
+  const built = runtime.buildText({}, {
+    budget: 300, memories: rows,
+    handleFor(memory) {
+      registered.push(memory.id);
+      return `M#${memory.id}~1`;
+    },
+  });
+  assert.deepEqual(built.chosen.map(entry => entry.memory.id), ['first']);
+  assert.deepEqual(registered, ['first']);
+  assert.match(built.text, /M#first~1/u);
+  assert.equal(built.excluded.find(entry => entry.id === 'second')?.reason, 'over-budget-after-format');
+  assert.ok(built.text.length <= built.budget);
+  const empty = runtime.buildText({}, {
+    budget: 20, memories: rows, handleFor: () => assert.fail('a discarded core entry reserved a handle'),
+  });
+  assert.equal(empty.text, '');
+});
+
 test('two provider calls in one step keep one logical record and both counts', async () => {
   const runtime = runtimeWith([RULE]);
   await runtime.refresh();
@@ -215,14 +240,16 @@ async function call(app, path, options) {
 
 async function withApp(run) {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-injections-'));
+  let app;
   try {
     const sessionQuery = {
       async listEvents() { return LOG; },
       async readEvent() { return { target: { data: { turn: 1 } } }; },
     };
-    const app = createMemoryApp({ dataDir: dir, sessionQuery, now: NOW });
+    app = createMemoryApp({ dataDir: dir, sessionQuery, now: NOW });
     return await run(app, dir);
   } finally {
+    await app?.close();
     await rm(dir, { recursive: true, force: true });
   }
 }

@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import {
   AUTO_ACCEPT_TYPE_CHOICES,
   DEFAULT_SETTINGS,
+  INFERENCE_POLICIES,
   loadSettings,
   normaliseSettings,
   writeSettings,
@@ -24,6 +25,8 @@ async function withDir(run) {
 
 test('the default settings are the safe ones', () => {
   assert.equal(DEFAULT_SETTINGS.enabled, true);
+  assert.equal(DEFAULT_SETTINGS.inferencePolicy, 'active-model');
+  assert.deepEqual(INFERENCE_POLICIES, ['active-model', 'local-only']);
   assert.equal(DEFAULT_SETTINGS.autoAccept, false);
   assert.deepEqual([...DEFAULT_SETTINGS.autoAcceptTypes], ['fact', 'preference', 'constraint']);
 });
@@ -53,9 +56,9 @@ test('a broken value falls back and names the field', () => {
 
 test('saving is atomic and reloads to the same settings', async () => {
   await withDir(async (dir) => {
-    const written = writeSettings(dir, { enabled: false, autoAccept: true, autoAcceptTypes: ['preference'] });
+    const written = writeSettings(dir, { enabled: false, autoAccept: true, autoAcceptTypes: ['preference'], inferencePolicy: 'local-only' });
     assert.equal(written.loaded, true);
-    assert.deepEqual(written.settings, { version: 1, enabled: false, autoAccept: true, autoAcceptTypes: ['preference'] });
+    assert.deepEqual(written.settings, { version: 1, enabled: false, autoAccept: true, autoAcceptTypes: ['preference'], inferencePolicy: 'local-only' });
     const raw = JSON.parse(await readFile(join(dir, 'memory-settings.json'), 'utf8'));
     assert.equal(raw.version, 1, 'the writer owns the version field');
     const names = await readdir(dir);

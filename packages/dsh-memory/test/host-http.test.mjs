@@ -112,14 +112,14 @@ function listenAll(dataDir) {
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address();
-      resolve({ server, port });
+      resolve({ server, port, closeRoutes: routes.close });
     });
   });
 }
 
 test('the memory routes answer over a real socket, with the fence intact', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-http-'));
-  const { server, port } = await listenAll(dir);
+  const { server, port, closeRoutes } = await listenAll(dir);
   try {
     const state = await request(port, { path: '/api/dsh-memory/state' });
     assert.equal(state.status, 200);
@@ -142,6 +142,7 @@ test('the memory routes answer over a real socket, with the fence intact', async
   } finally {
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
+    await closeRoutes();
     await rm(dir, { recursive: true, force: true });
   }
 });

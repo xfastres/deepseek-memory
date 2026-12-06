@@ -15,11 +15,13 @@ export const SETTINGS_VERSION = 1;
 
 /** Types the policy may auto-accept. Kept in step with host/policy.js. */
 export const AUTO_ACCEPT_TYPE_CHOICES = Object.freeze(['fact', 'preference', 'constraint']);
+export const INFERENCE_POLICIES = Object.freeze(['active-model', 'local-only']);
 
 export const DEFAULT_SETTINGS = Object.freeze({
   version: SETTINGS_VERSION,
   /** Whether extraction may queue candidates at all. */
   enabled: true,
+  inferencePolicy: 'active-model',
   /** Whether eligible candidates may be written without review. */
   autoAccept: false,
   autoAcceptTypes: AUTO_ACCEPT_TYPE_CHOICES,
@@ -55,11 +57,13 @@ export function normaliseSettings(raw) {
     fallback.push('autoAcceptTypes');
   }
 
-  return { settings: { version: SETTINGS_VERSION, enabled, autoAccept, autoAcceptTypes }, fallback };
+  const inferencePolicy = INFERENCE_POLICIES.includes(value.inferencePolicy)
+    ? value.inferencePolicy : DEFAULT_SETTINGS.inferencePolicy;
+  if (value.inferencePolicy !== undefined && inferencePolicy !== value.inferencePolicy) fallback.push('inferencePolicy');
+  return { settings: { version: SETTINGS_VERSION, enabled, autoAccept, autoAcceptTypes, inferencePolicy }, fallback };
 }
 
-/** Read the settings file. A missing file is the documented default. */
-export function loadSettings(dataDir) {
+function readSettingsFile(dataDir) {
   if (typeof dataDir !== 'string' || dataDir === '') {
     return { settings: normaliseSettings(null).settings, fallback: ['no-data-dir'], loaded: false, path: null };
   }
@@ -77,7 +81,29 @@ export function loadSettings(dataDir) {
     };
   }
   const normalised = normaliseSettings(raw);
-  return { settings: normalised.settings, fallback: normalised.fallback, loaded: true, path };
+  return { settings: normalised.settings, fallback: normalised.fallback, loaded: true, path, raw };
+}
+
+/** Read the settings file. A missing file is the documented default. */
+export function loadSettings(dataDir) {
+  const { raw, ...loaded } = readSettingsFile(dataDir);
+  return loaded;
+}
+
+/** Read the effective settings for a running host, retaining a verified policy through read failures. */
+export function createEffectiveSettingsReader(dataDir) {
+  let lastKnownPolicy = null;
+  return () => {
+    const { settings, loaded, fallback, raw } = readSettingsFile(dataDir);
+    if (loaded && raw && typeof raw === 'object' && !Array.isArray(raw) && !fallback.includes('inferencePolicy')) {
+      // Older settings files default to active-model on fresh startup. Only
+      // an explicit policy can replace a restrictive policy already in force.
+      if (Object.hasOwn(raw, 'inferencePolicy') || lastKnownPolicy === null) lastKnownPolicy = settings.inferencePolicy;
+      return { ...settings, inferencePolicy: lastKnownPolicy };
+    }
+    const inferencePolicy = lastKnownPolicy ?? (fallback.includes('missing-file') ? 'active-model' : 'local-only');
+    return { ...settings, inferencePolicy };
+  };
 }
 
 /**

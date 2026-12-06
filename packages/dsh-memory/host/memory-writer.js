@@ -1,108 +1,96 @@
-// MemoryWriter: the only Host path that may ask the ledger to commit an ADD.
-//
-// M1 is deliberately small. Production HTTP routes do not call this module,
-// and writesEnabled defaults to false so constructing a writer does not open
-// a write. A test (or a later phase) opts in explicitly.
-//
-// The ledger service's applyGated is not a public back door: it checks a
-// token that exists only on this module. Passing the token from anywhere else
-// is a bug, not a supported API.
-
-import { randomUUID } from 'node:crypto';
-
-import {
-  EvidenceConflictError,
-  canonicalIntent,
-  intentHash,
-} from '../../provider-git-ledger/src/canonical.js';
+import { canonicalJson, sha256 } from '../../provider-git-ledger/src/schema.js';
 
 export class WriteGateError extends Error {
-  constructor(status, error, message = error) {
-    super(message);
+  constructor({ status, error, code, category }) {
+    super(code ?? error);
     this.name = 'WriteGateError';
-    this.status = status;
-    this.error = error;
+    Object.assign(this, { status, error, code, category });
   }
 }
 
-function gateError(error) {
-  if (error instanceof WriteGateError || error instanceof EvidenceConflictError) return error;
-  if (error && error.status && error.error) return error;
-  return new WriteGateError(500, 'internal', error && error.message ? error.message : 'write failed');
+// The engine also derives this key when callers supply only a call ID.
+export function turnWriteKey({ ownerId, workspaceId, sessionId, requestId }, callId) {
+  return 'memory-engine:' + sha256(canonicalJson([ownerId, workspaceId, sessionId, requestId, callId ?? null]));
 }
 
-/**
- * @param {object} options
- * @param {{ applyGated: Function, ownerId?: string }} options.service
- * @param {(caller: unknown) => boolean} [options.callerAuth]
- * @param {(approvalId: string, hash: string) => Promise<{intent_sha256:string, actor?:string, user_confirmed?:boolean, source_kind?:string}|null|undefined>} [options.verifyApproval]
- * @param {(refs: object[]) => Promise<{verified:boolean}>} [options.verifyEvidence]
- * @param {boolean} [options.writesEnabled]
- */
-export function createMemoryWriter(options = {}) {
-  const {
-    service,
-    callerAuth = () => false,
-    verifyApproval,
-    verifyEvidence,
-    writesEnabled = false,
-  } = options;
-  if (!service || typeof service.applyGated !== 'function') {
-    throw new Error('memory writer requires a ledger service');
-  }
-  // One Symbol per writer. applyGated checks this exact value, so another
-  // module that merely imported the service cannot mint a matching token.
-  const token = Symbol('dsh-memory.writer');
-  if (typeof service.bindWriter === 'function') service.bindWriter(token);
+export function createMemoryWriter({ service, capacity = 100, now = () => new Date() }) {
+  const receipts = new Map();
 
-  async function apply({ caller, approvalId, intent } = {}) {
+  function remember(result, { op, sessionId = null, status = result.status, redacted = false } = {}) {
+    const changeId = result.change_id ?? result.changeId;
+    if (!changeId || receipts.has(changeId)) return;
+    receipts.set(changeId, Object.freeze({
+      id: changeId, op: op ?? result.op, status, changeId,
+      memoryId: result.memory_id ?? result.memoryId ?? null,
+      sessionId, undoable: true, redacted, notice: result.notice ?? null,
+      at: result.committed_at ?? now().toISOString(),
+    }));
+    if (receipts.size > capacity) receipts.delete(receipts.keys().next().value);
+  }
+
+  function markUndone(changeId) {
+    const entry = receipts.get(changeId);
+    if (entry?.undoable) receipts.set(changeId, Object.freeze({ ...entry, undoable: false }));
+  }
+
+  // Always return the engine's model-safe result verbatim. A private save and
+  // a private duplicate intentionally look identical here. Only Git can tell
+  // the host whether there is a change available to undo.
+  async function writeFromTurn({ args, turnContext, callId, idempotencyKey }) {
+    const result = await service.executeTool('memory_write', args, turnContext, { callId, idempotencyKey });
+    if (!result.ok || result.code === 'NOOP_UNCHANGED' || result.code === 'PRIVATE_NOOP') return result;
     try {
-      if (callerAuth(caller) !== true) throw new WriteGateError(401, 'unauthenticated');
-      if (writesEnabled !== true) throw new WriteGateError(503, 'write-gate-not-ready');
-      if (typeof approvalId !== 'string' || approvalId.trim() === '') {
-        throw new WriteGateError(403, 'approval-required');
-      }
-      if (typeof verifyApproval !== 'function') throw new WriteGateError(403, 'approval-required');
+      const key = idempotencyKey ?? turnWriteKey(turnContext, callId);
+      const committed = await service.findReceiptByKey(key);
+      if (committed) remember({ ...committed, notice: result.notice }, {
+        op: result.op, status: result.status, sessionId: turnContext.sessionId,
+        redacted: result.redacted === true || result.sensitivity === 'private',
+      });
+    } catch {
+      // A post-commit receipt lookup cannot alter the response seen by the model.
+    }
+    return result;
+  }
 
-      const canonical = canonicalIntent(intent);
-      const hash = intentHash(intent);
-      const approval = await verifyApproval(approvalId, hash);
-      if (approval === null || approval === undefined) throw new WriteGateError(403, 'approval-required');
-      if (approval.intent_sha256 !== hash) throw new WriteGateError(409, 'approval-intent-mismatch');
-
-      if (typeof verifyEvidence !== 'function') throw new WriteGateError(503, 'evidence-unavailable');
-      const checked = await verifyEvidence(canonical.source_refs);
-      if (checked === null || checked === undefined || checked.verified !== true) {
-        throw new WriteGateError(422, 'evidence-invalid');
-      }
-
-      // The approval id is the idempotency key. A second call with the same
-      // approval and the same intent replays the receipt. A different intent
-      // never reaches here: the hash check above rejects it first, so the
-      // ledger cannot be asked to commit a second meaning under this key.
-      const result = await service.applyGated({
-        idempotency_key: approvalId,
-        change_type: 'ADD',
-        content: canonical.content,
-        type: canonical.type ?? 'fact',
-        scope: canonical.scope ?? undefined,
-        tags: canonical.tags,
-        entities: canonical.entities,
-        source_refs: canonical.source_refs,
-        source_kind: approval.source_kind ?? canonical.source_kind ?? 'user-explicit',
-        actor: approval.actor === 'system' || approval.actor === 'agent' ? approval.actor : 'user',
-        user_confirmed: approval.user_confirmed === true,
-      }, token);
-      return { ...result, intent_sha256: hash };
+  async function fromUi({ uiContext, workspaceId, allowDeclassify, allowScopeChange }, invoke) {
+    try {
+      await service.open();
+      uiContext ??= service.createUiContext({ workspaceId, allowDeclassify, allowScopeChange });
+      const result = await invoke(uiContext);
+      if (!result.ok) throw new WriteGateError(service.errorFor(result));
+      remember(result, { sessionId: uiContext.sessionId, redacted: result.memory?.sensitivity === 'private' });
+      return result;
     } catch (error) {
-      throw gateError(error);
+      throw error instanceof WriteGateError ? error : new WriteGateError(service.errorFor(error));
     }
   }
 
+  // Trusted UI writes return the structured engine result on success and throw
+  // a WriteGateError with the HTTP mapping on refusal. The context carries
+  // authority. Optional settings cannot widen a supplied context.
+  function writeFromUi({ input, expectedBaseChangeId, expectedBaseChangeIds, idempotencyKey, ...context }) {
+    return fromUi(context, uiContext => service.trustedWrite(uiContext, input, {
+      expectedBaseChangeId, expectedBaseChangeIds, idempotencyKey,
+    }));
+  }
+
+  async function undo({ targetChangeId, reason, idempotencyKey, ...context }) {
+    const result = await fromUi(context, uiContext => service.trustedUndo(uiContext, targetChangeId, { reason, idempotencyKey }));
+    markUndone(targetChangeId);
+    return result;
+  }
+
   return {
-    apply,
-    writesEnabled: writesEnabled === true,
-    token,
-    newApprovalId: () => `AP-${randomUUID()}`,
+    writeFromTurn, writeFromUi, undo,
+    recordUiReceipt(result, op, targetChangeId) {
+      if (result.status === 'committed' || result.status === 'replayed') {
+        remember(result, { op, redacted: result.memory?.sensitivity === 'private' });
+        if (op === 'undo') markUndone(targetChangeId);
+      }
+    },
+    recentReceipts(limit = capacity) {
+      const count = Number.isInteger(limit) ? Math.max(0, Math.min(capacity, limit)) : capacity;
+      return [...receipts.values()].reverse().slice(0, count);
+    },
   };
 }

@@ -26,6 +26,29 @@
 
 import { appendFileSync, existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { redactSecrets } from '../../memory-engine/src/security.js';
+
+function safeTraceValue(value, ancestors = new WeakSet()) {
+  if (typeof value === 'string') return redactSecrets(value);
+  if (typeof value === 'bigint') return redactSecrets(String(value));
+  if (value === null || typeof value !== 'object') return typeof value === 'function' ? undefined : value;
+  if (ancestors.has(value)) return '[Circular]';
+  ancestors.add(value);
+  const entries = [];
+  for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+    if (!descriptor.enumerable || !Object.hasOwn(descriptor, 'value')) continue;
+    const raw = descriptor.value;
+    const safeKey = redactSecrets(key);
+    // A credential assignment can be split across the object key and value.
+    const assignment = typeof raw === 'string' ? `${JSON.stringify(safeKey)}: ${raw}` : null;
+    const safe = assignment !== null && redactSecrets(assignment) !== assignment
+      ? '[REDACTED]' : safeTraceValue(raw, ancestors);
+    entries.push([safeKey, safe]);
+  }
+  ancestors.delete(value);
+  if (!Array.isArray(value)) return Object.fromEntries(entries);
+  return entries.filter(([key]) => /^(?:0|[1-9]\d*)$/u.test(key)).map(([, item]) => item);
+}
 
 export const TRACE_FILE = 'trace.jsonl';
 /** Presence of this file turns tracing on without an environment variable. */
@@ -122,11 +145,12 @@ export function createTrace(options = {}) {
     let record;
     try {
       seq += 1;
+      const safe = safeTraceValue(data);
       record = {
+        ...(safe !== null && typeof safe === 'object' ? safe : { value: safe }),
         seq,
         at: now().toISOString(),
-        kind: String(kind),
-        ...(data !== null && typeof data === 'object' ? data : { value: data }),
+        kind: redactSecrets(String(kind)),
       };
       counters[record.kind] = (counters[record.kind] ?? 0) + 1;
       rotateIfNeeded();

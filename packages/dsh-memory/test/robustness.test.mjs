@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { apply } from '../index.js';
+import { apply, PING_PATH } from '../index.js';
 import { normaliseConfig, resolveConstraints } from '../host/constraints.js';
 import { condense, sourceDigestOf } from '../host/condense.js';
 import { createMemoryApp } from '../host/http-app.js';
@@ -41,8 +41,7 @@ function makeResponse() {
  */
 async function withPlugin(run) {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-wiring-'));
-  const previous = process.env.DSH_MEMORY_DATA_DIR;
-  process.env.DSH_MEMORY_DATA_DIR = dir;
+  const disposers = [];
   const captured = { routes: [], tools: [], providers: [], listeners: new Map() };
   const services = {
     webServer: { register(route) { captured.routes.push(route); return () => {}; } },
@@ -56,15 +55,14 @@ async function withPlugin(run) {
   };
   const ctx = {
     get: (name) => services[name],
-    effect: (fn) => { fn(); return () => {}; },
+    effect: fn => disposers.push(fn()),
     on: (event, handler) => { captured.listeners.set(event, handler); return () => {}; },
   };
   try {
-    apply(ctx);
+    apply(ctx, { dataDir: dir });
     return await run({ dir, captured, services });
   } finally {
-    if (previous === undefined) delete process.env.DSH_MEMORY_DATA_DIR;
-    else process.env.DSH_MEMORY_DATA_DIR = previous;
+    for (const dispose of disposers.reverse()) await dispose();
     await rm(dir, { recursive: true, force: true });
   }
 }
@@ -74,7 +72,7 @@ const STEP_PAYLOAD = {
   agent: { id: 'session-wiring-1' },
   turn: 5,
   step: 1,
-  messages: [{ role: 'user', content: 'pnpm 依赖怎么安装' }],
+  messages: [{ role: 'user', source: { kind: 'user' }, content: 'pnpm 依赖怎么安装' }],
   signal: undefined,
 };
 
@@ -84,25 +82,31 @@ function runPreStep(captured) {
   return listener.call(undefined, STEP_PAYLOAD, () => Promise.resolve({ kind: 'enter', messages: STEP_PAYLOAD.messages }));
 }
 
-test('the plugin registers the step hook, the tool and the routes', async () => {
+async function probe(captured) {
+  const res = makeResponse();
+  await captured.routes.find(route => route.path === PING_PATH).handler(makeRequest({ url: PING_PATH }), res);
+  assert.equal(res.captured.status, 200);
+  return JSON.parse(res.captured.body);
+}
+
+test('the plugin registers the step hook, engine tools and routes', async () => {
   await withPlugin(async ({ captured }) => {
     await runPreStep(captured);
     assert.equal(captured.listeners.has(PRE_STEP), true);
     assert.ok(captured.routes.some((route) => route.path === '/api/dsh-memory/injections'));
-    assert.ok(captured.tools.some((definition) => definition.name === 'dsh_memory_ping'));
-    // No active memory means no prompt provider: registering one would only add
-    // a per-step call that always returns "". The reason must be visible.
-    const tool = captured.tools.find((definition) => definition.name === 'dsh_memory_ping');
-    const value = await tool.execute();
-    assert.equal(value.injection.context.skipped, 'no-active-memory');
-    assert.equal(value.injection.context.registered, false);
+    assert.deepEqual(captured.tools.map(definition => definition.name),
+      ['memory_write', 'memory_search', 'knowledge_search', 'knowledge_read']);
+    const value = await probe(captured);
+    assert.equal(value.injection.context.registered, true);
+    assert.equal(value.injection.context.skipped, null);
   });
 });
 
 test('with no active memory no context is contributed and no record is invented', async () => {
   await withPlugin(async ({ dir, captured }) => {
     await runPreStep(captured);
-    assert.equal(captured.providers.length, 0, 'nothing is registered to contribute an empty block');
+    assert.equal(captured.providers.length, 1);
+    assert.equal(captured.providers[0].text({ scope: { sessionId: STEP_PAYLOAD.agent.id, turn: STEP_PAYLOAD.turn } }), '');
     assert.equal(existsSync(join(dir, 'runtime.json')), false, 'no injection record is invented');
   });
 });
@@ -110,8 +114,7 @@ test('with no active memory no context is contributed and no record is invented'
 test('the diagnostic snapshot reports a missing configuration without crashing', async () => {
   await withPlugin(async ({ captured }) => {
     await runPreStep(captured);
-    const tool = captured.tools.find((definition) => definition.name === 'dsh_memory_ping');
-    const value = await tool.execute();
+    const value = await probe(captured);
     assert.equal(value.ok, true);
     assert.equal(value.injection.constraints.loaded, false);
     assert.deepEqual(value.injection.constraints.fallback, ['missing-file']);
@@ -134,8 +137,7 @@ test('a configured constraint for a non-existent memory is reported, not injecte
     };
     await writeFile(join(dir, 'injection.json'), JSON.stringify(config), 'utf8');
     await runPreStep(captured);
-    const tool = captured.tools.find((definition) => definition.name === 'dsh_memory_ping');
-    const value = await tool.execute();
+    const value = await probe(captured);
     assert.equal(value.injection.constraints.loaded, true);
     assert.equal(value.injection.constraints.usable, 0);
     assert.equal(value.injection.constraints.rejected[0].reason, 'not-found');
@@ -160,8 +162,8 @@ test('the read-only route answers from the real store with an empty list', async
 
 test('concurrent injection writes do not lose updates', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-concurrent-'));
+  const app = createMemoryApp({ dataDir: dir, now: NOW });
   try {
-    const app = createMemoryApp({ dataDir: dir, now: NOW });
     const writes = Array.from({ length: 20 }, (_, index) => app.runtime.recordInjection({
       sessionId: 's1',
       turn: index + 1,
@@ -176,14 +178,15 @@ test('concurrent injection writes do not lose updates', async () => {
     assert.equal(list.length, 20, 'every write survives: read-modify-write is serialised');
     assert.equal(new Set(list.map((entry) => entry.turn)).size, 20);
   } finally {
+    await app.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
 
 test('a legacy runtime file keeps working and keeps its shape', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-legacy-'));
+  const app = createMemoryApp({ dataDir: dir, now: NOW });
   try {
-    const app = createMemoryApp({ dataDir: dir, now: NOW });
     // Ask the store where it keeps its file instead of assuming the layout.
     await app.runtime.recordInjection({ sessionId: 'seed', turn: 0, memoryIds: [], chars: 0 });
     const entries = await readdir(dir, { recursive: true });
@@ -205,6 +208,7 @@ test('a legacy runtime file keeps working and keeps its shape', async () => {
     const raw = JSON.parse(await readFile(file, 'utf8'));
     assert.ok(Array.isArray(raw.injections));
   } finally {
+    await app.close();
     await rm(dir, { recursive: true, force: true });
   }
 });

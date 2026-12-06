@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { createSearchTool } from '../index.js';
 import { searchMemories } from '../host/search.js';
 
 const REF = { session_id: 's1', event_seq: 2, event_type: 'user/message' };
@@ -75,30 +74,4 @@ test('search ranks by the query, filters by type, and honours the limit', () => 
   const limited = searchMemories(memories, 'pnpm', { limit: 1 });
   assert.equal(limited.results.length, 1);
   assert.equal(searchMemories(memories, 'pnpm', { limit: 999 }).results.length <= 20, true);
-});
-
-test('the tool reads through the Host and refuses when it cannot know what to hide', async () => {
-  const calls = [];
-  const app = {
-    service: { async state() { return { memories: [memory()] }; } },
-    runtime: { async suppressedIds() { return ['M-hidden']; } },
-  };
-  const tool = createSearchTool({ getApp: async () => app });
-  assert.equal(tool.name, 'memory_search');
-  assert.deepEqual(tool.parameters.required, ['query']);
-  const value = await tool.execute({ query: 'pnpm' });
-  assert.equal(value.ok, true);
-  assert.equal(value.results[0].id, 'M-1');
-  calls.push(value);
-  const blocks = tool.output.render({}, value);
-  assert.equal(blocks[0].type, 'text');
-
-  const unavailable = createSearchTool({ getApp: async () => null });
-  assert.deepEqual(await unavailable.execute({ query: 'pnpm' }), { ok: false, error: 'host-unavailable' });
-
-  const noSuppression = createSearchTool({ getApp: async () => ({ service: app.service, runtime: { async suppressedIds() { throw new Error('boom'); } } }) });
-  assert.deepEqual(await noSuppression.execute({ query: 'pnpm' }), { ok: false, error: 'suppressed-unavailable' }, 'a failing objection lookup never widens the search');
-
-  const brokenState = createSearchTool({ getApp: async () => ({ service: { async state() { throw new Error('boom'); } }, runtime: app.runtime }) });
-  assert.deepEqual(await brokenState.execute({ query: 'pnpm' }), { ok: false, error: 'search-failed' });
 });

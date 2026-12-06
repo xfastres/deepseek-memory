@@ -70,21 +70,22 @@ async function writeHeaders(app, extra = {}) {
 
 async function withApp(run) {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-app-'));
+  const apps = [];
   try {
-    await run(dir);
+    await run(dir, options => {
+      const app = createMemoryApp({ dataDir: dir, allowUnverified: true, ...options });
+      apps.push(app);
+      return app;
+    });
   } finally {
+    await Promise.all(apps.map(app => app.close()));
     await rm(dir, { recursive: true, force: true });
   }
 }
 
-/** Existing behavioural tests opt into unverified writes; security tests do not. */
-function testApp(dir, options = {}) {
-  return createMemoryApp({ dataDir: dir, allowUnverified: true, ...options });
-}
-
 test('state answers an empty ledger and refuses untrusted callers', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const state = await call(app, '/api/dsh-memory/state');
     assert.equal(state.status, 200);
     assert.equal(state.json.ok, true);
@@ -97,8 +98,8 @@ test('state answers an empty ledger and refuses untrusted callers', async () => 
 });
 
 test('the write fence still refuses cross-site callers, and requires the session write token', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     // Loopback alone is no longer enough: a write needs the token from /state.
     const bare = await call(app, '/api/dsh-memory/add', {
       method: 'POST', unauth: true, headers: JSON_HEADERS, body: { content: 'x', sourceRef: { session_id: 's', event_seq: 1 } },
@@ -132,8 +133,8 @@ test('the write fence still refuses cross-site callers, and requires the session
 });
 
 test('a mutation needs JSON and evidence', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const noJson = await call(app, '/api/dsh-memory/add', { method: 'POST', headers: BROWSER, body: { content: 'x' } });
     assert.equal(noJson.status, 415);
 
@@ -146,8 +147,8 @@ test('a mutation needs JSON and evidence', async () => {
 });
 
 test('adding with an explicit source ref commits and shows up in state', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const added = await call(app, '/api/dsh-memory/add', {
       method: 'POST',
       headers: { ...BROWSER, ...JSON_HEADERS },
@@ -170,8 +171,8 @@ test('adding with an explicit source ref commits and shows up in state', async (
 });
 
 test('a turn is turned into a real event seq through sessionQuery', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -188,8 +189,8 @@ test('a turn is turned into a real event seq through sessionQuery', async () => 
 });
 
 test('a stale edit is refused with 409 and an unknown memory with 404', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const created = await call(app, '/api/dsh-memory/add', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
       body: { content: '第一版', sourceRef: { session_id: 's1', event_seq: 2 } },
@@ -221,8 +222,8 @@ test('a stale edit is refused with 409 and an unknown memory with 404', async ()
 });
 
 test('migration imports what it can prove and reports what it cannot', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -271,8 +272,8 @@ test('migration imports what it can prove and reports what it cannot', async () 
 });
 
 test('a candidate is queued, then accepted into the ledger with its own evidence', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -309,8 +310,8 @@ test('a candidate is queued, then accepted into the ledger with its own evidence
 });
 
 test('review refuses what it cannot do instead of guessing', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
 
     const noEvidence = await call(app, '/api/dsh-memory/candidate', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS }, body: { text: '没有证据' },
@@ -352,8 +353,8 @@ test('review refuses what it cannot do instead of guessing', async () => {
 });
 
 test('an unreadable session is a refusal, not an internal error', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { throw new Error('no such session'); },
         async readEvent() { throw new Error('no such session'); },
       },
@@ -373,8 +374,8 @@ test('an unreadable session is a refusal, not an internal error', async () => {
 });
 
 test('invalid bodies, wrong methods and retraction behave', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const badJson = await call(app, '/api/dsh-memory/add', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS }, body: '{not json',
     });
@@ -405,8 +406,8 @@ test('invalid bodies, wrong methods and retraction behave', async () => {
 });
 
 test('history returns the version timeline oldest first and refuses the rest', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const added = await call(app, '/api/dsh-memory/add', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
       body: { content: '先记住这条约定', type: 'fact', sourceRef: { session_id: 's1', event_seq: 2 } },
@@ -430,7 +431,7 @@ test('history returns the version timeline oldest first and refuses the rest', a
     assert.equal(history.json.versions[1].content, '改成这条约定');
     assert.deepEqual(history.json.versions[0].source_refs.map((ref) => ref.event_seq), [2]);
     assert.equal(history.json.versions[0].source_refs[0].session_id, 's1');
-    assert.deepEqual(history.json.versions[1].source_refs.map((ref) => ref.event_seq), [2], 'an update that adds no ref keeps the one the version was written with');
+    assert.deepEqual(history.json.versions[1].source_refs, [], 'changed wording clears the previous evidence');
     assert.match(history.json.versions[0].commit, /^[0-9a-f]{7,40}$/u);
     assert.equal(typeof history.json.versions[1].committed_at, 'string');
 
@@ -451,8 +452,8 @@ test('history returns the version timeline oldest first and refuses the rest', a
 });
 
 test('changes lists recent ledger commits newest first and validates its limit', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const empty = await call(app, '/api/dsh-memory/changes');
     assert.equal(empty.status, 200);
     assert.equal(empty.json.ok, true);
@@ -490,8 +491,8 @@ test('changes lists recent ledger commits newest first and validates its limit',
 });
 
 test('the queue says whether a candidate is new, identical or conflicting', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -539,8 +540,8 @@ test('the queue says whether a candidate is new, identical or conflicting', asyn
 });
 
 test('an extracted instruction is stored and accepted as a constraint', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -566,8 +567,8 @@ test('an extracted instruction is stored and accepted as a constraint', async ()
 });
 
 test('a candidate the ledger cannot store is refused at the queue, not later', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -587,8 +588,8 @@ test('a candidate the ledger cannot store is refused at the queue, not later', a
 });
 
 test('an objection suppresses a memory without touching the ledger', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -639,8 +640,8 @@ test('an objection suppresses a memory without touching the ledger', async () =>
 });
 
 test('the objection routes speak the correction vocabulary', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -674,14 +675,16 @@ test('the objection routes speak the correction vocabulary', async () => {
 });
 
 test('the settings route reports, changes and validates the automatic-memory switches', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const initial = await call(app, '/api/dsh-memory/settings');
     assert.equal(initial.status, 200);
     assert.equal(initial.json.settings.enabled, true, 'extraction is on by default');
     assert.equal(initial.json.settings.autoAccept, false, 'nothing is written unattended by default');
     assert.deepEqual(initial.json.fallback, ['missing-file']);
     assert.deepEqual(initial.json.choices.autoAcceptTypes, ['fact', 'preference', 'constraint']);
+    assert.equal(initial.json.settings.inferencePolicy, 'active-model');
+    assert.deepEqual(initial.json.choices.inferencePolicies, ['active-model', 'local-only']);
 
     const crossSite = await call(app, '/api/dsh-memory/settings', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS, 'sec-fetch-site': 'cross-site' },
@@ -728,8 +731,8 @@ test('the settings route reports, changes and validates the automatic-memory swi
 });
 
 test('the candidate policy follows the switches the user saved', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -763,8 +766,8 @@ test('the candidate policy follows the switches the user saved', async () => {
 });
 
 test('the queue carries the §7.2 status and whether it still needs a decision', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -800,8 +803,8 @@ async function addMemory(app, content) {
 }
 
 test('a proposal is listed, and only the user can accept it', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -846,8 +849,8 @@ test('a proposal is listed, and only the user can accept it', async () => {
 });
 
 test('a rejected proposal touches nothing, and retract proposals go through the writer', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -900,16 +903,16 @@ test('a rejected proposal touches nothing, and retract proposals go through the 
 });
 
 test('every advertised route name has a handler, so a name can never be a promise', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const missing = APP_ROUTE_NAMES.filter((name) => typeof app.routes[`${API_PREFIX}/${name}`] !== 'function');
     assert.deepEqual(missing, [], 'a name without a handler would be a silent 404');
   });
 });
 
 test('a write whose evidence cannot be found in the log is refused, not stored', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return [{ seq: 1, type: 'turn/start' }, { seq: 2, type: 'user/message' }, { seq: 3, type: 'turn/end' }]; },
         async readEvent({ seq }) { return { target: { seq, type: seq === 2 ? 'user/message' : 'turn/start', data: { turn: 1, content: [{ type: 'text', text: '记住 pnpm' }] } } }; },
       },
@@ -932,8 +935,8 @@ test('a write whose evidence cannot be found in the log is refused, not stored',
 });
 
 test('objections tell the reader which memories are waiting for a review', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1 } } }; },
       },
@@ -955,8 +958,8 @@ test('objections tell the reader which memories are waiting for a review', async
 });
 
 test('a verdict objection is not treated as a narrowing request', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const memory = await addMemory(app, '项目使用 pnpm');
     const wrong = await call(app, '/api/dsh-memory/objections', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
@@ -969,8 +972,8 @@ test('a verdict objection is not treated as a narrowing request', async () => {
 });
 
 test('a corrected wording ends the objection it answers, in the same write', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const memory = await addMemory(app, '项目使用 pnpm');
     await call(app, '/api/dsh-memory/objections', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
@@ -1010,8 +1013,8 @@ test('a corrected wording ends the objection it answers, in the same write', asy
 });
 
 test('the add route carries tags and entities, and refuses a malformed list', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir, {sessionQuery: {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp({sessionQuery: {
         async listEvents() { return LOG; },
         async readEvent({ seq }) { return { target: { seq, data: { turn: 1, content: [{ type: 'text', text: '我们决定用 pnpm' }] } } }; },
       },
@@ -1046,8 +1049,8 @@ test('the add route carries tags and entities, and refuses a malformed list', as
 });
 
 test('an accepted candidate writes the entities it inherited', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const ref = { session_id: 's1', event_seq: 2, event_type: 'user/message' };
     const created = await call(app, '/api/dsh-memory/candidate', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
@@ -1069,8 +1072,8 @@ test('an accepted candidate writes the entities it inherited', async () => {
 });
 
 test('the changes route answers with before and after for each change', async () => {
-  await withApp(async (dir) => {
-    const app = testApp(dir);
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
     const memory = await addMemory(app, '项目使用 pnpm');
     const updated = await call(app, '/api/dsh-memory/update', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },

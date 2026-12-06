@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { createProposeTool } from '../index.js';
 import { createRuntimeStore } from '../host/runtime-store.js';
 
 const REF = { session_id: 'session-a', event_seq: 4, event_type: 'user/message' };
@@ -82,54 +81,4 @@ test('an unknown proposal status is refused', async () => {
     await assert.rejects(() => store.setProposalStatus(proposal.id, 'maybe'), (error) => error.code === 'invalid-status');
     await assert.rejects(() => store.setProposalStatus('P-nope', 'accepted'), (error) => error.code === 'missing');
   });
-});
-
-test('the tool proposes with turn-bound evidence and never writes the ledger', async () => {
-  const calls = [];
-  const app = {
-    evidence: { async resolve({ sessionId, turn }) { return sessionId === 's1' && turn === 3 ? REF : null; } },
-    runtime: {
-      async addProposal(input) {
-        calls.push(input);
-        return { id: 'P-1', action: input.action, target_memory_id: input.targetMemoryId ?? null, content: input.content ?? '', status: 'open', created_at: 'now' };
-      },
-    },
-  };
-  const tool = createProposeTool({ getApp: async () => app, currentTurn: () => ({ sessionId: 's1', turn: 3 }) });
-  assert.equal(tool.name, 'memory_propose');
-  assert.deepEqual(tool.parameters.required, ['action']);
-  assert.equal(tool.output.schema.type, 'object');
-
-  const value = await tool.execute({ action: 'update', targetMemoryId: 'M-1', content: '新内容', kind: 'wrong' });
-  assert.equal(value.ok, true);
-  assert.equal(value.proposal.id, 'P-1');
-  assert.deepEqual(calls[0].sourceRef, REF, 'the user words behind the proposal are recorded');
-  const blocks = tool.output.render({}, value);
-  assert.equal(blocks[0].type, 'text');
-});
-
-test('the tool refuses without a turn, without evidence, or with a bad action', async () => {
-  const noTurn = createProposeTool({ getApp: async () => ({ runtime: { addProposal: async () => { throw new Error('must not run'); } } }), currentTurn: () => null });
-  assert.deepEqual(await noTurn.execute({ action: 'add', content: 'x' }), { ok: false, error: 'no-turn-context' });
-
-  const noEvidence = createProposeTool({
-    getApp: async () => ({ evidence: { async resolve() { return null; } }, runtime: { addProposal: async () => { throw new Error('must not run'); } } }),
-    currentTurn: () => ({ sessionId: 's1', turn: 3 }),
-  });
-  assert.deepEqual(await noEvidence.execute({ action: 'add', content: 'x' }), { ok: false, error: 'no-evidence' });
-
-  const badAction = createProposeTool({
-    getApp: async () => ({
-      evidence: { async resolve() { return REF; } },
-      runtime: { async addProposal() { const error = new Error('nope'); error.code = 'invalid-action'; throw error; } },
-    }),
-    currentTurn: () => ({ sessionId: 's1', turn: 3 }),
-  });
-  assert.deepEqual(await badAction.execute({ action: 'write', content: 'x' }), { ok: false, error: 'invalid-action' });
-
-  const badType = createProposeTool({
-    getApp: async () => ({ evidence: { async resolve() { return REF; } }, runtime: createRuntimeStore({ root: await mkdtemp(join(tmpdir(), 'dsh-memory-propose-type-')) }) }),
-    currentTurn: () => ({ sessionId: 's1', turn: 3 }),
-  });
-  assert.deepEqual(await badType.execute({ action: 'add', content: '一条来路不明的提案', type: 'gossip' }), { ok: false, error: 'invalid-type' });
 });

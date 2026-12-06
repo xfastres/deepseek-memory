@@ -83,8 +83,8 @@ test('candidates are deferred with a count, not silently dropped', async () => {
 
 test('migration writes real ledger commits and re-running replays instead of duplicating', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-migrate-'));
+  const service = createLedgerService({ root: join(dir, 'ledger') });
   try {
-    const service = createLedgerService({ root: join(dir, 'ledger') });
     const plan = await planMemoryMigration({
       legacyMemories: [
         { id: 'memory-1', version: 2, status: 'active', content: '用户喜欢简洁的回答', source: { session_id: 'session-a', turn: 1 } },
@@ -106,6 +106,7 @@ test('migration writes real ledger commits and re-running replays instead of dup
     assert.equal(second.applied, 0);
     assert.equal((await service.state()).memories.length, 2);
   } finally {
+    await service.close();
     await rm(dir, { recursive: true, force: true });
   }
 });

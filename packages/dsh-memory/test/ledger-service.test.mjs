@@ -10,13 +10,35 @@ const REF = [{ session_id: 'session-a', event_seq: 7, event_type: 'user/message'
 
 async function withService(run) {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-ledger-'));
+  const service = createLedgerService({ root: join(dir, 'ledger') });
   try {
-    const service = createLedgerService({ root: join(dir, 'ledger') });
+    await service.open();
     await run(service, dir);
   } finally {
+    await service.close();
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+test('standalone operations release the root, while open and close delimit an engine lease', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-memory-lease-'));
+  const root = join(dir, 'ledger');
+  const first = createLedgerService({ root });
+  const second = createLedgerService({ root });
+  try {
+    const added = await first.add({ content: 'A standalone fixture', sourceRefs: REF });
+    assert.equal((await second.state()).memories[0].id, added.memory.id);
+    await first.open();
+    await assert.rejects(second.open(), { code: 'ENGINE_ROOT_IN_USE' });
+    await first.close();
+    await second.open();
+    assert.equal((await second.state()).memories[0].id, added.memory.id);
+  } finally {
+    await first.close();
+    await second.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 test('a fresh service creates the repository and reads an empty state', async () => {
   await withService(async (service) => {
@@ -78,8 +100,8 @@ test('a stale change id is refused instead of overwriting', async () => {
     await assert.rejects(
       () => service.update({ memoryId: before.id, content: '过期编辑', expectedBaseChangeId: before.last_change_id, sourceRefs: REF }),
       (error) => {
-        assert.equal(error.name, 'LedgerConflictError');
-        assert.deepEqual(toApiError(error), { status: 409, error: 'stale' });
+        assert.equal(error.name, 'EngineError');
+        assert.deepEqual(toApiError(error), { status: 409, error: 'stale', code: 'STALE_TARGET' });
         return true;
       },
     );
@@ -92,9 +114,9 @@ test('a stale change id is refused instead of overwriting', async () => {
 test('updating a missing memory maps to a 404', async () => {
   await withService(async (service) => {
     await assert.rejects(
-      () => service.update({ memoryId: 'M-19990101-missing', content: 'x', sourceRefs: REF }),
+      () => service.update({ memoryId: 'M-19990101-missing', content: 'x', expectedBaseChangeId: 'C-placeholder', sourceRefs: REF }),
       (error) => {
-        assert.deepEqual(toApiError(error), { status: 404, error: 'missing' });
+        assert.deepEqual(toApiError(error), { status: 404, error: 'missing', code: 'HANDLE_UNKNOWN' });
         return true;
       },
     );
@@ -143,13 +165,14 @@ test('a formal memory says how it came to be', async () => {
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const dir = await mkdtemp(join(tmpdir(), 'dsh-kind-'));
+  const service = createLedgerService({ root: join(dir, 'ledger') });
   try {
-    const service = createLedgerService({ root: join(dir, 'ledger') });
     const added = await service.add({ content: '项目使用 pnpm', sourceRefs: [{ session_id: 's1', event_seq: 2 }] });
     assert.equal(added.memory.source_kind, 'user-explicit');
     const state = await service.state();
     assert.equal(state.memories[0].source_kind, 'user-explicit');
   } finally {
+    await service.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -165,7 +188,9 @@ test('the state row carries what retrieval needs to be safe', async () => {
     assert.deepEqual(memory.tags, [], 'the row carries a tag list even when the writer stored none');
     assert.deepEqual(memory.entities, [], 'entities are an array, never absent');
     assert.equal(memory.valid_to, null, 'no expiry is stated, not invented');
-    assert.equal(memory.sensitivity, null, 'the ledger has no private marker yet; absent means absent');
+    assert.equal(memory.sensitivity, 'normal');
+    assert.equal(memory.tier, 'detail');
+    assert.equal(memory.schema_version, 2);
   });
 });
 
@@ -262,7 +287,7 @@ test('each history version keeps the refs it was written with', async () => {
     assert.equal(versions.length, 2);
     assert.equal(versions[0].source_refs[0].session_id, 'session-a');
     assert.equal(versions[0].source_refs[0].event_seq, 7);
-    assert.equal(versions[1].source_refs[0].event_seq, 7, 'an update that adds no ref does not drop the original');
+    assert.deepEqual(versions[1].source_refs, [], 'changed trusted UI wording clears the obsolete factual evidence');
     assert.ok(versions.every((version) => Array.isArray(version.source_refs)));
   });
 });

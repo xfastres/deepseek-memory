@@ -10,22 +10,26 @@
 
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { EngineError, scanSecrets } from '../../memory-engine/src/index.js';
 
 import { classifyCandidates } from './classification.js';
 import { evaluateCandidatePolicies } from './policy.js';
 import { toLedgerType } from './memory-types.js';
 import { CORRECTION_KINDS } from './corrections.js';
 import { narrowingRequest } from './narrowing.js';
-import { AUTO_ACCEPT_TYPE_CHOICES, loadSettings, writeSettings } from './settings.js';
+import { AUTO_ACCEPT_TYPE_CHOICES, INFERENCE_POLICIES, createEffectiveSettingsReader, loadSettings, writeSettings } from './settings.js';
 import { isOpenCandidateStatus, PROPOSAL_ACTIONS } from './runtime-store.js';
 
+import { ID_RE, validateSourceRef } from '../../provider-git-ledger/src/schema.js';
 import { createLedgerService, toApiError } from './ledger-service.js';
+import { createMemoryWriter } from './memory-writer.js';
 import { applyMigration, planMemoryMigration } from './migration.js';
 import { createRuntimeStore } from './runtime-store.js';
 import { createEvidenceResolver } from './session-evidence.js';
 
 export const API_PREFIX = '/api/dsh-memory';
 export const WRITE_TOKEN_HEADER = 'x-dsh-memory-token';
+const SETTINGS_CHOICES = { autoAcceptTypes: AUTO_ACCEPT_TYPE_CHOICES, inferencePolicies: INFERENCE_POLICIES };
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -104,6 +108,13 @@ function requiresJson(req) {
   return contentType.toLowerCase().startsWith('application/json');
 }
 
+async function readWriteBody(req) {
+  const body = await readJsonBody(req);
+  const category = scanSecrets(body);
+  if (category) throw new EngineError('SECRET_DETECTED', { category });
+  return body;
+}
+
 /**
  * Build the memory application.
  *
@@ -116,7 +127,8 @@ function requiresJson(req) {
  * @param {string} [options.writeToken] test-only override for the write token
  */
 export function createMemoryApp(options = {}) {
-  const { dataDir, sessionQuery, now, allowUnverified = false, writeToken: writeTokenOption } = options;
+  const { dataDir, sessionQuery, now, allowUnverified = false, writeToken: writeTokenOption, engineOptions } = options;
+  const settings = options.settingsReader ?? createEffectiveSettingsReader(dataDir);
   if (typeof dataDir !== 'string' || dataDir === '') throw new Error('dataDir is required');
   const writeToken = typeof writeTokenOption === 'string' && writeTokenOption !== ''
     ? writeTokenOption
@@ -125,26 +137,35 @@ export function createMemoryApp(options = {}) {
   const evidence = sessionQuery && typeof sessionQuery.listEvents === 'function'
     ? createEvidenceResolver({ sessionQuery })
     : null;
-  // Formal writes need a live evidence verifier. Missing sessionQuery used to
-  // silently skip verification (fail-open). That is now refused unless a test
-  // explicitly opts into allowUnverified.
   const evidenceRequired = allowUnverified !== true;
-  // Every ledger write re-checks its refs against the Session log (roadmap 5.1):
-  // the resolver proves a turn at write time, and the verifier refuses a ref
-  // whose event is gone, changed type, or no longer hashes to the recorded
-  // quote. Without a session service there is nothing to check against, so the
-  // resolver stays the only guard — and when evidence is required, writes stop.
   const service = createLedgerService({
+    ...engineOptions,
     root: join(dataDir, 'ledger'),
+    keepOpen: true,
     now,
-    verifyEvidence: evidence === null ? undefined : (refs) => evidence.verify(refs),
+    verifyEvidence: evidence === null ? undefined : refs => evidence.verify(refs),
   });
+  const writer = createMemoryWriter({ service, now });
 
   function fail(res, error) {
-    const mapped = toApiError(error);
-    const status = error && typeof error.status === 'number' ? error.status : mapped.status;
-    const code = error && typeof error.error === 'string' ? error.error : mapped.error;
-    writeJson(res, status, { ok: false, error: code });
+    const mapped = typeof error?.status === 'number' && typeof error.error === 'string' ? error : toApiError(error);
+    const { status, error: label, code, category } = mapped;
+    writeJson(res, status, { ok: false, error: label, code, category });
+  }
+
+  function uiOptions(body) {
+    return {
+      workspaceId: body.workspaceId, idempotencyKey: body.idempotencyKey,
+      allowDeclassify: body.allowDeclassify, allowScopeChange: body.allowScopeChange,
+    };
+  }
+
+  function editFields(body) {
+    return {
+      content: body.content, type: body.type, scope: body.scope, tier: body.tier,
+      sensitivity: body.sensitivity, valid_to: body.valid_to, tags: body.tags,
+      entities: body.entities, reason: body.reason, reason_kind: body.reason_kind,
+    };
   }
 
   function runtimeFail(res, error) {
@@ -222,7 +243,8 @@ export function createMemoryApp(options = {}) {
       if (req.method !== 'GET') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
       if (!isTrustedRead(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }
       try {
-        const state = await service.state();
+        const workspaceId = new URL(req.url ?? API_PREFIX, 'http://127.0.0.1').searchParams.get('workspaceId');
+        const state = await service.state({ workspaceId });
         writeJson(res, 200, { ok: true, writeToken, ...state });
       } catch (error) {
         fail(res, error);
@@ -314,31 +336,33 @@ export function createMemoryApp(options = {}) {
       if (req.method !== 'POST') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
       if (!authorizeWrite(req, res)) return;
       if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
-      if (!ensureEvidenceAvailable(res)) return;
       try {
-        const body = await readJsonBody(req);
-        const content = typeof body.content === 'string' ? body.content.trim() : '';
-        if (content === '') { writeJson(res, 400, { ok: false, error: 'empty' }); return; }
-        let ref = body.sourceRef;
-        if (ref === undefined && body.sessionId !== undefined && body.turn !== undefined) {
-          const resolved = await resolveSafe(body.sessionId, body.turn);
-          if (resolved.error !== undefined) {
-            writeJson(res, 422, { ok: false, error: 'no-evidence', reason: resolved.error });
+        const body = await readWriteBody(req);
+        if (body.trustedUi !== true && !ensureEvidenceAvailable(res)) return;
+        if (typeof body.content !== 'string' || body.content.trim() === '') {
+          writeJson(res, 400, { ok: false, error: 'empty' });
+          return;
+        }
+        let sourceRefs;
+        if (body.trustedUi !== true) {
+          let ref = body.sourceRef;
+          if (ref === undefined && body.sessionId !== undefined && body.turn !== undefined) {
+            const resolved = await resolveSafe(body.sessionId, body.turn);
+            if (resolved.error !== undefined) {
+              writeJson(res, 422, { ok: false, error: 'no-evidence', reason: resolved.error });
+              return;
+            }
+            ref = resolved.ref;
+          }
+          try {
+            sourceRefs = [validateSourceRef(ref)];
+          } catch {
+            writeJson(res, 422, { ok: false, error: 'no-evidence' });
             return;
           }
-          ref = resolved.ref;
         }
-        if (ref === undefined) { writeJson(res, 422, { ok: false, error: 'no-evidence' }); return; }
-        const result = await service.add({
-          content,
-          type: typeof body.type === 'string' ? body.type : 'fact',
-          sourceRefs: [ref],
-          idempotencyKey: typeof body.idempotencyKey === 'string' ? body.idempotencyKey : undefined,
-          // Passed through untouched: the ledger schema is the one validator, so
-          // a malformed list is refused with a real reason instead of vanishing.
-          tags: body.tags,
-          entities: body.entities,
-        });
+        const result = await service.add({ ...editFields(body), ...uiOptions(body), sourceRefs });
+        writer.recordUiReceipt(result, 'save');
         writeJson(res, 200, { ok: true, ...result });
       } catch (error) {
         fail(res, error);
@@ -349,30 +373,26 @@ export function createMemoryApp(options = {}) {
       if (req.method !== 'POST') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
       if (!authorizeWrite(req, res)) return;
       if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
-      if (!ensureEvidenceAvailable(res)) return;
       try {
-        const body = await readJsonBody(req);
-        const content = typeof body.content === 'string' ? body.content.trim() : '';
+        const body = await readWriteBody(req);
         if (typeof body.memoryId !== 'string' || body.memoryId === '') { writeJson(res, 400, { ok: false, error: 'missing-id' }); return; }
-        if (content === '') { writeJson(res, 400, { ok: false, error: 'empty' }); return; }
+        if (body.content !== undefined && (typeof body.content !== 'string' || body.content.trim() === '')) {
+          writeJson(res, 400, { ok: false, error: 'empty' });
+          return;
+        }
         if (!requireBaseChangeId(body.expectedBaseChangeId, res)) return;
         const result = await service.update({
-          memoryId: body.memoryId,
-          content,
+          ...editFields(body), ...uiOptions(body), memoryId: body.memoryId,
           expectedBaseChangeId: body.expectedBaseChangeId,
-          tags: body.tags,
-          entities: body.entities,
         });
-        // The new wording answers the objection (§6.5): the user may ask for it
-        // to be cleared in the same request, so the memory is not left hidden
-        // after they fixed it. A memory with no objection is not an error.
+        writer.recordUiReceipt(result, 'update');
         let cleared = false;
         if (body.clearObjection === true) {
           try {
             await runtime.reinstate(body.memoryId);
             cleared = true;
           } catch (error) {
-            if (!(error !== null && typeof error === 'object' && error.code === 'missing')) throw error;
+            if (error?.code !== 'missing') throw error;
           }
         }
         writeJson(res, 200, { ok: true, ...result, objection_cleared: cleared });
@@ -385,21 +405,47 @@ export function createMemoryApp(options = {}) {
       if (req.method !== 'POST') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
       if (!authorizeWrite(req, res)) return;
       if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
-      if (!ensureEvidenceAvailable(res)) return;
       try {
-        const body = await readJsonBody(req);
+        const body = await readWriteBody(req);
         if (typeof body.memoryId !== 'string' || body.memoryId === '') { writeJson(res, 400, { ok: false, error: 'missing-id' }); return; }
         if (!requireBaseChangeId(body.expectedBaseChangeId, res)) return;
         const result = await service.retract({
-          memoryId: body.memoryId,
-          expectedBaseChangeId: body.expectedBaseChangeId,
-          reason: typeof body.reason === 'string' ? body.reason : undefined,
+          ...uiOptions(body), memoryId: body.memoryId, expectedBaseChangeId: body.expectedBaseChangeId, reason: body.reason,
         });
+        writer.recordUiReceipt(result, 'forget');
         writeJson(res, 200, { ok: true, ...result });
       } catch (error) {
         fail(res, error);
       }
     },
+
+    [`${API_PREFIX}/undo`]: async (req, res) => {
+      if (req.method !== 'POST') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
+      if (!authorizeWrite(req, res)) return;
+      if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
+      try {
+        const body = await readWriteBody(req);
+        if (typeof body.targetChangeId !== 'string' || !ID_RE.test(body.targetChangeId)) {
+          writeJson(res, 422, { ok: false, error: 'invalid' });
+          return;
+        }
+        const result = await service.undo({ ...uiOptions(body), targetChangeId: body.targetChangeId, reason: body.reason });
+        writer.recordUiReceipt(result, 'undo', body.targetChangeId);
+        writeJson(res, 200, { ok: true, ...result });
+      } catch (error) {
+        fail(res, error);
+      }
+    },
+
+    [`${API_PREFIX}/receipts`]: async (req, res) => {
+      if (req.method !== 'GET') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
+      if (!isTrustedRead(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }
+      const raw = new URL(req.url ?? API_PREFIX, 'http://127.0.0.1').searchParams.get('limit');
+      if (raw !== null && !/^\d+$/u.test(raw)) { writeJson(res, 400, { ok: false, error: 'bad-limit' }); return; }
+      const receipts = writer.recentReceipts(raw === null ? undefined : Math.min(100, Number(raw)));
+      writeJson(res, 200, { ok: true, count: receipts.length, receipts });
+    },
+
     [`${API_PREFIX}/candidates`]: async (req, res) => {
       if (req.method !== 'GET') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
       if (!isTrustedRead(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }
@@ -584,7 +630,7 @@ export function createMemoryApp(options = {}) {
       if (req.method === 'GET') {
         if (!isTrustedRead(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }
         const loaded = loadSettings(dataDir);
-        writeJson(res, 200, { ok: true, ...loaded, choices: { autoAcceptTypes: AUTO_ACCEPT_TYPE_CHOICES } });
+        writeJson(res, 200, { ok: true, ...loaded, settings: settings(), choices: SETTINGS_CHOICES });
         return;
       }
       if (req.method !== 'POST') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
@@ -592,17 +638,20 @@ export function createMemoryApp(options = {}) {
       if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
       try {
         const body = await readJsonBody(req);
-        const current = loadSettings(dataDir).settings;
+        const current = settings();
         const next = {
           enabled: body.enabled === undefined ? current.enabled : body.enabled,
           autoAccept: body.autoAccept === undefined ? current.autoAccept : body.autoAccept,
           autoAcceptTypes: body.autoAcceptTypes === undefined ? current.autoAcceptTypes : body.autoAcceptTypes,
+          inferencePolicy: body.inferencePolicy === undefined ? current.inferencePolicy : body.inferencePolicy,
         };
         if (typeof next.enabled !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'enabled' }); return; }
         if (typeof next.autoAccept !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'autoAccept' }); return; }
         if (!Array.isArray(next.autoAcceptTypes)) { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'autoAcceptTypes' }); return; }
+        if (!INFERENCE_POLICIES.includes(next.inferencePolicy)) { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'inferencePolicy' }); return; }
         const written = writeSettings(dataDir, next);
-        writeJson(res, 200, { ok: true, ...written, choices: { autoAcceptTypes: AUTO_ACCEPT_TYPE_CHOICES } });
+        settings();
+        writeJson(res, 200, { ok: true, ...written, choices: SETTINGS_CHOICES });
       } catch (error) {
         fail(res, error);
       }
@@ -737,7 +786,7 @@ export function createMemoryApp(options = {}) {
     return { candidates: { imported: imported.length, skipped } };
   }
 
-  return { routes, service, runtime, evidence, writeToken, settings: () => loadSettings(dataDir).settings };
+  return { routes, service, writer, runtime, evidence, writeToken, close: () => service.close(), settings };
 }
 
 /** Turn the handler table into the exact WebRoute list the web server wants. */
