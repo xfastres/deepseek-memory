@@ -20,7 +20,10 @@
 
 ## 二、完整交付文档与实验导航索引
 
+> **独立审查补充：** [09-GPT-6.2-INDEPENDENT-REVIEW.md](./09-GPT-6.2-INDEPENDENT-REVIEW.md) 为 GPT-6.2 对本批交付的独立审查，结论为“研究可保留、生产准入不通过”；不覆盖原始报告，也不改变 Codex 第二轮状态。
+
 | 文档 / 目录 | 定位与核心内容 | 适合谁读 |
+| [`09-GPT-6.2-INDEPENDENT-REVIEW.md`](./09-GPT-6.2-INDEPENDENT-REVIEW.md) | GPT-6.2 独立审查：隐私/工作区/人格门控/存储/Schema/法规与证据口径问题；列出 P0/P1 和实施准入条件 | Owner / 独立评审者 |
 |---|---|---|
 | [`01-RESEARCH-SYNTHESIS.md`](./01-RESEARCH-SYNTHESIS.md) | 八组独立研究证据矩阵、共识与根本分歧、对仓库与宿主能力的实码误判核查 | Owner / 架构评审 |
 | [`02-ARCHITECTURE-DECISIONS.md`](./02-ARCHITECTURE-DECISIONS.md) | **ADR-01 ~ ADR-12** 完整架构裁决记录、推翻 GPT-6.2 整合稿与旧交接书的 9 项证据清单 | 架构师 / 研发负责人 |
