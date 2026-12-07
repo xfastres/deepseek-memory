@@ -420,6 +420,48 @@ test('an explicit old turn and delayed evidence cannot revive ended authority', 
   assert.deepEqual(current.turnContext.allowedOps, ['forget']);
 });
  
+test('trusted extraction requires clean identity, exact route snapshot and owner allowlist', async () => {
+  const route = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43125/v1' };
+  const switched = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43126/v1' };
+  const received = [];
+  const guard = createInferenceGuard({
+    getPolicy: () => 'active-model',
+    getTrustedExtractionRoutes: () => [route],
+  });
+  guard.registerSessionStart('clean', { inheritedEventCount: 0 });
+  guard.setSessionModel('clean', route);
+  const result = await guard.dispatchTrustedExtraction(
+    { sessionId: 'clean', routeSnapshot: route, messages: ['synthetic clean fixture'] },
+    binding => { received.push(binding); return 'delivered'; },
+  );
+  assert.equal(result, 'delivered');
+  assert.equal(received.length, 1);
+  assert.deepEqual(received[0].routeSnapshot, {
+    provider: 'probe-loopback', model: 'probe-model', endpoint: 'http://127.0.0.1:43125/v1',
+  });
+  await assert.rejects(guard.dispatchTrustedExtraction(
+    { routeSnapshot: route, messages: ['anonymous'] }, () => { received.push('anonymous'); },
+  ));
+  assert.equal(received.length, 1, 'anonymous requests never reach the receiver');
+
+  guard.registerSessionStart('switched', { inheritedEventCount: 0 });
+  guard.setSessionModel('switched', route);
+  guard.setSessionModel('switched', switched);
+  await assert.rejects(guard.dispatchTrustedExtraction(
+    { sessionId: 'switched', routeSnapshot: route, messages: ['stale route'] }, () => { received.push('stale'); },
+  ));
+  assert.equal(received.length, 1, 'a route switch invalidates the queued snapshot');
+
+  guard.registerSessionStart('tainted', { inheritedEventCount: 0 });
+  guard.setSessionModel('tainted', route);
+  await assert.rejects(guard.dispatchTrustedExtraction(
+    { sessionId: 'tainted', routeSnapshot: route, messages: ['<character_card>private context</character_card>'] },
+    () => { received.push('tainted'); },
+  ));
+  assert.equal(guard.hasSession('tainted'), true);
+  assert.equal(received.length, 1, 'role context is never sent through extraction');
+});
+ 
 test('the adapter revokes implicit tool authority on each turn-end signal', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-ended-turn-'));
   const effects = [];
