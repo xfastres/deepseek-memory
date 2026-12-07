@@ -410,6 +410,20 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     assert.deepEqual(await readdir(root), []);
   });
 
+  test('an optimistic HEAD captured before another writer commits is rejected under the ledger lock', async () => {
+    const root = join(tmp.dir, 'expected-head-guard');
+    const first = await openLedger(root);
+    const second = await openLedger(root);
+    const head = await first.readHead();
+    await second.apply(addProposal({ content: 'Independent intervening write' }));
+    const current = await second.readHead();
+    assert.notEqual(current, head);
+    await assert.rejects(first.apply(addProposal({ content: 'Stale planned write' }), { expectedHead: head }),
+      error => error instanceof LedgerConflictError && error.details?.code === 'VISIBILITY_CHANGED');
+    assert.equal(await first.readHead(), current);
+    assert.equal((await first.listMemories()).length, 1);
+  });
+
   test('two independent OS processes complete 200 lock-protected writes without loss', async () => {
     const root = join(tmp.dir, 'lock-stress-200');
     const counterPath = join(root, 'counter.json');
