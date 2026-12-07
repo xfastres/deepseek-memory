@@ -123,7 +123,7 @@ export class RepoLock {
     const expires = holder.expires_at;
     if (typeof expires === 'number') return expires <= this.now();
     try {
-      const info = await this.retryFs('stale.owner-stat', () => this.fsOps.stat(this.ownerPath));
+      const info = await this.retryFs('stale.owner-stat', () => this.fsOps.stat(this.ownerPath), deadline);
       return this.now() - info.mtimeMs > this.ttlMs;
     } catch (error) {
       if (error?.code === 'ENOENT') return false;
