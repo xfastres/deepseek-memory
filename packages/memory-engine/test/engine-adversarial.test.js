@@ -665,11 +665,11 @@ test('memory search filters by scope, owner, type, status and the half-open vali
   assert.deepEqual((await search('Reference', turn(), { type: 'constraint' })).results, []);
 });
 
-test('a second ledger process retracting a memory is observed before the next search returns', async t => {
+test('an independent ledger instance retracting a memory is observed before the next search returns', async t => {
   const { engine, ledger, turn, write, search } = await fixture(t);
   await engine.open();
   await ledger.open();
-  const saved = await write({ op: 'save', content: 'Cross-process revoked canary', type: 'fact' });
+  const saved = await engine.trustedWrite(engine.createUiContext({ workspaceId }), { op: 'save', content: 'Cross-process revoked canary', type: 'fact' });
   assert.equal(saved.status, 'saved');
   const current = await ledger.getMemory(saved.memoryId);
   await ledger.apply({
@@ -799,7 +799,7 @@ test('the visibility barrier rejects SPI results that straddle a forget commit',
   assert.deepEqual(await pending, { ok: false, code: 'VISIBILITY_CHANGED' });
 });
 
-test('cross-process HEAD movement invalidates a knowledge search while its SPI is in flight', async t => {
+test('external ledger HEAD movement invalidates a knowledge search while its SPI is in flight', async t => {
   const entered = deferred();
   const released = deferred();
   const oldDoc = { ownerId, scope: 'global', sourceId: 'external-fixture', path: 'docs/external.md',
@@ -811,7 +811,7 @@ test('cross-process HEAD movement invalidates a knowledge search while its SPI i
   } });
   await engine.open();
   await ledger.open();
-  const saved = await write({ op: 'save', content: 'External retraction invalidates SPI snapshot' });
+  const saved = await engine.trustedWrite(engine.createUiContext({ workspaceId }), { op: 'save', content: 'External retraction invalidates SPI snapshot' });
   const pending = call('knowledge_search', { query: 'external', source: 'docs' });
   try {
     await entered.promise;
@@ -831,7 +831,7 @@ test('cross-process HEAD movement invalidates a knowledge search while its SPI i
   assert.deepEqual(await pending, { ok: false, code: 'VISIBILITY_CHANGED' });
 });
 
-test('cross-process HEAD movement invalidates a knowledge read before it returns', async t => {
+test('external ledger HEAD movement invalidates a knowledge read before it returns', async t => {
   const entered = deferred();
   const released = deferred();
   const oldDoc = { ownerId, scope: 'global', sourceId: 'external-reader', path: 'docs/read.md',
@@ -846,7 +846,7 @@ test('cross-process HEAD movement invalidates a knowledge read before it returns
   });
   await engine.open();
   await ledger.open();
-  const saved = await write({ op: 'save', content: 'External retraction invalidates read snapshot' });
+  const saved = await engine.trustedWrite(engine.createUiContext({ workspaceId }), { op: 'save', content: 'External retraction invalidates read snapshot' });
   const search = await call('knowledge_search', { query: 'read', source: 'docs' });
   const ref = search.results[0].ref;
   const pending = read(ref);
