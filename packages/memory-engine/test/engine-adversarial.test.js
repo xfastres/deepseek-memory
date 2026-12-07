@@ -665,6 +665,7 @@ test('memory search filters by scope, owner, type, status and the half-open vali
 
 test('a second ledger process retracting a memory is observed before the next search returns', async t => {
   const { engine, ledger, turn, write, search } = await fixture(t);
+  await ledger.open();
   const saved = await write({ op: 'save', content: 'Cross-process revoked canary', type: 'fact' });
   assert.equal(saved.status, 'saved');
   await ledger.open();
