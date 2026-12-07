@@ -6,7 +6,7 @@
 > 当前状态：原始研究已归档；跨 Agent 整合完成；实施交接待 Antigravity 执行  
 > 生产代码：本轮未修改
 
-本目录按独立交付批次归档：每个 Agent 一份子目录，研究报告、配套方案、原型及实验结果放在同一目录内。跨 Agent 整合成果独立放在 integration/。原始研究内容不改写。第三轮历史研究仍位于 ../council/。
+本目录按独立交付批次归档：每个 Agent 一份子目录，研究报告、配套方案、原型及实验结果放在同一目录内。跨 Agent 整合成果独立放在 integration/。原始研究内容不改写。第三轮历史研究仍位于 ../council/。\n\n## 当前产品使命基线（独立审查中）\n\n当前 AI Brain 的产品使命与最新产品方向草案已单独整理在 [docs/product/](../../product/)：\n\n- [AI-BRAIN-MISSION.md](../../product/AI-BRAIN-MISSION.md)：跨对话、跨时间、跨模型持续存在，并逐步自主成长的 AI 角色。\n- [AI-BRAIN-PRODUCT-DIRECTION.md](../../product/AI-BRAIN-PRODUCT-DIRECTION.md)：角色连续性、自主能力阶梯、每日角色日记、概念架构、V1/V2/V3 和验收场景。\n\n这两份文档是面向下一轮独立审查的产品方向草案，不自动覆盖或批准本目录中的任何研究结论、PR #9 / PR #10 技术决策或生产实施路线。审查者应将它们与原始研究和真实 DSH 接口对照，指出冲突并给出证据。
 
 ## 1. 本轮八组独立研究
 
