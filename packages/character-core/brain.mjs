@@ -151,13 +151,13 @@ export class Brain {
     return this.tx(() => {
       const events = this.visible(scope).filter(e => ['interaction','activity','subjective'].includes(e.kind) && dateKey(e.at,zone) === day);
       const deps = events.map(e => e.id), revision = digest(JSON.stringify(deps));
-      const body = {facts:events.filter(e => e.kind !== 'subjective').map(e => ({id:e.id,kind:e.kind,text:e.kind==='interaction'?e.data.text:e.data.topic+'（实际阅读）'})),subjective:events.length?'今天的记录让我有材料可以回顾。对创造者和新发现的理解仍在形成。':'今天没有记录到互动或自主活动。',source:'offline-template',sensitivity:levels[Math.max(0,...events.map(e => levels.indexOf(e.sensitivity)))]};
+      const body = {facts:events.filter(e => e.kind !== 'subjective').map(e => ({id:e.id,kind:e.kind,text:e.kind==='interaction'?e.data.text:e.data.topic+'（实际阅读）'})),subjective:events.length?'今天的记录让我有材料可以回顾。对创造者和新发现的理解仍在形成。':'今天没有记录到互动或自主活动。',reflections:events.filter(e=>e.kind==='subjective'||e.kind==='activity').map(e=>({source:e.id,kind:'subjective',text:e.kind==='activity'?e.data.reflection:e.data.text,emotion:e.data.emotion??'unknown',relationship:e.data.relationship??null,adapter:e.data.adapter??'host-template'})),source:'offline-template',sensitivity:levels[Math.max(0,...events.map(e => levels.indexOf(e.sensitivity)))]};
       this.db.prepare('INSERT OR IGNORE INTO diary VALUES(?,?,?,?,?,?,?)').run(day,zone,scope,revision,JSON.stringify(body),JSON.stringify(deps),new Date().toISOString());
       return {day,zone,scope,revision,...body};
     });
   }
   journalHistory(day,zone,scope) {
     valid(scopeOK(scope),'unknown scope'); const visible = new Set(this.visible(scope).map(e => e.id));
-    return this.db.prepare('SELECT * FROM diary WHERE day=? AND zone=? AND scope=? ORDER BY at').all(day,zone,scope).map(row => ({revision:row.revision,at:row.at,valid:JSON.parse(row.deps).every(id=>visible.has(id))}));
+    return this.db.prepare('SELECT * FROM diary WHERE day=? AND zone=? AND scope=? ORDER BY at').all(day,zone,scope).map(row => {const valid=JSON.parse(row.deps).every(id=>visible.has(id));return {revision:row.revision,at:row.at,valid,...(valid?{body:JSON.parse(row.body)}:{})}});
   }
 }
