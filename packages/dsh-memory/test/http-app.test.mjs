@@ -172,7 +172,8 @@ test('candidate and objection routes reject credential-bearing bodies before per
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
       body: { text: secret, type: 'fact', sourceRef: { session_id: 's1', event_seq: 2 } },
     });
-    assert.equal(candidate.json.code, 'SECRET_DETECTED');
+    assert.equal(candidate.status, 422);
+    assert.equal(candidate.json.error, 'SECRET_DETECTED');
     assert.equal((await call(app, '/api/dsh-memory/candidates')).json.candidates.length, 0);
 
     const memoryId = (await addMemory(app, 'A non-sensitive test memory')).id;
@@ -181,7 +182,8 @@ test('candidate and objection routes reject credential-bearing bodies before per
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
       body: { memoryId, kind: 'outdated', reason: secret },
     });
-    assert.equal(objection.json.code, 'SECRET_DETECTED');
+    assert.equal(objection.status, 422);
+    assert.equal(objection.json.error, 'SECRET_DETECTED');
     const after = (await call(app, '/api/dsh-memory/objections')).json;
     assert.equal(after.suppressed.includes(memoryId), false);
     assert.equal(after.review_pending.includes(memoryId), false);
