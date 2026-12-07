@@ -101,6 +101,17 @@ test('engine open shares one promise and close drains queued commits', async t =
   assert.equal((await ledger.listMemories()).length, 2);
 });
 
+test('turn liveness is rechecked when a queued write reaches the engine commit path', async t => {
+  const f = await fixture(t);
+  let active = true;
+  const context = f.turn({ isActive: () => active });
+  const pending = f.write({ op: 'save', content: 'Queued write must not outlive its user turn.' }, context);
+  active = false;
+  const result = await pending;
+  assert.equal(result.code, 'NO_TURN_CONTEXT');
+  assert.equal((await f.ledger.listMemories()).length, 0);
+});
+ 
 test('canonical roots have one engine owner until close, and a failed open releases its reservation', async t => {
   const { root, engine, create, ledger } = await fixture(t);
   await ledger.open();
