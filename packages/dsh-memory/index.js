@@ -214,13 +214,16 @@ export function createRoutes({ dataDir = resolveDataDir(), lookup = () => undefi
     path: `${API_PREFIX}/trace/switch`,
     handler: async (req, res) => {
       if (req.method !== 'POST') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
-      if (!isTrustedWrite(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }
-      // The token lives on the memory app; without it a cross-origin page could
-      // toggle diagnostics. The environment case is fixed and refuses this.
+      const app = getApp();
+      if (!app.authorizeWrite(req, res)) return;
+      if (!app.requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
+      // The trace marker is a formal write: it shares the memory app's loopback
+      // token and rejects ambiguous control values before touching disk.
       let want;
       try {
         const body = await readJsonBody(req);
-        want = body !== null && typeof body === 'object' && body.enabled === true;
+        if (typeof body.enabled !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-enabled' }); return; }
+        want = body.enabled;
       } catch {
         writeJson(res, 400, { ok: false, error: 'bad-request' });
         return;
