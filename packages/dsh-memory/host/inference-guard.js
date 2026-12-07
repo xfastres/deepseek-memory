@@ -187,7 +187,9 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   }
 
   function assertTrustedExtraction({ sessionId, routeSnapshot, messages }) {
-    if (!validSession(sessionId)) throw new OutboundBoundaryError();
+    if (!validSession(sessionId) || !Array.isArray(messages) || messages.length === 0) throw new OutboundBoundaryError();
+    let safeMessages;
+    try { safeMessages = structuredClone(messages); } catch { throw new OutboundBoundaryError(); }
     const session = sessions.get(sessionId);
     const requested = routeSnapshotOf(routeSnapshot);
     const current = session?.routeSnapshot;
@@ -200,14 +202,14 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
       throw new OutboundBoundaryError();
     }
     if (!session || !session.clearedAt || session.tainted || session.inherited
-        || hasMemoryContext(messages) || !requested || !sameRoute(requested, current)
+        || hasMemoryContext(safeMessages) || !requested || !sameRoute(requested, current)
         || !allowed.some(route => sameRoute(route, requested))) {
-      if (session && hasMemoryContext(messages)) markTainted(sessionId, 'trusted-extraction-context');
+      if (session && hasMemoryContext(safeMessages)) markTainted(sessionId, 'trusted-extraction-context');
       try { span?.('outbound:blocked', { code: 'TRUSTED_EXTRACTION_BINDING_REQUIRED', sessionId: redactSecrets(sessionId) }); } catch {}
       throw new OutboundBoundaryError();
     }
-    assertOutboundAllowed({ sessionId, target: requested, purpose: 'trusted-extraction', messages });
-    return Object.freeze({ sessionId, routeSnapshot: requested });
+    assertOutboundAllowed({ sessionId, target: requested, purpose: 'trusted-extraction', messages: safeMessages });
+    return Object.freeze({ sessionId, routeSnapshot: requested, messages: Object.freeze(safeMessages) });
   }
 
   async function dispatchTrustedExtraction(binding, dispatch) {
@@ -219,7 +221,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   }
 
   function verifiedBinding(original, verified) {
-    return { ...original, sessionId: verified.sessionId, routeSnapshot: verified.routeSnapshot };
+    return { ...original, sessionId: verified.sessionId, routeSnapshot: verified.routeSnapshot, messages: verified.messages };
   }
 
   const getSessionLocality = sessionId => sessions.get(sessionId)?.modelLocality ?? 'unknown';
