@@ -1,7 +1,7 @@
 import { sha256 } from '../../provider-git-ledger/src/schema.js';
 import { inScope, isEffectivelyPrivate, isValidAt, isVisible, bigramOverlap, normalizeLiteral } from './dedup.js';
 import { EngineError } from './errors.js';
-import { detectPII, redactSecrets } from './security.js';
+import { detectPII, redactSecrets, scanSecrets } from './security.js';
 import { isSafeRelativePath } from './tools.js';
 
 const unknown = () => { throw new EngineError('HANDLE_UNKNOWN'); };
@@ -55,7 +55,7 @@ function eligible(row, kind, context, now, scope = 'all') {
       || row.private === true || row.suppressed === true
       || (row.status !== undefined && row.status !== 'active' && !(kind === 'H' && row.status === 'completed'))
       || row.visible === false || row.authorized === false || !isValidAt(row, now)
-      || isEffectivelyPrivate(row) || detectPII([row.text, row.summary])) return false;
+      || isEffectivelyPrivate(row) || detectPII([row.text, row.summary, row.path]) || scanSecrets(row.path)) return false;
   if (kind === 'H') {
     const events = [row.eventType, row.event_type, row.kind, row.type];
     return row.completed !== false && useful(rowSession(row)) && ['user', 'assistant'].includes(roleOf(row))
