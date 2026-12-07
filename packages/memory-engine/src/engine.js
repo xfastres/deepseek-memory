@@ -699,6 +699,7 @@ export class MemoryEngine {
     rejectSecret([sourceRefs, turnRef]);
     verify();
     const diskHead = await this.#ledger.readHead();
+    verify();
     if (diskHead !== this.#head) {
       await this.#syncHead();
       fail('VISIBILITY_CHANGED');
