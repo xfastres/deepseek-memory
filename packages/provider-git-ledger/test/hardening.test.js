@@ -6,12 +6,24 @@ import { spawn } from 'node:child_process';
 import { readFile, writeFile, rm, unlink, mkdir, readdir } from 'node:fs/promises';
 import * as fsPromises from 'node:fs/promises';
 import { join } from 'node:path';
+import { hostname } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { LedgerConflictError } from '../src/ledger.js';
-import { LedgerLockError, RepoLock, LOCK_DIR, LOCK_OWNER } from '../src/lock.js';
+import { LedgerLockError, RepoLock, LOCK_DIR, LOCK_OWNER, LOCK_GATE_FILE } from '../src/lock.js';
 import { atomicWrite } from '../src/atomic-file.js';
 import { ProjectionIndex, UNKNOWN_COMMIT } from '../src/projection.js';
 import { OWNER, addProposal, openIndex, openLedger, ref, tempDir, writerScript } from './helpers.js';
+
+// Use a real exited process rather than treating an arbitrary foreign host as dead.
+async function exitedPid() {
+  const child = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+  const pid = child.pid;
+  await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('exit', code => code === 0 ? resolve() : reject(new Error('fixture child failed: ' + code)));
+  });
+  return pid;
+}
 
 function runChild(args) {
   return new Promise((resolve, reject) => {
@@ -168,7 +180,7 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     // A lock directory whose owner is gone and whose TTL already expired.
     await mkdir(join(root, LOCK_DIR), { recursive: true });
     await writeFile(join(root, LOCK_DIR, 'owner.json'), JSON.stringify({
-      token: 'dead-owner', pid: 999999, host: 'gone', acquired_at: 1, expires_at: 2,
+      token: 'dead-owner', pid: await exitedPid(), host: hostname(), acquired_at: 1, expires_at: 2,
     }));
     const result = await runChild([root, OWNER, 'after-crash', '崩溃后恢复写入', '0', '5000']);
     assert.equal(result.ok, true, `reclaim failed: ${JSON.stringify(result)}`);
@@ -186,10 +198,9 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     // lock directory must be respected, not stolen.
     const waiter = new RepoLock(root, { ttlMs: 60_000, timeoutMs: 0 });
     await assert.rejects(waiter.acquire(), LedgerLockError, 'a fresh unattributed lock is not free');
-    // Once it is provably older than the TTL it is reclaimable.
+    // Age alone cannot prove a missing owner dead. Offline recovery is required.
     const aged = new RepoLock(root, { ttlMs: 50, timeoutMs: 0, now: () => Date.now() + 60_000 });
-    const release = await aged.acquire();
-    await release();
+    await assert.rejects(aged.acquire(), LedgerLockError);
   });
 
   test('H2e a live lock is never stolen just because its TTL is close', async () => {
@@ -372,7 +383,7 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     const release = await lock.acquire();
     await lock.heartbeat();
     await release();
-    assert.deepEqual(await readdir(root), []);
+    assert.deepEqual(await readdir(root), [LOCK_GATE_FILE]);
     assert.deepEqual(lock.retryTelemetry.map(item => [item.phase, item.code]), [
       ['acquire.mkdir', 'EBUSY'],
       ['acquire.owner-write', 'EPERM'],
@@ -386,7 +397,7 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     const lockPath = join(root, LOCK_DIR);
     await mkdir(lockPath, { recursive: true });
     await writeFile(join(lockPath, LOCK_OWNER), JSON.stringify({
-      token: 'expired-owner', pid: 1, host: 'dead-host', acquired_at: 0, expires_at: 0,
+      token: 'expired-owner', pid: await exitedPid(), host: hostname(), acquired_at: 0, expires_at: 0,
     }));
     let failRename = true;
     const fsOps = {
@@ -400,14 +411,14 @@ describe('hardening: authoritative reads, locking, provenance', () => {
       },
     };
     const lock = new RepoLock(root, {
-      timeoutMs: 2_000, ttlMs: 1, pollMs: 1, maxRetries: 4,
+      timeoutMs: 2_000, ttlMs: 1_000, pollMs: 1, maxRetries: 4,
       retryCodes: ['EBUSY'], fsOps,
     });
     const release = await lock.acquire();
     assert.equal(await lock.isOwnedByMe(), true);
     assert.deepEqual(lock.retryTelemetry, [{ phase: 'reclaim.rename', code: 'EBUSY' }]);
     await release();
-    assert.deepEqual(await readdir(root), []);
+    assert.deepEqual(await readdir(root), [LOCK_GATE_FILE]);
   });
 
   test('an optimistic HEAD captured before another writer commits is rejected under the ledger lock', async () => {

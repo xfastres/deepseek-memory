@@ -175,7 +175,7 @@ export class MemoryLedger {
     if ((await this.git.run(['diff', '--cached', '--name-only'])).trim()) {
       throw new LedgerConflictError('unborn memory repository has staged changes');
     }
-    if ((await this.git.run(['status', '--porcelain', '--untracked-files=all', '--', '.', ':(exclude).ledger-lock'])).trim()) {
+    if ((await this.git.run(['status', '--porcelain', '--untracked-files=all', '--', '.', ':(exclude).ledger-lock', ':(exclude).ledger-lock.sqlite'])).trim()) {
       throw new LedgerConflictError('unborn memory repository has working tree changes');
     }
     const manifest = { format_version: LEDGER_FORMAT_VERSION, schema_version: SCHEMA_VERSION,

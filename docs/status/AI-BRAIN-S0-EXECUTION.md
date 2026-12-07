@@ -142,3 +142,28 @@ git diff --check
 ### 结论
 
 本轮形成第二版 S0 实现候选，尚无资格宣告 S0 退出验收。除上述 P0/P1 之外，不继续增加功能。M2、真实模型、生产角色重置、main 合并继续保持原有阻塞与授权边界。
+
+## 2026-12-08 · RepoLock P0 隔离复现与修复候选
+
+基线 PR #13 `64f26af5629066ba9963d1f34418df3159464db7`。本轮容器实际为 Linux x86_64 / Node 22.16.0 / Git 2.47.3；GitHub 直连 DNS 失败，未检出完整仓库。通过 GitHub API 获取 lock.js、atomic-file.js 和既有 stress worker，复制到隔离目录，分别核对 Git blob：
+- 基线 lock.js: `2a5a30740e4b4e6e5d6ec00579b1c02794ff009d`
+- atomic-file.js: `eab574a669d5e8c574264ef5e4492280ff006d2b`
+- 既有 worker: `3d08d18513be14279260de2e7dffeac16e0d3353`
+- 修复 lock.js: `00bca4a8aa2a18f933474ed1ed565f17995314aa`
+- 新增 test/lock-lease-race.test.js: `0d3ceb30286c6d415b4884a8838209019616c709`
+
+实际执行 `node --test test/lock-lease-race.test.js`，对同一测试分别使用基线与候选锁（真实临时文件系统、真实退出的子进程、两个真实 OS 写进程；注入时钟/文件操作屏障控制竞争时序）：
+
+| 用例 | 基线 | 候选 |
+| --- | --- | --- |
+| 活 PID 超期仍不可抢占并可续约释放 | FAIL | PASS |
+| release 检查后暂停，不得删除后继锁 | FAIL | PASS |
+| 延迟的死进程回收者不得跨越新持有者 | FAIL | PASS |
+| 缺失或异机 owner 不可仅按 TTL 回收 | FAIL | PASS |
+| 重复释放不得移除后继锁 | PASS | PASS |
+| 两个 OS 子进程各写 100 次，计数与唯一写入数 200 | FAIL | PASS |
+| 合计 | 1/6，退出 1 | 6/6，退出 0 |
+
+基线还观测到写 owner.json 的 ENOENT（普通竞争窗口）。候选使用 `node:sqlite` 的 BEGIN IMMEDIATE 本地排他写门闩，持有至 release 完成；owner.json 仍作为诊断/恢复记录。未知/异机 owner 和未能证实退出的 PID 一律拒绝自动回收。新增 `.ledger-lock.sqlite` 是锁文件，不存储角色、记忆或其他业务数据，复用既有 *.sqlite gitignore；首次账本初始化排除该文件。适配原 hardening 测试的死进程夹具、缺失 owner 预期与持久门闩文件预期。适配后的全量 hardening / ledger / engine / DSH 测试尚未运行。
+
+**新约束与限制：** 单机本地文件系统，所有 writer 必须使用同一加固协议；禁止混用旧版 writer、NFS 或运行时删除门闩文件。未知 owner 需要停机后离线恢复；PID 复用或权限不明宁可拒绝。宿主进程退出后仍存活的外部 Git 子进程、Windows/Electron SQLite 锁语义、实际文件系统 sharing violation 与正式 S3 兼容性尚需验证。本轮没有启动 Windows/DSH、没有真实模型/网络调用、没有完成跨进程 Prompt 撤回/真实出站守卫 P0，没有 M2 生产准入。仅为 S0 安全修复候选，不标记 P0 或 S0 已验收；不实施 S0-5，不修改 main 或 PR #12，不扩大授权。
