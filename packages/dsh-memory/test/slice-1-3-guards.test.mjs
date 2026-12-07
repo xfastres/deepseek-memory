@@ -278,7 +278,7 @@ test('the adapter proves a clean session at turn one only without inherited cont
     },
   };
   try {
-    writeSettings(dir, { inferencePolicy: 'local-only', enabled: false });
+    await writeSettings(dir, { inferencePolicy: 'local-only', enabled: false });
     apply(ctx, { dataDir: dir });
     const first = listeners.get('agent/pre-step');
     const outbound = sessionId => llm.stream({ ...REMOTE, sessionId });
@@ -327,7 +327,7 @@ test('late services are guarded through injection and the pre-step fallback, the
   const stream = () => 'sent';
   const compactNow = () => ctx.llm.stream(REMOTE);
   try {
-    writeSettings(dir, { inferencePolicy: 'local-only', enabled: false });
+    await writeSettings(dir, { inferencePolicy: 'local-only', enabled: false });
     apply(ctx, { dataDir: dir });
     ctx.llm = { stream };
     injections.get('llm')(ctx);
@@ -657,7 +657,7 @@ test('inference policy persists and names invalid legacy values', async () => {
     const invalid = normaliseSettings({ version: 1, inferencePolicy: 'remote-only' });
     assert.deepEqual(invalid.fallback, ['inferencePolicy']);
     assert.equal(invalid.settings.inferencePolicy, 'active-model');
-    writeSettings(dir, { inferencePolicy: 'local-only' });
+    await writeSettings(dir, { inferencePolicy: 'local-only' });
     assert.equal(loadSettings(dir).settings.inferencePolicy, 'local-only');
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -673,7 +673,7 @@ test('effective policy survives damaged and missing files and requires an explic
     await writeFile(file, '{corrupt');
     assert.equal(read().inferencePolicy, 'local-only');
     assert.equal(createEffectiveSettingsReader(dir)().inferencePolicy, 'local-only');
-    writeSettings(dir, { inferencePolicy: 'local-only' });
+    await writeSettings(dir, { inferencePolicy: 'local-only' });
     assert.equal(read().inferencePolicy, 'local-only');
     await writeFile(file, '{"version":1,"inferencePolicy":"invalid"}');
     assert.equal(read().inferencePolicy, 'local-only');
@@ -689,7 +689,7 @@ test('effective policy survives damaged and missing files and requires an explic
     assert.equal(read().inferencePolicy, 'local-only');
     assert.equal(createEffectiveSettingsReader(dir)().inferencePolicy, 'local-only');
     await rm(file, { recursive: true });
-    writeSettings(dir, { inferencePolicy: 'active-model' });
+    await writeSettings(dir, { inferencePolicy: 'active-model' });
     assert.equal(read().inferencePolicy, 'active-model');
     await writeFile(file, '{corrupt');
     assert.equal(read().inferencePolicy, 'active-model');
@@ -704,7 +704,7 @@ test('repairing unrelated settings through HTTP keeps the effective local-only p
   const token = 'local-test-token';
   const app = createMemoryApp({ dataDir: dir, settingsReader: read, writeToken: token });
   try {
-    writeSettings(dir, { inferencePolicy: 'local-only' });
+    await writeSettings(dir, { inferencePolicy: 'local-only' });
     assert.equal(read().inferencePolicy, 'local-only');
     const file = join(dir, SETTINGS_FILE);
     await writeFile(file, '{corrupt');
