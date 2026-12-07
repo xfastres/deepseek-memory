@@ -166,7 +166,8 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
     return service.createTurnContext({
       ownerId: service.ownerId, workspaceId: exec.workspaceId ?? session.workspaceId ?? null, sessionId,
       turnId: String(turn), requestId: exec.requestId ?? state.requestId,
-      deadline: exec.deadline ?? state.deadline, signal: state.signal, isActive,
+      deadline: exec.deadline ?? state.deadline,
+      signal: exec.signal ? AbortSignal.any([state.signal, exec.signal]) : state.signal, isActive,
       inferencePolicy, modelLocality,
       sourceKind: sourceKinds.includes(state.sourceKind) ? state.sourceKind : 'synthetic',
       synthetic: state.synthetic, userText: state.userText,
