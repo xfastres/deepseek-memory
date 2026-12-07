@@ -128,7 +128,12 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
     }
     sessions.delete(sessionId);
     sessions.set(sessionId, session);
-    if (sessions.size > maxSessions) sessions.delete(sessions.keys().next().value);
+    if (sessions.size > maxSessions) {
+      const oldestId = sessions.keys().next().value;
+      const oldest = sessions.get(oldestId);
+      if (oldest?.inFlightTurn != null) oldest.turns.get(oldest.inFlightTurn)?.controller?.abort();
+      sessions.delete(oldestId);
+    }
     return { sessionId, turn, userText: session.turns.get(turn)?.userText ?? '' };
   }
 
