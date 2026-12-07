@@ -7,8 +7,10 @@
 // A broken file is not an error: it means the documented defaults plus a named
 // diagnostic reason, because a bad setting must never stop a conversation.
 
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { atomicWrite } from '../../provider-git-ledger/src/atomic-file.js';
 
 export const SETTINGS_FILE = 'memory-settings.json';
 export const SETTINGS_VERSION = 1;
@@ -110,11 +112,9 @@ export function createEffectiveSettingsReader(dataDir) {
  * Write settings atomically. The caller passes a full object; anything it does
  * not own (version) is written by this function, never by the caller.
  */
-export function writeSettings(dataDir, next) {
+export async function writeSettings(dataDir, next) {
   const normalised = normaliseSettings({ ...next, version: SETTINGS_VERSION });
   const path = join(dataDir, SETTINGS_FILE);
-  const temporary = `${path}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(normalised.settings, null, 2)}\n`, 'utf8');
-  renameSync(temporary, path);
+  await atomicWrite(path, `${JSON.stringify(normalised.settings, null, 2)}\n`);
   return { settings: normalised.settings, fallback: normalised.fallback, loaded: true, path };
 }
