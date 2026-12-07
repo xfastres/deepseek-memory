@@ -4,12 +4,23 @@
 
 | 目录 | 读什么 |
 |---|---|
+| [product/](product/) | AI Brain 的产品使命、角色连续性、自主性和版本方向 |
 | [investigation/](investigation/) | DSH 宿主怎么加载插件、会话证据从哪来、账本哪些部分可复用 |
 | [design/](design/) | 目标架构与阶段设计（不等于已经实现） |
 | [status/](status/) | 实现到哪了、审计发现了什么 |
 | [ops/](ops/) | 怎么在本机验收、示例夹具 |
 
 先读 [仓库 README](../README.md)，再按问题选下面的入口。
+
+## product — AI Brain 产品方向与独立审查
+
+| 文件 | 说明 |
+|---|---|
+| [AI-BRAIN-MISSION.md](product/AI-BRAIN-MISSION.md) | 项目使命与核心原则：跨对话连续性、自主成长、日记、模型可替换和用户控制 |
+| [AI-BRAIN-PRODUCT-DIRECTION.md](product/AI-BRAIN-PRODUCT-DIRECTION.md) | 当前产品方向：角色连续性、自主生命周期、每日日记、架构边界、版本规划与验收矩阵 |
+| [AI-BRAIN-INDEPENDENT-REVIEW.md](product/AI-BRAIN-INDEPENDENT-REVIEW.md) | PR #11 独立审查记录：P0/P1 修正、研究证据边界、DSH 现状和 Owner 授权门 |
+
+以上产品目标已完成 PR #11 独立文档审查；这不等于生产实施批准，工程准入仍受目标环境验证和 Owner 授权约束。
 
 ## investigation — 调查
 
