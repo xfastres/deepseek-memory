@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { apply } from '../index.js';
+import { apply, getHostSecurityContext } from '../index.js';
 
 import { classifyModelLocality, createInferenceGuard, OutboundBoundaryError } from '../host/inference-guard.js';
 import { createTurnContextRegistry, instructionText } from '../host/turn-context.js';
@@ -301,6 +301,7 @@ test('the adapter proves a clean session at turn one only without inherited cont
     for (const sessionId of seen.slice(1)) assert.throws(() => outbound(sessionId), BLOCK);
   } finally {
     for (const dispose of effects.reverse()) await dispose();
+    assert.equal(getHostSecurityContext(ctx), null, 'unload removes the shared host context');
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -477,8 +478,12 @@ test('the adapter revokes implicit tool authority on each turn-end signal', asyn
     },
   };
   try {
-    writeSettings(dir, { enabled: false });
+    await writeSettings(dir, { enabled: false });
     apply(ctx, { dataDir: dir });
+    const shared = getHostSecurityContext(ctx);
+    assert.ok(shared?.inferenceGuard);
+    assert.ok(shared?.turnContextRegistry);
+    assert.strictEqual(getHostSecurityContext(ctx), shared, 'all consumers receive the same host security objects');
     const write = tools.get('memory_write').execute;
     const cases = [
       ['agent/turn-stopping', agent => [{ agent, turn: 1 }]],
