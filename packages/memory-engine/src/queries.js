@@ -117,7 +117,7 @@ export async function searchKnowledge(args, context, { historySearch, docsSearch
     const value = await callSpi(spi, spiArgs(context, { ...args, hops: 0 }));
     return [kind, Array.isArray(value) ? value : value?.results ?? []];
   }));
-  const now = barrier();
+  const now = await barrier();
   const results = [];
   const seen = new Set();
   for (const [kind, rows] of groups) {
@@ -194,7 +194,7 @@ export async function readKnowledge(args, context, { resolve, getMemory, records
   const budget = args.tokenBudget ?? 1024;
   const result = baseResult(args.ref, budget);
   if (entry.kind === 'M') {
-    const now = barrier();
+    const now = await barrier();
     const record = getMemory(entry.memoryId);
     if (!isVisible(record, context, now)) stale();
     if (record.last_change_id !== entry.changeId) throw new EngineError('STALE_REF', { currentHandle: registerMemory(record) });
@@ -212,11 +212,11 @@ export async function readKnowledge(args, context, { resolve, getMemory, records
   const response = await callSpi(reader, lookup);
   const row = response?.item ?? response?.entry ?? response;
   const location = row && identify(row, kind);
-  const assertCurrent = (now) => {
+  const assertCurrent = async (now) => {
     if (!location || !eligible(row, kind, context, now) || identity(kind, row, location) !== entry.memoryId
         || version(location) !== entry.changeId) stale();
   };
-  assertCurrent(barrier());
+  await assertCurrent(await barrier());
   const content = applyRange(safeText(bodyOf(row)), args.range);
   const bodyReserve = Math.min(cost(content) - 2, Math.floor((budget - cost(result)) / 3));
   const attachmentBudget = budget - bodyReserve;
