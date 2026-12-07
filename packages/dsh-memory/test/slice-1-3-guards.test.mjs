@@ -426,6 +426,7 @@ test('trusted extraction requires clean identity, exact route snapshot and owner
   const route = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43125/v1' };
   const switched = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43126/v1' };
   const received = [];
+  const cleanMessages = ['synthetic clean fixture'];
   const guard = createInferenceGuard({
     getPolicy: () => 'active-model',
     getTrustedExtractionRoutes: () => [route],
@@ -433,13 +434,13 @@ test('trusted extraction requires clean identity, exact route snapshot and owner
   guard.registerSessionStart('clean', { inheritedEventCount: 0 });
   guard.setSessionModel('clean', route);
   const result = await guard.dispatchTrustedExtraction(
-    { sessionId: 'clean', routeSnapshot: route, messages: ['synthetic clean fixture'] },
+    { sessionId: 'clean', routeSnapshot: route, messages: cleanMessages },
     binding => { received.push(binding); return 'delivered'; },
   );
   assert.equal(result, 'delivered');
   assert.equal(received.length, 1);
-  assert.deepEqual(received[0].messages, ['synthetic clean fixture']);
-  assert.notStrictEqual(received[0].messages, ['synthetic clean fixture']);
+  assert.deepEqual(received[0].messages, cleanMessages);
+  assert.notStrictEqual(received[0].messages, cleanMessages);
   assert.deepEqual(received[0].routeSnapshot, {
     provider: 'probe-loopback', model: 'probe-model', endpoint: 'http://127.0.0.1:43125/v1',
   });
