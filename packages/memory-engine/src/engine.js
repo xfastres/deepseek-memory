@@ -485,6 +485,7 @@ export class MemoryEngine {
       const context = this.#verify(turnContext, false, write);
       if (write) rejectSecret(input);
       const args = validateToolArgs(name, input, context);
+      if (!write) await this.#syncHead();
       if (write) {
         this.#prepareWrite(args, context);
         const key = replayKey(options, context);
@@ -492,21 +493,26 @@ export class MemoryEngine {
       }
       if (args.limit !== undefined) args.limit = Math.min(args.limit, this.#handleCapacity);
       const epoch = this.#epoch;
-      const barrier = () => {
+      const barrier = async () => {
         this.#requireOpen();
         this.#verify(turnContext);
+        await this.#syncHead();
         if (epoch !== this.#epoch) fail('VISIBILITY_CHANGED');
         return this.#now().getTime();
       };
       const registerMemory = record => this.#register(context, record);
-      if (name === 'memory_search') return searchMemories(args, context, barrier(), this.#records.values(), registerMemory);
+      if (name === 'memory_search') {
+        const result = searchMemories(args, context, this.#now().getTime(), this.#records.values(), registerMemory);
+        await barrier();
+        return result;
+      }
       try {
         if (name === 'knowledge_search') return await searchKnowledge(args, context, { ...this.#spis, barrier,
           register: entry => this.#handles.register(context, { ...entry, visibilityEpoch: epoch }) });
         return await readKnowledge(args, context, { ...this.#spis, barrier, registerMemory,
           resolve: ref => this.#handles.resolve(context, ref), getMemory: id => this.#records.get(id), records: () => this.#records.values() });
       } finally {
-        barrier();
+        await barrier();
       }
     } catch (error) {
       return errorResult(error);
@@ -692,6 +698,11 @@ export class MemoryEngine {
     const turnRef = trusted ? undefined : context.turnRef;
     rejectSecret([sourceRefs, turnRef]);
     verify();
+    const diskHead = await this.#ledger.readHead();
+    if (diskHead !== this.#head) {
+      await this.#syncHead();
+      fail('VISIBILITY_CHANGED');
+    }
     const authority = this.#ledger.issueAuthority({
       kind, actor, userConfirmed: !auto, changeType: proposal.change_type, targetMemoryIds: targetIds,
       targetChangeId: proposal.target_change_id, allowDeclassify: trusted && context.allowDeclassify,
