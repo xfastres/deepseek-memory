@@ -17,7 +17,8 @@
 | 文件 | 说明 |
 |---|---|
 | [AI-BRAIN-MISSION.md](product/AI-BRAIN-MISSION.md) | 项目使命与核心原则：跨对话连续性、自主成长、日记、模型可替换和用户控制 |
-| [AI-BRAIN-PRODUCT-DIRECTION.md](product/AI-BRAIN-PRODUCT-DIRECTION.md) | 当前产品方向草案：角色生命周期、自主能力阶梯、概念架构、版本规划与测试矩阵 |
+| [AI-BRAIN-PRODUCT-DIRECTION.md](product/AI-BRAIN-PRODUCT-DIRECTION.md) | 当前产品方向：角色连续性、自主生命周期、每日日记、架构边界、版本规划与验收矩阵 |
+| [AI-BRAIN-INDEPENDENT-REVIEW.md](product/AI-BRAIN-INDEPENDENT-REVIEW.md) | PR #11 独立审查记录：P0/P1 修正、研究证据边界、DSH 现状和 Owner 授权门 |
 
 以上是产品目标草案，尚未通过独立技术审查，不等于批准实施。
 
