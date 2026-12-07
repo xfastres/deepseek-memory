@@ -409,7 +409,7 @@ export class MemoryLedger {
       ...(memories.some(m => m.redacted) ? { redacted: true } : {}) };
   }
 
-  async apply(proposalInput, { signal, authority } = {}) {
+  async apply(proposalInput, { signal, authority, expectedHead } = {}) {
     const grant = this.#authorities.get(authority);
     if (authority !== undefined && !grant) throw new LedgerConflictError('authority is invalid or already consumed');
     if (grant && proposalInput?.authorization !== undefined) {
@@ -429,13 +429,18 @@ export class MemoryLedger {
         throw new LedgerConflictError('authority does not match operation and targets');
       }
     }
-    return this.withLock(() => this.#applyUnderLock(proposal, signal, authority));
+    return this.withLock(() => this.#applyUnderLock(proposal, signal, authority, expectedHead));
   }
 
-  async #applyUnderLock(proposal, signal, authority) {
+  async #applyUnderLock(proposal, signal, authority, expectedHead) {
+    signal?.throwIfAborted();
     const grant = this.#authorities.get(authority);
     if (authority !== undefined && !grant) throw new LedgerConflictError('authority is already consumed');
     const head = await this.git.head();
+    // The caller's optimistic baseline must still hold inside the writer lock.
+    if (expectedHead !== undefined && head !== expectedHead) {
+      throw new LedgerConflictError('ledger HEAD changed before acquiring the writer lock', { code: 'VISIBILITY_CHANGED' });
+    }
     const manifest = await this.manifestAt(head);
     const unbackedMetadata = !grant && exemptsEvidence(proposal.authorization?.kind);
     if (['ADD', 'SUPERSEDE', 'MERGE'].includes(proposal.change_type) &&
