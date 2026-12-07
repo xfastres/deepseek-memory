@@ -142,6 +142,7 @@ function errorResult(error) {
   if (error instanceof EngineError) return error.toResult();
   if (error instanceof SchemaError) return new EngineError('INVALID_ARGS').toResult();
   const code = error?.details?.code;
+  if (code === 'VISIBILITY_CHANGED') return new EngineError(code).toResult();
   if (code === 'STALE_BASE' || code === 'TARGET_INACTIVE') return new EngineError('STALE_TARGET').toResult();
   if (code === 'SCOPE_ESCALATION') return new EngineError('SCOPE_FORBIDDEN').toResult();
   if (['SENSITIVITY_DOWNGRADE_FORBIDDEN', 'UNDO_SUPERSEDED_BY_LATER_CHANGE', 'TARGET_CHANGE_NOT_FOUND', 'SCOPE_MISMATCH'].includes(code)) {
@@ -485,7 +486,11 @@ export class MemoryEngine {
       const context = this.#verify(turnContext, false, write);
       if (write) rejectSecret(input);
       const args = validateToolArgs(name, input, context);
-      if (!write) await this.#syncHead();
+      if (!write) await this.#enqueue(async () => {
+        this.#requireOpen();
+        this.#verify(turnContext);
+        await this.#syncHead();
+      });
       if (write) {
         this.#prepareWrite(args, context);
         const key = replayKey(options, context);
@@ -496,7 +501,15 @@ export class MemoryEngine {
       const barrier = async () => {
         this.#requireOpen();
         this.#verify(turnContext);
-        await this.#syncHead();
+        // Refresh under the same queue as mutations, never publish an older
+        // projection over a newer in-process commit.
+        await this.#enqueue(async () => {
+          this.#requireOpen();
+          this.#verify(turnContext);
+          await this.#syncHead();
+        });
+        this.#requireOpen();
+        this.#verify(turnContext);
         if (epoch !== this.#epoch) fail('VISIBILITY_CHANGED');
         return this.#now().getTime();
       };
@@ -714,7 +727,7 @@ export class MemoryEngine {
     try {
       signal?.throwIfAborted();
       result = await this.#ledger.apply({ ...proposal, owner_id: context.ownerId, actor, user_confirmed: !auto,
-        source_kind: sourceKind, source_refs: sourceRefs }, { authority, signal });
+        source_kind: sourceKind, source_refs: sourceRefs }, { authority, signal, expectedHead: diskHead });
     } catch (error) {
       const receipt = await this.#ledger.findCommittedReceipt(proposal.idempotency_key);
       if (!receipt) {
