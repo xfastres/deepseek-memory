@@ -527,6 +527,7 @@ test('turn authority is bound to verified human text and locked across steps and
   assert.equal(first.turnContext.modelLocality, 'local');
   assert.equal(first.turnContext.workspaceId, 'workspace-B');
   assert.equal(first.turnContext.requestId, 'request-B');
+  assert.equal(first.turnContext.writeOrigin, 'user-explicit');
   assert.deepEqual(first.turnContext.allowedOps, ['save']);
   assert.equal(first.turnContext.sourceRefs[0].session_id, 'B');
   assert.match(first.turnContext.userText, /SQLite/u);
