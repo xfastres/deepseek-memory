@@ -438,6 +438,8 @@ test('trusted extraction requires clean identity, exact route snapshot and owner
   );
   assert.equal(result, 'delivered');
   assert.equal(received.length, 1);
+  assert.deepEqual(received[0].messages, ['synthetic clean fixture']);
+  assert.notStrictEqual(received[0].messages, ['synthetic clean fixture']);
   assert.deepEqual(received[0].routeSnapshot, {
     provider: 'probe-loopback', model: 'probe-model', endpoint: 'http://127.0.0.1:43125/v1',
   });
