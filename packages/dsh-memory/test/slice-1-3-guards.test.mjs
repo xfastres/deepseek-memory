@@ -521,7 +521,8 @@ test('turn authority is bound to verified human text and locked across steps and
   assert.notEqual(first.turnContext, retry.turnContext);
   assert.equal(first.callId, retry.callId);
   assert.equal(retry.idempotencyKey, 'explicit-retry');
-  assert.equal(first.turnContext.signal, signal);
+  assert.ok(first.turnContext.signal instanceof AbortSignal);
+  assert.equal(first.turnContext.signal.aborted, false);
   assert.equal(first.turnContext.deadline, 1000);
   assert.equal(first.turnContext.modelLocality, 'local');
   assert.equal(first.turnContext.workspaceId, 'workspace-B');
@@ -532,6 +533,7 @@ test('turn authority is bound to verified human text and locked across steps and
   assert.deepEqual(resolved, [['A', 1], ['B', 1], ['B', 1]]);
 
   step('B', 2, [human('Correction: the existing preference was wrong.')]);
+  assert.equal(first.turnContext.signal.aborted, true, 'starting a new turn aborts old turn write authority');
   assert.deepEqual((await bind('B', 2)).turnContext.allowedReasonKinds, ['correction']);
   assert.deepEqual((await bind('B', 1)).turnContext.allowedOps, ['save']);
   step('B', 3, [human('From now on, I use pnpm.')]);
