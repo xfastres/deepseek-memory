@@ -799,6 +799,75 @@ test('the visibility barrier rejects SPI results that straddle a forget commit',
   assert.deepEqual(await pending, { ok: false, code: 'VISIBILITY_CHANGED' });
 });
 
+test('cross-process HEAD movement invalidates a knowledge search while its SPI is in flight', async t => {
+  const entered = deferred();
+  const released = deferred();
+  const oldDoc = { ownerId, scope: 'global', sourceId: 'external-fixture', path: 'docs/external.md',
+    chunkId: 'external-1', revision: 'r1', contentHash: 'h1', content: 'external snapshot' };
+  const { engine, ledger, call, write } = await fixture(t, { docsSearch: async () => {
+    entered.resolve();
+    await released.promise;
+    return [oldDoc];
+  } });
+  await engine.open();
+  await ledger.open();
+  const saved = await write({ op: 'save', content: 'External retraction invalidates SPI snapshot' });
+  const pending = call('knowledge_search', { query: 'external', source: 'docs' });
+  try {
+    await entered.promise;
+    const current = await ledger.getMemory(saved.memoryId);
+    await ledger.apply({
+      idempotency_key: 'external-retract-during-spi',
+      change_type: 'RETRACT',
+      owner_id: ownerId,
+      target_memory_id: saved.memoryId,
+      expected_base_change_id: current.last_change_id,
+      source_kind: 'user-explicit',
+      source_refs: [{ session_id: 'external-maintenance', event_seq: 2 }],
+    });
+  } finally {
+    released.resolve();
+  }
+  assert.deepEqual(await pending, { ok: false, code: 'VISIBILITY_CHANGED' });
+});
+
+test('cross-process HEAD movement invalidates a knowledge read before it returns', async t => {
+  const entered = deferred();
+  const released = deferred();
+  const oldDoc = { ownerId, scope: 'global', sourceId: 'external-reader', path: 'docs/read.md',
+    chunkId: 'read-1', revision: 'r1', contentHash: 'h1', content: 'read snapshot' };
+  const { engine, ledger, call, write, read } = await fixture(t, {
+    docsSearch: async () => [oldDoc],
+    docReader: async () => {
+      entered.resolve();
+      await released.promise;
+      return { item: oldDoc };
+    },
+  });
+  await engine.open();
+  await ledger.open();
+  const saved = await write({ op: 'save', content: 'External retraction invalidates read snapshot' });
+  const search = await call('knowledge_search', { query: 'read', source: 'docs' });
+  const ref = search.results[0].ref;
+  const pending = read(ref);
+  try {
+    await entered.promise;
+    const current = await ledger.getMemory(saved.memoryId);
+    await ledger.apply({
+      idempotency_key: 'external-retract-during-read',
+      change_type: 'RETRACT',
+      owner_id: ownerId,
+      target_memory_id: saved.memoryId,
+      expected_base_change_id: current.last_change_id,
+      source_kind: 'user-explicit',
+      source_refs: [{ session_id: 'external-maintenance', event_seq: 3 }],
+    });
+  } finally {
+    released.resolve();
+  }
+  assert.deepEqual(await pending, { ok: false, code: 'VISIBILITY_CHANGED' });
+});
+
 test('local-only tools and outbound taint guard prevent any private payload from reaching a remote route', async t => {
   let searches = 0;
   const { engine, turn, ui, call, write } = await fixture(t, { docsSearch: async () => { searches += 1; return []; } });
