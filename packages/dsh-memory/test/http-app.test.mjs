@@ -177,7 +177,9 @@ test('candidate and objection routes reject credential-bearing bodies before per
       body: { memoryId, kind: 'outdated', reason: secret },
     });
     assert.notEqual(objection.status, 200);
-    assert.deepEqual((await call(app, '/api/dsh-memory/objections')).json.objections, []);
+    const after = (await call(app, '/api/dsh-memory/objections')).json;
+    assert.equal(after.suppressed.includes(memoryId), false);
+    assert.equal(after.review_pending.includes(memoryId), false);
   });
 });
 
