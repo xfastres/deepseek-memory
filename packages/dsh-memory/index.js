@@ -222,6 +222,7 @@ export function createRoutes({ dataDir = resolveDataDir(), lookup = () => undefi
     path: `${API_PREFIX}/trace/switch`,
     handler: async (req, res) => {
       if (req.method !== 'POST') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
+      if (!isTrustedWrite(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }
       const app = getApp();
       if (!app.authorizeWrite(req, res)) return;
       if (!app.requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
