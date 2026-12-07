@@ -649,7 +649,7 @@ export function createMemoryApp(options = {}) {
         if (typeof next.autoAccept !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'autoAccept' }); return; }
         if (!Array.isArray(next.autoAcceptTypes)) { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'autoAcceptTypes' }); return; }
         if (!INFERENCE_POLICIES.includes(next.inferencePolicy)) { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'inferencePolicy' }); return; }
-        const written = writeSettings(dataDir, next);
+        const written = await writeSettings(dataDir, next);
         settings();
         writeJson(res, 200, { ok: true, ...written, choices: SETTINGS_CHOICES });
       } catch (error) {
