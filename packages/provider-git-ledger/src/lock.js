@@ -26,7 +26,7 @@
 import { randomUUID } from 'node:crypto';
 import { atomicWrite } from './atomic-file.js';
 import { hostname } from 'node:os';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import * as defaultFsOps from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const LOCK_DIR = '.ledger-lock';
@@ -45,7 +45,9 @@ export class LedgerLockError extends Error {
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 export class RepoLock {
-  constructor(root, { timeoutMs = DEFAULT_LOCK_TIMEOUT_MS, ttlMs = DEFAULT_LOCK_TTL_MS, now = () => Date.now(), pollMs = 25 } = {}) {
+  constructor(root, { timeoutMs = DEFAULT_LOCK_TIMEOUT_MS, ttlMs = DEFAULT_LOCK_TTL_MS, now = () => Date.now(), pollMs = 25,
+    fsOps = defaultFsOps, atomicWriteFn = atomicWrite,
+    retryCodes = process.platform === 'win32' ? ['EBUSY', 'EPERM', 'EACCES'] : [], maxRetries = 8, onRetry } = {}) {
     this.root = root;
     this.path = join(root, LOCK_DIR);
     this.ownerPath = join(this.path, LOCK_OWNER);
@@ -53,66 +55,87 @@ export class RepoLock {
     this.ttlMs = ttlMs;
     this.now = now;
     this.pollMs = pollMs;
+    this.fsOps = fsOps;
+    this.atomicWriteFn = atomicWriteFn;
+    this.retryCodes = new Set(retryCodes);
+    this.maxRetries = maxRetries;
+    this.onRetry = onRetry;
+    this.retryTelemetry = [];
     this.token = undefined;
   }
 
-  /** The recorded owner, or `{ unattributed: true }` when the dir exists without a readable owner. */
+  async retryFs(phase, operation, deadline = this.now() + this.timeoutMs) {
+    let attempt = 0;
+    for (;;) {
+      try { return await operation(); }
+      catch (error) {
+        if (!this.retryCodes.has(error?.code)) throw error;
+        if (attempt >= this.maxRetries || this.now() >= deadline) {
+          throw new LedgerLockError('temporary filesystem contention exceeded retry budget', { phase, code: error.code, attempts: attempt + 1 });
+        }
+        const event = { phase, code: error.code };
+        this.retryTelemetry.push(event);
+        if (this.retryTelemetry.length > 100) this.retryTelemetry.shift();
+        try { this.onRetry?.(event); } catch { /* Telemetry must not change lock ownership. */ }
+        await sleep(Math.min(this.pollMs * 2 ** attempt, 100));
+        attempt += 1;
+      }
+    }
+  }
+
+  /** The recorded owner, or an unattributed marker when the directory has no readable owner. */
   async readHolder() {
     try {
-      const raw = await readFile(this.ownerPath, 'utf8');
+      const raw = await this.retryFs('holder.read', () => this.fsOps.readFile(this.ownerPath, 'utf8'));
       const parsed = JSON.parse(raw);
       if (typeof parsed?.token !== 'string') return { unattributed: true, reason: 'owner.json has no token' };
       return parsed;
     } catch (error) {
-      if (error?.code === 'ENOENT') {
-        // Either no lock at all, or a lock directory whose owner has not been
-        // written yet (or whose owner file was removed). Distinguish by dir.
-        return (await this.dirExists()) ? { unattributed: true, reason: 'owner.json absent' } : undefined;
-      }
-      return { unattributed: true, reason: `owner.json unreadable: ${error?.code ?? error?.message}` };
+      if (error?.code === 'ENOENT') return (await this.dirExists()) ? { unattributed: true, reason: 'owner.json absent' } : undefined;
+      if (error instanceof LedgerLockError) throw error;
+      return { unattributed: true, reason: 'owner.json unreadable' };
     }
   }
 
   async dirExists() {
     try {
-      const info = await stat(this.path);
+      const info = await this.retryFs('lock.stat', () => this.fsOps.stat(this.path));
       return info.isDirectory();
-    } catch {
-      return false;
+    } catch (error) {
+      if (error?.code === 'ENOENT') return false;
+      throw error;
     }
   }
 
-  /**
-   * Staleness requires positive evidence: an expired TTL, or an unattributed
-   * lock directory that is older than the TTL (its owner died before it could
-   * record itself). An unreadable-but-recent lock is treated as LIVE.
-   */
+  /** Staleness requires positive evidence: expired TTL or an old unattributed directory. */
   async isStale(holder) {
     if (holder === undefined) return true;
     if (holder.unattributed === true) {
-      try {
-        const info = await stat(this.ownerPath).catch(() => stat(this.path));
-        return this.now() - info.mtimeMs > this.ttlMs;
-      } catch {
-        return false; // cannot age it: assume live, let the waiter time out loudly
+      let info;
+      try { info = await this.retryFs('stale.owner-stat', () => this.fsOps.stat(this.ownerPath)); }
+      catch (error) {
+        if (error?.code !== 'ENOENT') throw error;
+        try { info = await this.retryFs('stale.directory-stat', () => this.fsOps.stat(this.path)); }
+        catch (directoryError) { if (directoryError?.code === 'ENOENT') return false; throw directoryError; }
       }
+      return this.now() - info.mtimeMs > this.ttlMs;
     }
     const expires = holder.expires_at;
     if (typeof expires === 'number') return expires <= this.now();
-    // An owner record without a numeric expiry is only reclaimable once old.
     try {
-      const info = await stat(this.ownerPath);
+      const info = await this.retryFs('stale.owner-stat', () => this.fsOps.stat(this.ownerPath));
       return this.now() - info.mtimeMs > this.ttlMs;
-    } catch {
-      return false;
+    } catch (error) {
+      if (error?.code === 'ENOENT') return false;
+      throw error;
     }
   }
 
-  /** Claim the lock, waiting up to `timeoutMs`. Throws LedgerLockError on contention. */
+  /** Claim the lock, waiting up to timeoutMs. */
   async acquire() {
     const deadline = this.now() + this.timeoutMs;
     for (;;) {
-      if (await this.tryAcquireOnce()) return this.release.bind(this, this.token);
+      if (await this.tryAcquireOnce(deadline)) return this.release.bind(this, this.token);
       if (this.now() >= deadline) {
         const holder = await this.readHolder();
         throw new LedgerLockError('memory repository is locked by another writer', { holder, waitedMs: this.timeoutMs });
@@ -121,65 +144,62 @@ export class RepoLock {
     }
   }
 
-  async tryAcquireOnce() {
+  async tryAcquireOnce(deadline = this.now() + this.timeoutMs) {
     const token = randomUUID();
-    const payload = {
-      token,
-      pid: process.pid,
-      host: hostname(),
-      acquired_at: this.now(),
-      expires_at: this.now() + this.ttlMs,
-    };
-    // mkdir is the atomic exclusivity primitive.
+    const payload = { token, pid: process.pid, host: hostname(), acquired_at: this.now(), expires_at: this.now() + this.ttlMs };
     let created = false;
     try {
-      await mkdir(this.path);
+      await this.retryFs('acquire.mkdir', () => this.fsOps.mkdir(this.path), deadline);
       created = true;
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error;
     }
     if (created) {
-      await writeFile(this.ownerPath, JSON.stringify(payload));
+      try {
+        await this.retryFs('acquire.owner-write', () => this.fsOps.writeFile(this.ownerPath, JSON.stringify(payload)), deadline);
+      } catch (error) {
+        try { await this.retryFs('acquire.cleanup', () => this.fsOps.rm(this.path, { recursive: true, force: true }), deadline); }
+        catch (cleanupError) { throw new LedgerLockError('failed to clean up an incomplete lock directory', { phase: 'acquire.cleanup', code: cleanupError?.code, originalCode: error?.code }); }
+        throw error;
+      }
       this.token = token;
       return true;
     }
-    // Someone holds it. Reclaim only on positive staleness evidence.
     const holder = await this.readHolder();
     if (!(await this.isStale(holder))) return false;
     const aside = `${this.path}.stale-${randomUUID()}`;
     try {
-      await rename(this.path, aside);
+      await this.retryFs('reclaim.rename', () => this.fsOps.rename(this.path, aside), deadline);
     } catch (error) {
-      if (error?.code === 'ENOENT') return false; // another reclaimer already won
+      if (error?.code === 'ENOENT') return false;
       throw error;
     }
-    const movedHolder = await this.readHolderAt(aside);
-    if (!(await this.isStaleAt(aside, movedHolder))) {
-      // We raced a live owner: put it back and report contention.
-      await rename(aside, this.path).catch(() => {});
+    const movedHolder = await this.readHolderAt(aside, deadline);
+    if (!(await this.isStaleAt(aside, movedHolder, deadline))) {
+      try { await this.retryFs('reclaim.restore', () => this.fsOps.rename(aside, this.path), deadline); }
+      catch (error) { throw new LedgerLockError('could not restore a lock that became live during reclaim', { phase: 'reclaim.restore', code: error?.code }); }
       return false;
     }
-    await rm(aside, { recursive: true, force: true });
-    return this.tryAcquireOnce();
+    await this.retryFs('reclaim.remove', () => this.fsOps.rm(aside, { recursive: true, force: true }), deadline);
+    return this.tryAcquireOnce(deadline);
   }
 
-  async readHolderAt(dir) {
+  async readHolderAt(dir, deadline = this.now() + this.timeoutMs) {
+    let raw;
+    try { raw = await this.retryFs('reclaim.owner-read', () => this.fsOps.readFile(join(dir, LOCK_OWNER), 'utf8'), deadline); }
+    catch (error) { if (error?.code === 'ENOENT') return { unattributed: true }; throw error; }
     try {
-      const parsed = JSON.parse(await readFile(join(dir, LOCK_OWNER), 'utf8'));
+      const parsed = JSON.parse(raw);
       return typeof parsed?.token === 'string' ? parsed : { unattributed: true };
-    } catch {
-      return { unattributed: true };
-    }
+    } catch { return { unattributed: true }; }
   }
 
-  async isStaleAt(dir, holder) {
+  async isStaleAt(dir, holder, deadline = this.now() + this.timeoutMs) {
     if (holder.unattributed === true) {
       try {
-        const info = await stat(dir);
+        const info = await this.retryFs('reclaim.stat', () => this.fsOps.stat(dir), deadline);
         return this.now() - info.mtimeMs > this.ttlMs;
-      } catch {
-        return true;
-      }
+      } catch (error) { if (error?.code === 'ENOENT') return true; throw error; }
     }
     return typeof holder.expires_at === 'number' ? holder.expires_at <= this.now() : false;
   }
@@ -193,16 +213,14 @@ export class RepoLock {
   /** Refresh expiry so a long write is not stolen by a waiter. */
   async heartbeat() {
     const holder = await this.readHolder();
-    if (!this.token || holder?.token !== this.token) {
-      throw new LedgerLockError('lock ownership lost while writing', { holder });
-    }
+    if (!this.token || holder?.token !== this.token) throw new LedgerLockError('lock ownership lost while writing', { holder });
+    const deadline = this.now() + this.timeoutMs;
     try {
-      await atomicWrite(this.ownerPath, JSON.stringify({ ...holder, expires_at: this.now() + this.ttlMs }), {
-        createParent: false,
-        beforePublish: async () => {
+      await this.retryFs('heartbeat.publish', () => this.atomicWriteFn(this.ownerPath, JSON.stringify({ ...holder, expires_at: this.now() + this.ttlMs }), {
+        createParent: false, beforePublish: async () => {
           if (!(await this.isOwnedByMe())) throw new LedgerLockError('lock ownership lost while writing');
         },
-      });
+      }), deadline);
     } catch (error) {
       if (!(await this.isOwnedByMe())) throw new LedgerLockError('lock ownership lost while writing');
       throw error;
@@ -211,14 +229,11 @@ export class RepoLock {
 
   async release(token = this.token) {
     if (token === undefined || token !== this.token) return;
-    this.token = undefined;
     const holder = await this.readHolder();
-    // Deleting another writer's lock would break exclusivity: only the owner removes it.
-    if (holder?.token !== token || await this.isStale(holder)) return;
-    await rm(this.path, { recursive: true, force: true });
+    if (holder?.token !== token || await this.isStale(holder)) { this.token = undefined; return; }
+    await this.retryFs('release.remove', () => this.fsOps.rm(this.path, { recursive: true, force: true }), this.now() + this.timeoutMs);
+    this.token = undefined;
   }
 
-  async isHeld() {
-    return this.dirExists();
-  }
+  async isHeld() { return this.dirExists(); }
 }
