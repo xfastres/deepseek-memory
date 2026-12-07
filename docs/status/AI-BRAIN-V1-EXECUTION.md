@@ -1,3 +1,58 @@
+# AI Brain V1 · 工程续作与验收记录
+
+日期 2026-12-07。基线 `feat/ai-brain-v1` / `a2cd147581ba09a9511320f1bf7c204d2836b9cd`。仓库非 shallow，`git fsck --full` 退出 0，仅报未引用对象。运行环境 Windows 11 Pro `10.0.26100`、Node `v24.14.1`、Git `2.48.1.windows.1`。
+
+## 架构和交付
+
+S3 是角色权威存储。Windows 实测三组 5k 存量、100 轮含快照写入 p95 为 **6.46、6.38、7.53 ms**，15 次冷打开加投影为 **48.16–69.85 ms**，满足 `06` 的本次隔离验收预算。SQLite WAL/FULL 单记录写入 p95 为 **1.27、1.30、1.39 ms**。SQLite 对照覆盖底层持久化与共享投影，S3 另包含正式入站校验和哈希链。见 [ADR-001](../adr/ADR-001-character-core-storage-and-m1-architecture.md) 和 [05/06 差异对照](AI-BRAIN-M1-SPEC-DELTA.md)。
+
+| 文件 | 本轮职责 |
+|---|---|
+| `packages/character-core/src/{index,rules}.js` | 无头 API、版本规则、L1/游标入口、Provider、备份及过滤后的 Dossier |
+| `packages/character-core/src/{store,l1-sync}.js` | 身份、哈希链、Windows 锁、可校验快照、归档冲突检查、跨库水位 |
+| `packages/character-core/src/{extractor-validator,projection,context-compiler}.js` | 证据与分级、撤回与纯函数投影、召回和 XML 编译 |
+| `packages/character-core/package.json`、`bin/character-cli.mjs`、`README.md` | 零外部 npm 依赖入口、合成 REPL、使用和兼容说明 |
+| `packages/character-core/brain.test.mjs` | 原 14 例，修正回环测试临时目录清理顺序 |
+| `packages/character-core/test/{policy,projection,provider,store}.test.js`、`fixtures/{synthetic.js,worker.mjs}`、`bench/storage.mjs` | Windows 回归、FakeProvider、合成压力与实际崩溃、同工作负载基准 |
+| `scripts/ai-brain-m2-pre.mjs`、`scripts/lib/ai-brain-host-observer.mjs` | 真实 RC.5 隔离启动、生命周期、冷启动和合并快照观测 |
+| `docs/adr/ADR-001-character-core-storage-and-m1-architecture.md`、`docs/status/AI-BRAIN-M2-PRE-PROBE.md`、`docs/status/AI-BRAIN-M1-SPEC-DELTA.md`、本记录 | ADR、宿主复现、原规格对照、验收与移交 |
+
+## 测试与证据等级
+
+| 命令（仓库根目录，另有说明除外） | Windows Node v24.14.1 结果 |
+|---|---|
+| `node --test packages/character-core/brain.test.mjs packages/character-core/test/*.test.js scripts/memory-flow-live.test.mjs` | **47 通过 / 0 失败**，2,184.6104 ms。含原 14、M1 新增 21、旧 tracer 12 |
+| 在 `packages/character-core` 目录运行 `node --test` | **35 通过 / 0 失败**，2,232.1212 ms，随后用汇总命令复核 |
+| `node --test packages/dsh-memory/test/*.test.mjs` | **409 通过 / 0 失败**，100,523.3993 ms |
+| `node --test packages/memory-engine/test/*.test.js` | **54 通过 / 0 失败**，196,587.5251 ms |
+| `node --test packages/provider-git-ledger/test/*.test.js` | **81 通过 / 1 失败**，256,095.0536 ms。既有 adapter 用例缺少 `dsh-mnemon-source-memory-spaces`，`ERR_MODULE_NOT_FOUND` |
+| `node --test packages/l0-conversation/test/*.test.js` | **7 通过 / 0 失败**，392.7721 ms |
+| `node packages/character-core/bench/storage.mjs` | 三次 Windows 跑数见 ADR。双进程写入为独立测试，200/200 事件完整 |
+| `node packages/character-core/bin/character-cli.mjs <临时目录>` | 两次启动均成功，重启前后召回同一合成事件 ID，旧 SQLite 沙盒 CLI 保留 |
+| `node scripts/ai-brain-m2-pre.mjs 'D:/Software/DSH' (Get-Command git.exe).Source` | 真实 DSH `0.2.2-rc.5`，内置 Node `v24.21.0`。见 [探针记录](AI-BRAIN-M2-PRE-PROBE.md) |
+
+**真实运行**覆盖本机 SQLite 活动读取及 SHA-256 回执、HTTP 回环收包、双 OS 进程 S3 写入、锁持有者退出后的 EOF 恢复、`datasync` 后游标未推进时的进程退出与去重、哈希链和七字段快照校验。Windows 初次复现旧 SQLite 回环测试时报 `EPERM rm`，随后 HTTP 服务器仍持活跃句柄。修复清理顺序后保留原断言与证据。
+
+**模拟/FakeProvider**覆盖提取分级分批、逐轮证据、两种 Provider 接口、合成请求隔离、工作区隔离、L1 对账输入和双历史输出等价。L1 六类事件用合成回执验证。100 个种子、2,400 个模拟评价验证默认无自动巩固。DSH 探针接收端返回固定 SSE，其中宿主和实际请求均为真实。
+
+**未验证/阻塞**包括生产 L1 `changes/` 接线、第一出站共用守卫、已发送旧历史的清理、真实交互 TUI 来源、从已测试拦截点取得 `baseURL`、生产 tokenizer 与模型行为、多主机锁和硬件断电。原生产 ledger 的 SDK 用例因缺依赖保持基线失败。
+
+## 阶段状态
+
+| 阶段或决定 | 状态 |
+|---|---|
+| M1 | **无头 S3 闭环已完成并通过 Windows/Node 独立复核（47/47 通过）。** 原 SQLite 兼容证据继续可运行。 |
+| M2-Pre | **部分通过。** RC.5 四组真实证据已归档。完整路由三元组绑定与交互 TUI 强人类标记仍有缺口。 |
+| OD-5 / S0-1–S0-4 | **未获授权 / 未启动生产修改。** 真实宿主观测到 `outbound:guard-unavailable`，保留为共用守卫接线依据。 |
+| M2 | **阻塞。** 仍需 OD-5、S0-1–S0-4 合入、加固锁与共用守卫接线和 M2-Pre 剩余项验收。 |
+| OD-2 / OD-3 / OD-6 | 外部接收方及账单授权、生产角色恢复与分岔决策、真实模型评测和真人试点各有独立决策门。本轮未调用付费模型或访问真实私人记忆。 |
+
+本轮改动已由监工完成独立复跑验收（`47/47` 通过、`git diff --check` 退出 0），仅提交推送至 Draft PR #12 所在分支 `feat/ai-brain-v1`，未修改或合并 `main`。四个受保护生产包和预先存在的未跟踪 `docs/research/council/round4/` 均未改动且未纳入提交。
+
+---
+
+## 历史记录 · PR #12 初次 SQLite 沙盒交付
+
 # AI Brain V1 execution record — 2026-12-07
 
 **Disposition: CHANGES REQUIRED / partial V1 sandbox, not accepted.** No production admission; do not merge main or run on actual private data.

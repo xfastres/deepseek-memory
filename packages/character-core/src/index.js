@@ -1,0 +1,393 @@
+import { request } from 'node:http';
+import { CharacterStore, journalRow } from './store.js';
+import { assertNoSensitiveText, makeDraft, providerBatches, turnFingerprint, turnKey,
+  validateCandidate, validateTurn } from './extractor-validator.js';
+import { project, semanticStateHash, validateAgainstHistory } from './projection.js';
+import { compileContext, recallEpisodes } from './context-compiler.js';
+import { emptyL1, l1Index, reconcileL1 } from './l1-sync.js';
+import { canonical, hash, identifier, normalizeView, requireThat, RULE_SET_V1, timestamp } from './rules.js';
+
+export { compileContext, estimateTokens, sanitizeMemoryText } from './context-compiler.js';
+export { makeEvidence, quoteDigest } from './extractor-validator.js';
+export { project, proposedGrowthTarget, semanticStateHash } from './projection.js';
+export { RULE_SET_V1 } from './rules.js';
+
+const snapshotVersion = 'character/snapshot@1';
+const cursorVersion = 'character/extraction-cursor@1';
+const hostMeta = Object.freeze({ provider: 'trusted-host', model: 'deterministic-host',
+  prompt_version: 'owner-events@1', calibration_version: null });
+const equal = (a, b) => canonical(a) === canonical(b);
+const withoutTime = ({ recorded_at, ...draft }) => draft;
+const candidateFingerprint = draft => hash(withoutTime(draft));
+const heads = cache => ({ journal_seq: cache.events.length,
+  journal_head_hash: cache.events.at(-1)?.hash ?? cache.root.birth_hash });
+const sensitiveMeta = ['provider', 'model', 'prompt_version', 'calibration_version'];
+const externallyTrusted = ['amendment', 'trait_consolidation', 'opinion_event'];
+const withScope = turn => ({ workspaceId: turn.workspace_id, routeView: 'local', domain: turn.domain, now: turn.occurred_at });
+const now = () => new Date().toISOString();
+
+function validateProvider(provider) {
+  requireThat(provider && ['fixture', 'loopback'].includes(provider.kind) && provider.meta &&
+    Object.keys(provider.meta).length === sensitiveMeta.length && sensitiveMeta.every(key =>
+      Object.hasOwn(provider.meta, key) && (typeof provider.meta[key] === 'string' && provider.meta[key].length > 0 &&
+        provider.meta[key].length <= 128 || key === 'calibration_version' && provider.meta[key] === null)),
+  'explicit offline or loopback Provider required');
+  assertNoSensitiveText(provider.meta);
+}
+
+export class CharacterCore {
+  #store;
+  constructor(directory, options = {}) {
+    this.#store = new CharacterStore(directory, options);
+  }
+
+  static async open(directory, options = {}) {
+    const core = new CharacterCore(directory, options);
+    await core.#store.initialize(options, root => {
+      assertNoSensitiveText({ name: root.born_name, constitution: root.constitution, context: root.initial_context, words: root.first_words });
+    });
+    return core;
+  }
+
+  async identity() {
+    return this.#store.withStore(cache => structuredClone(cache.root));
+  }
+
+  async close() {
+    return this.#store.close();
+  }
+
+  // The caller is a trusted owner adapter. Provider output uses a separate entry point.
+  async appendOwnerEvent(turnInput, candidateInput, idempotencyKey, { authorizeGlobalExperience = false } = {}) {
+    const turn = validateTurn(turnInput);
+    requireThat(identifier(idempotencyKey), 'invalid idempotency key');
+    const candidate = validateCandidate(candidateInput, turn, { owner: true, authorizeGlobalExperience });
+    return this.#store.withStore(async (cache, lock) => {
+      const [id] = await this.#append(cache, lock, turn, [candidate], ['owner:' + idempotencyKey], hostMeta);
+      return id;
+    });
+  }
+
+  async #l1() {
+    try {
+      const saved = await this.#store.readSidecar('l1-sync.json') ?? emptyL1();
+      l1Index(saved);
+      return saved;
+    } catch {
+      return emptyL1();
+    }
+  }
+
+  async reconcileL1(sync, verifiedAt = now()) {
+    return this.#store.withStore(async (_cache, lock) => {
+      const old = await this.#l1();
+      try {
+        const next = reconcileL1(old, structuredClone(sync), verifiedAt);
+        await this.#store.writeSidecar('l1-sync.json', next, lock);
+        return { l1_sync_status: next.sync_status, l1_watermark: next.last_l1_head };
+      } catch (error) {
+        await this.#store.writeSidecar('l1-sync.json', { ...old, sync_status: 'unverifiable' }, lock);
+        throw error;
+      }
+    });
+  }
+
+  async #append(cache, lock, turn, candidates, keys, appraiser) {
+    requireThat(turn.occurred_at >= cache.root.born_at, 'turn predates character birth');
+    const previous = heads(cache);
+    const rows = [], staged = new Map(), ids = [];
+    const lookup = { get: id => staged.get(id) ?? cache.byId.get(id) };
+    let l1;
+    for (const [index, candidate] of candidates.entries()) {
+      const draft = makeDraft(candidate, turn, keys[index], now(), appraiser);
+      // Bind approvals to the proposal and every item of evidence before idempotency checks.
+      if (draft.payload.op === 'approve_major_growth' && draft.type === 'amendment') {
+        draft.derived_from = [...new Set([...draft.derived_from, draft.payload.target_event_id, ...draft.payload.patch.evidence_ids])];
+      }
+      const existing = cache.byKey.get(draft.idempotency_key);
+      if (existing) {
+        const { hash, schema, seq, rule_version, prev_hash, event_id, ...stored } = existing;
+        requireThat(candidateFingerprint(stored) === candidateFingerprint(draft), 'idempotency conflict');
+        ids.push(event_id);
+        continue;
+      }
+      const needsProjection = externallyTrusted.includes(draft.type) || draft.depends_on.length ||
+        draft.derived_from.length || draft.resolves.length;
+      if (needsProjection) l1 ??= await this.#l1();
+      const projected = needsProjection ? project(cache.root, [...cache.events, ...rows], l1,
+        { ...withScope(turn), l1Head: l1.last_l1_head }) : undefined;
+      if (draft.type === 'trait_consolidation') {
+        requireThat(![...cache.events, ...rows].some(row => row.type === 'trait_consolidation' &&
+          row.payload.review_id === draft.payload.review_id), 'growth review ID is already in use');
+      }
+      validateAgainstHistory(draft, lookup, projected);
+      const seq = previous.journal_seq + rows.length + 1;
+      const row = journalRow(draft, seq, rows.at(-1)?.hash ?? previous.journal_head_hash, cache.root.birth_hash);
+      requireThat(!lookup.get(row.event_id), 'event ID collision');
+      rows.push(row);
+      staged.set(row.event_id, row);
+      ids.push(row.event_id);
+    }
+    await this.#store.append(cache, lock, rows);
+    if (rows.length && Math.floor(previous.journal_seq / this.#store.snapshotEvery) !==
+        Math.floor(cache.events.length / this.#store.snapshotEvery)) {
+      const state = l1 ?? await this.#l1();
+      await this.#publishSnapshot(cache, lock, state, normalizeView({ now: now(), l1Head: state.last_l1_head }));
+    }
+    return ids;
+  }
+
+  async #publishSnapshot(cache, lock, l1, view) {
+    const output = project(cache.root, cache.events, l1, view);
+    const snapshot = makeSnapshot(cache, l1, view, output.state);
+    await this.#store.writeSidecar('state.snapshot.json', snapshot, lock);
+    return snapshot;
+  }
+
+  async checkpoint(options = {}) {
+    const view = normalizeView(options);
+    return this.#store.withStore(async (cache, lock) => {
+      const l1 = await this.#l1();
+      return this.#publishSnapshot(cache, lock, l1, view);
+    });
+  }
+
+  async loadSnapshot(options = {}) {
+    const view = normalizeView(options);
+    return this.#store.withStore(async cache => {
+      const l1 = await this.#l1();
+      const output = project(cache.root, cache.events, l1, view);
+      const expected = makeSnapshot(cache, l1, view, output.state);
+      let existing;
+      try {
+        existing = await this.#store.readSidecar('state.snapshot.json');
+      } catch {
+        return { reused: false, ...expected };
+      }
+      const reused = output.l1_sync_status === 'synced' && snapshotMatches(existing, expected);
+      return { reused, ...expected };
+    });
+  }
+
+  async #project(options, operation) {
+    const view = normalizeView(options);
+    return this.#store.withStore(async cache => {
+      const l1 = await this.#l1();
+      const result = project(cache.root, cache.events, l1, view);
+      result.journal_revision = heads(cache).journal_seq;
+      return operation(result);
+    });
+  }
+
+  async state(options = {}) {
+    return this.#project(options, result => ({ ...result.state, semantic_state_hash: semanticStateHash(result.state) }));
+  }
+
+  async compile(query = '', options = {}) {
+    return this.#project(options, result => compileContext(result, query, { ...result.view, tokenMeter: options.tokenMeter }));
+  }
+
+  async recall(query, options = {}) {
+    return this.#project(options, result => recallEpisodes(result, query, result.view));
+  }
+
+  async exportDossier(options = {}) {
+    return this.#project(options, ({ state, episodes, view }) => JSON.parse(canonical({
+      schema: 'character/dossier@1', workspace_id: view.workspaceId,
+      privacy_filter: view.routeView === 'local' ? 'local_safe' : 'remote_safe',
+      semantic_state_hash: semanticStateHash(state), state,
+      episodes: [...episodes.values()].map(({ event_id, payload, occurred_at }) => ({ event_id, payload, occurred_at })),
+    })));
+  }
+
+  async checkImport(backupDirectory) {
+    return this.#store.checkImport(backupDirectory);
+  }
+
+  async createArchive(destination) {
+    return this.#store.createArchive(destination);
+  }
+
+  async #cursor() {
+    const value = await this.#store.readSidecar('extraction-cursor.json') ?? { schema: cursorVersion, turns: {} };
+    requireThat(value && value.schema === cursorVersion && value.turns &&
+      Object.getPrototypeOf(value.turns) === Object.prototype, 'invalid extraction cursor');
+    return value;
+  }
+
+  async queueCompleted(turnInput, extractorVersion = 'extract@1') {
+    const turn = validateTurn(turnInput);
+    requireThat(typeof extractorVersion === 'string' && /^[A-Za-z0-9_@.-]{1,64}$/.test(extractorVersion), 'invalid extractor version');
+    return this.#store.withStore(async (cache, lock) => {
+      const key = turnKey(cache.root, turn, extractorVersion);
+      const fingerprint = turnFingerprint(turn);
+      const cursor = await this.#cursor(), existing = cursor.turns[key];
+      if (existing) {
+        requireThat(existing.fingerprint === fingerprint, 'completed turn idempotency conflict');
+        return key;
+      }
+      const task = { key, fingerprint, turn, extractorVersion };
+      cursor.turns[key] = providerBatches([task]).length ? { ...task, status: 'pending' } :
+        { key, fingerprint, status: 'skipped', event_ids: [] };
+      await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
+      return key;
+    });
+  }
+
+  async #commitExtracted(key) {
+    return this.#store.withStore(async (cache, lock) => {
+      const cursor = await this.#cursor(), task = cursor.turns[key];
+      if (task?.status !== 'prepared') return;
+      requireThat(turnFingerprint(task.turn) === task.fingerprint, 'extraction cursor evidence mismatch');
+      const turn = validateTurn(task.turn);
+      validateProvider({ kind: task.provider_kind, meta: task.appraiser });
+      requireThat(Array.isArray(task.candidates) && task.candidates.length <= 16, 'invalid extraction candidates');
+      const candidates = task.candidates.map(candidate => validateCandidate(candidate, turn));
+      const event_ids = await this.#append(cache, lock, turn, candidates, candidates.map((_, index) => key + ':' + index), task.appraiser);
+      cursor.turns[key] = { key, fingerprint: task.fingerprint, status: 'done', event_ids };
+      await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
+    });
+  }
+
+  async drain(provider) {
+    if (provider !== undefined) {
+      validateProvider(provider);
+      requireThat(typeof provider.extract === 'function', 'Provider.extract is required');
+    }
+    const tasks = await this.#store.withStore(async () => Object.values((await this.#cursor()).turns));
+    for (const task of tasks.filter(item => item.status === 'prepared')) await this.#commitExtracted(task.key);
+    if (!provider) return this.extractionStatus();
+    const pending = tasks.filter(item => item.status === 'pending' &&
+      (item.turn.sensitivity === 'normal' || provider.kind === 'fixture'));
+    for (const task of pending) {
+      requireThat(turnFingerprint(task.turn) === task.fingerprint, 'extraction cursor evidence mismatch');
+      validateTurn(task.turn);
+    }
+    const pendingByKey = new Map(pending.map(task => [task.key, task]));
+    const batches = providerBatches(pending);
+    for (const bucket of batches) {
+      for (let offset = 0; offset < bucket.length; offset += 8) {
+        const batch = bucket.slice(offset, offset + 8);
+        const requests = structuredClone(batch);
+        const result = await provider.extract(requests);
+        requireThat(Array.isArray(result) && result.length === batch.length &&
+          new Set(result.map(output => output?.key)).size === result.length, 'invalid Provider batch response');
+        const prepared = result.map(output => {
+          requireThat(output && Object.keys(output).length === 2 && batch.some(item => item.key === output.key) &&
+            Array.isArray(output.candidates) && output.candidates.length <= 16, 'invalid Provider turn response');
+          const task = pendingByKey.get(output.key);
+          const candidates = output.candidates.map(candidate => validateCandidate(candidate, task.turn));
+          return { ...task, status: 'prepared', candidates, appraiser: structuredClone(provider.meta), provider_kind: provider.kind };
+        });
+        await this.#store.withStore(async (_cache, lock) => {
+          const cursor = await this.#cursor();
+          for (const item of prepared) {
+            if (cursor.turns[item.key]?.status === 'pending') cursor.turns[item.key] = item;
+          }
+          await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
+        });
+        for (const item of prepared) await this.#commitExtracted(item.key);
+      }
+    }
+    return this.extractionStatus();
+  }
+
+  async extractionStatus() {
+    return this.#store.withStore(async () => Object.values((await this.#cursor()).turns).map(({ key, status, event_ids }) =>
+      ({ key, status, event_ids: event_ids ?? [] })));
+  }
+
+  async chat(provider, turnInput, query, options = {}) {
+    validateProvider(provider);
+    requireThat(typeof provider.chat === 'function', 'Provider.chat is required');
+    const turn = validateTurn(turnInput);
+    requireThat(options.workspaceId === undefined || options.workspaceId === turn.workspace_id, 'chat workspace mismatch');
+    const view = { ...options, workspaceId: turn.workspace_id,
+      routeView: provider.kind === 'fixture' ? options.routeView ?? 'remote' : 'remote' };
+    const classified = providerBatches([{ key: 'chat', turn }]).flat()[0]?.turn ??
+      // Greetings may be ignored by extraction and still need a chat response.
+      (turn.sensitivity === 'normal' && turn.messages.map(({ text, allowed_spans, speaker }) =>
+        ({ speaker, spans: allowed_spans.map(span => ({ text: text.slice(span.start_offset, span.end_offset) })) })));
+    if (!classified || turn.sensitivity !== 'normal' && provider.kind !== 'fixture') {
+      return { reply: null, extraction: 'not-sent' };
+    }
+    assertNoSensitiveText(query ?? '');
+    const envelope = await this.compile(query, view);
+    const reply = await provider.chat({ context: envelope.xml, messages: classified.messages ?? classified });
+    requireThat(typeof reply === 'string' && reply.length > 0 && reply.length <= 8192, 'invalid Provider chat response');
+    assertNoSensitiveText(reply);
+    const key = await this.queueCompleted(turn);
+    return { reply, extraction: 'queued', key };
+  }
+}
+
+function makeSnapshot(cache, l1, view, state) {
+  return { schema: snapshotVersion, character_id: cache.root.character_id, lineage_id: cache.root.lineage_id,
+    ...heads(cache), route_view: view.routeView, workspace_id: view.workspaceId,
+    l1_watermark: l1.last_l1_head, rule_version: RULE_SET_V1.version, semantic_state_hash: semanticStateHash(state),
+    computed_at: view.now, domain: view.domain, state };
+}
+
+function snapshotMatches(saved, expected) {
+  if (!saved) return false;
+  try {
+    return ['schema', 'character_id', 'lineage_id', 'computed_at', 'domain', 'journal_seq', 'journal_head_hash',
+      'route_view', 'workspace_id', 'l1_watermark', 'rule_version', 'semantic_state_hash'].every(key => saved[key] === expected[key]) &&
+      semanticStateHash(saved.state) === saved.semantic_state_hash;
+  } catch {
+    return false;
+  }
+}
+
+// Implementors receive only admitted spans. Fixture methods must be in-process and offline.
+export class FakeProvider {
+  constructor({ extract, chat = () => 'Synthetic reply', model = 'fixture' }) {
+    this.kind = 'fixture';
+    this.meta = { provider: 'fake-provider', model, prompt_version: 'extract@1', calibration_version: null };
+    this.extract = extract;
+    this.chat = chat;
+  }
+}
+
+export class LoopbackProvider {
+  constructor(endpoint, model) {
+    requireThat(typeof endpoint === 'string' && /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/v1\/character$/.test(endpoint) &&
+      typeof model === 'string' && model.trim() && model.length <= 128, 'explicit loopback Provider required');
+    this.kind = 'loopback';
+    this.meta = { provider: 'loopback', model, prompt_version: 'extract@1', calibration_version: null };
+    const url = new URL(endpoint);
+    this.extract = turns => loopback(url, { action: 'extract', model, turns });
+    this.chat = async payload => (await loopback(url, { action: 'chat', model, ...payload })).reply;
+  }
+}
+
+function loopback(url, payload) {
+  const body = JSON.stringify(payload);
+  requireThat(Buffer.byteLength(body) <= 131_072, 'loopback request exceeds budget');
+  return new Promise((resolve, reject) => {
+    const req = request(url, {
+      method: 'POST', agent: false, signal: AbortSignal.timeout(15_000),
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+    }, response => {
+      const chunks = [];
+      let length = 0;
+      response.on('error', reject);
+      response.on('data', chunk => {
+        length += chunk.length;
+        if (length > 131_072) response.destroy(new Error('loopback response exceeds budget'));
+        else chunks.push(chunk);
+      });
+      response.on('end', () => {
+        try {
+          requireThat(response.statusCode === 200, 'loopback Provider refused request');
+          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        } catch (error) {
+          reject(error);
+        }
+      });
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+

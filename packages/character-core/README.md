@@ -1,4 +1,22 @@
-# AI Brain V1 — sandbox implementation candidate
+# AI Brain V1
+
+## S3 headless role kernel
+
+From the repository root, use Windows Node v24.14.1 or the compatible Node version packaged with the target host. Pass a new directory containing synthetic data only.
+
+    node --test packages/character-core/test/*.test.js
+    node packages/character-core/bin/character-cli.mjs <synthetic-data-directory>
+    node packages/character-core/bench/storage.mjs
+
+The CLI records fictional experiences with FakeProvider and demonstrates restart, recall and logical withdrawal. The runtime-facing API is `src/index.js`. A trusted owner adapter supplies completed-turn evidence and current L1 HEAD. The core validates each message, span and candidate before append. Provider batches only admitted spans in one workspace and sensitivity class. The built-in HTTP adapter requires an explicitly selected IPv4 loopback route. Run the FakeProvider callbacks as trusted offline code. Close the core with `await core.close()` when the owner process stops using it.
+
+The authority is `identity.json` and a hash-chained `journal.jsonl`. Cursor and L1 watermarks are local sidecars. Projection, recall and Dossier enforce the requested workspace and route. A missing workspace selects the authorized global view. Supply `l1Head` from the trusted host to enable linked episodes. The complete final XML is measured with a caller token meter or the documented offline estimate.
+
+Owner-only `createArchive` stores a local read-only archive and `checkImport` refuses conflicting lineage. Use filtered `exportDossier` for an authorized portable state view. Raw archives contain original records and are for local custody.
+
+See the [storage ADR](../../docs/adr/ADR-001-character-core-storage-and-m1-architecture.md) and [V1 evidence](../../docs/status/AI-BRAIN-V1-EXECUTION.md).
+
+## PR #12 SQLite compatibility sandbox
 
 **Status: partial V1, not production-ready.** This package is an independent, single-owner, synthetic-data sandbox. Do not point it at real DSH memory, use private production data, or deploy it as a service. The DSH integration / shared egress guard and real-model acceptance gates are still open.
 
