@@ -172,7 +172,7 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
       sourceKind: sourceKinds.includes(state.sourceKind) ? state.sourceKind : 'synthetic',
       synthetic: state.synthetic, userText: state.userText,
       sourceRefs: ref ? [ref] : [], turnRef: ref,
-      writeOrigin: state.writeOrigin, allowedOps: enabled === true ? state.allowedOps : [],
+      writeOrigin: 'user-explicit', allowedOps: enabled === true ? state.allowedOps : [],
       allowedReasonKinds: state.allowedReasonKinds,
     });
   }
