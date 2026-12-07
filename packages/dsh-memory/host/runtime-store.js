@@ -14,9 +14,10 @@
 // saying so is worse.
 
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { atomicWrite } from '../../provider-git-ledger/src/atomic-file.js';
 import { LedgerLockError, RepoLock } from '../../provider-git-ledger/src/lock.js';
 import { toLedgerType } from './memory-types.js';
 import { isCorrectionKind, isReviewOnlyKind, normalizeCorrectionKind } from './corrections.js';
@@ -162,16 +163,12 @@ export function createRuntimeStore(options = {}) {
 
   async function write(document) {
     await mkdir(root, { recursive: true });
-    const temporary = `${file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
     try {
-      await writeFile(temporary, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
-      await rename(temporary, file);
+      await atomicWrite(file, `${JSON.stringify(document, null, 2)}\n`, { createParent: false });
     } catch (error) {
-      await rm(temporary, { force: true }).catch(() => {});
       throw new RuntimeStoreError(`runtime store not written: ${error.code ?? error.message}`, 'unwritable');
     }
   }
-
   /** Serialize every mutation: one process, one writer, one lock. */
   async function mutate(change) {
     const run = async () => {
