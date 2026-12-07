@@ -82,7 +82,7 @@ export class OutboundBoundaryError extends Error {
   }
 }
 
-const memoryMarker = /(?:以下是用户已确认的长期记忆|\\bdsh[-_]memory[-_](?:injection|context)\\b|<memory(?:[-_]injection|[-_]context)\\b|<character_(?:card|state_note)\\b|[MDH]#[\\w.-]+~[\\w-]+|\"status\"\\s*:\\s*\"saved_private\")/iu;
+const memoryMarker = /(?:以下是用户已确认的长期记忆|\bdsh[-_]memory[-_](?:injection|context)\b|<memory(?:[-_]injection|[-_]context)\b|<character_(?:card|state_note)\b|[MDH]#[\w.-]+~[\w-]+|"status"\s*:\s*"saved_private")/iu;
 const memoryTool = /^(?:memory_(?:write|search|propose)|knowledge_(?:search|read))$/u;
 const toolResult = /^(?:tool(?:[-_/](?:result|output))?|function)$/u;
 
@@ -166,7 +166,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
       const url = new URL(endpoint);
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
       return Object.freeze({ provider: provider.trim().toLowerCase(), model: model.trim(),
-        endpoint: url.origin + url.pathname.replace(/\\/+$/u, '') });
+        endpoint: url.origin + url.pathname.replace(/\/+$/u, '') });
     } catch {
       return null;
     }
