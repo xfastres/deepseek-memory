@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { checkOutboundBoundary, redactSecrets } from '../../memory-engine/src/security.js';
+import { checkOutboundBoundary, redactSecrets, scanSecrets } from '../../memory-engine/src/security.js';
 
 export const sessionIdOf = value => value?.agent?.id ?? value?.sessionId ?? value?.agent?.session?.id;
 
@@ -161,7 +161,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     const model = typeof rawModel === 'string' ? rawModel : rawModel?.id ?? rawModel?.name;
     const endpoint = endpoints.map(key => value[key]).find(item => typeof item === 'string' && item.trim() !== '');
     if (typeof provider !== 'string' || !provider.trim() || typeof model !== 'string' || !model.trim()
-        || typeof endpoint !== 'string') return null;
+        || typeof endpoint !== 'string' || scanSecrets([provider, model, endpoint])) return null;
     try {
       const url = new URL(endpoint);
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
