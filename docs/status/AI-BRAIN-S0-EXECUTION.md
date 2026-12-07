@@ -111,3 +111,34 @@ git diff --check
 - S0-5 明确不在本 PR 范围。
 
 **结论：S0-1～S0-4 已形成实现与测试候选，须由目标 Windows 环境复跑和独立安全审查后，才能判定 S0 准入完成；M2 仍然阻塞。**
+
+
+## 2026-12-07 第二轮独立静态复审与细节加固
+
+本轮基线：`b51240d93163b36ff47dfb9944df46552ebe51cd`。仍在 Draft PR #13，不合并 main，不更改 PR #12，不扩大 OD-5 授权。
+
+### 实际修补
+
+| 问题 | 修补 |
+| --- | --- |
+| 读 HEAD 后、获取跨进程写锁前存在竞争窗口 | ledger.apply 新增可选 expectedHead，在锁内比较；engine 传入已校验基线，冲突映射 VISIBILITY_CHANGED |
+| 并发读刷新可能与本进程写入交错而覆盖新投影 | 读前和读返回前的 HEAD 刷新通过 engine 既有写队列串行执行，并复验生命周期及 turn |
+| 可信提取只检查调度入口、未检查包装后的实际调用 | 在 AsyncLocalStorage 内保留经验证的提取身份和路由；实际 wrapped host call 再次检查身份、路由、allowlist 和污点；缺 endpoint 或路由别名冲突拒绝 |
+| Content-Type 前缀匹配可误收 application/json-invalid | 严格匹配 media type（允许参数），补充拒绝用例 |
+| 候选/异议密钥检测错误被 runtimeFail 映射为 500 | 复用 EngineError 的 API 映射，保持现有 422 SECRET_DETECTED wire contract |
+| runtime snapshot 发布前没有租约复核 | atomicWrite beforePublish 检查锁所有权，保留 busy 错误分类 |
+| 三个撤回测试错误读取模型回执中不存在的 memoryId；异议测试把 memory 对象当 ID | 采用可信 UI 写回执和实际 memory.id，验证具体拒绝原因而不是仅验证非 200；独立 ledger 实例测试明确不冒充独立 OS 进程 |
+
+新增测试包含锁内陈旧 HEAD 拒绝、假宿主 transport 下实际路由切换/别名冲突/缺失 endpoint、异步路由变化以及非法 JSON media type。测试代码已提交，尚未运行。
+
+### 仍需关闭的安全验收硬门
+
+1. **P0 — 真正的 DSH 出站边界。** 可信 dispatcher 对被包装的调用实施复核，但不能约束绕过包装的原始网络调用；受信 endpoint 取自真实宿主的路径仍未确定（M2-Pre 的 baseURL 缺口）。不得因假 transport 用例通过就启用生产提取。默认 allowlist 仍为空。嵌套路由字段、实际最终请求和 prepared stream 的完整契约需实机验证。
+2. **P0 — 注入路径撤回可见性。** 当前异步模型工具读取具备刷新屏障，但 DSH 同步 prompt context 中的 trustedList/preloadSessionHandles 仍读取内存投影；必须验证 pre-step 刷新与 prompt 编译之间的外进程撤回窗口，并明确最终发送边界的 fail-closed 契约。在闭合前不能宣称所有注入面都具有跨进程撤回保证。
+3. **P0 — RepoLock 租约极端竞争。** Windows 文件重试并不等价于证明所有权安全。现有 release 先检查 owner token 再递归删除固定锁目录，若在检查后发生 TTL 到期、抢占与重新获取，存在删除后继持有者目录的竞争窗口。runtime 的 beforePublish 也不是原子 fencing。需要独立复现与租约/发布协议审查；200 次普通并发成功不能替代定向时序故障注入。
+4. **P1 — 目标环境完整回归。** 目前仅静态复审及 GitHub 写入；本环境 Node v22.16.0 可用，但 GitHub 直连 DNS 失败，未取得完整 checkout；没有 Windows/DSH 宿主。未运行本分支新增测试，未得到性能或可靠性数据。原 M1 Windows 测试结果不可沿用。
+5. **P1 — 验收补证。** 独立 ledger 实例不等于外部 OS 进程，四路 fake transport 不等于四个真实 HTTP 接收端；须补齐真正双进程撤回、并发 runtime.json 读写、完整 POST 矩阵、真实 HTTP 零到达证据。不得将旧可选依赖失败隐藏为成功。
+
+### 结论
+
+本轮形成第二版 S0 实现候选，尚无资格宣告 S0 退出验收。除上述 P0/P1 之外，不继续增加功能。M2、真实模型、生产角色重置、main 合并继续保持原有阻塞与授权边界。
