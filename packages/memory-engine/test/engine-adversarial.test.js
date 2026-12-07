@@ -663,6 +663,26 @@ test('memory search filters by scope, owner, type, status and the half-open vali
   assert.deepEqual((await search('Reference', turn(), { type: 'constraint' })).results, []);
 });
 
+test('a second ledger process retracting a memory is observed before the next search returns', async t => {
+  const { engine, ledger, turn, write, search } = await fixture(t);
+  const saved = await write({ op: 'save', content: 'Cross-process revoked canary', type: 'fact' });
+  assert.equal(saved.status, 'saved');
+  await ledger.open();
+  const current = await ledger.getMemory(saved.memoryId);
+  await ledger.apply({
+    idempotency_key: 'external-process-retract',
+    change_type: 'RETRACT',
+    owner_id: ownerId,
+    target_memory_id: saved.memoryId,
+    expected_base_change_id: current.last_change_id,
+    source_kind: 'user-explicit',
+    source_refs: [{ session_id: 'external-maintenance', event_seq: 1 }],
+  });
+  const result = await search('Cross-process revoked canary', turn());
+  assert.deepEqual(result.results, []);
+  assert.equal(engine.visibilityEpoch > 1, true, 'external HEAD movement invalidates the old projection');
+});
+ 
 test('knowledge SPIs filter provenance, enforce revisions and budgets, and verify each history neighbor', async t => {
   const document = { ownerId, scope: 'workspace:team', sourceId: 'vault', path: 'docs/rules.md', chunkId: 'chunk-1',
     revision: 'rev-1', contentHash: 'hash-1', content: 'Line one\nLine two\nLine three\n' + 'α content '.repeat(120) };
