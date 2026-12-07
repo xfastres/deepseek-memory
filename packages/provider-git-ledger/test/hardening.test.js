@@ -3,10 +3,12 @@
 import { test, after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readFile, writeFile, rm, unlink, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, rm, unlink, mkdir, readdir } from 'node:fs/promises';
+import * as fsPromises from 'node:fs/promises';
 import { join } from 'node:path';
 import { LedgerConflictError } from '../src/ledger.js';
-import { LedgerLockError, RepoLock, LOCK_DIR } from '../src/lock.js';
+import { LedgerLockError, RepoLock, LOCK_DIR, LOCK_OWNER } from '../src/lock.js';
+import { atomicWrite } from '../src/atomic-file.js';
 import { ProjectionIndex, UNKNOWN_COMMIT } from '../src/projection.js';
 import { OWNER, addProposal, openIndex, openLedger, ref, tempDir, writerScript } from './helpers.js';
 
@@ -334,6 +336,77 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     assert.equal(await ledger.receiptFor(addProposal().idempotency_key), undefined);
     const ok = await ledger.apply(addProposal({ content: '恢复后写入' }));
     assert.equal(ok.status, 'committed');
+  });
+
+  test('Windows-style transient errors retry mkdir, owner write, heartbeat and release with phase telemetry', async () => {
+    const root = join(tmp.dir, 'transient-lock-retry');
+    await mkdir(root, { recursive: true });
+    const lockPath = join(root, LOCK_DIR);
+    const ownerPath = join(lockPath, LOCK_OWNER);
+    const once = { mkdir: true, write: true, heartbeat: true, remove: true };
+    const transient = code => Object.assign(new Error('simulated Windows sharing violation'), { code });
+    const fsOps = {
+      ...fsPromises,
+      async mkdir(path, ...args) {
+        if (path === lockPath && once.mkdir) { once.mkdir = false; throw transient('EBUSY'); }
+        return fsPromises.mkdir(path, ...args);
+      },
+      async writeFile(path, ...args) {
+        if (path === ownerPath && once.write) { once.write = false; throw transient('EPERM'); }
+        return fsPromises.writeFile(path, ...args);
+      },
+      async rm(path, ...args) {
+        if (path === lockPath && once.remove) { once.remove = false; throw transient('EACCES'); }
+        return fsPromises.rm(path, ...args);
+      },
+    };
+    const lock = new RepoLock(root, {
+      timeoutMs: 2_000, ttlMs: 10_000, pollMs: 1, maxRetries: 4,
+      retryCodes: ['EBUSY', 'EPERM', 'EACCES'], fsOps,
+      atomicWriteFn: async (...args) => {
+        if (once.heartbeat) { once.heartbeat = false; throw transient('EBUSY'); }
+        return atomicWrite(...args);
+      },
+    });
+    const release = await lock.acquire();
+    await lock.heartbeat();
+    await release();
+    assert.deepEqual(await readdir(root), []);
+    assert.deepEqual(lock.retryTelemetry.map(item => [item.phase, item.code]), [
+      ['acquire.mkdir', 'EBUSY'],
+      ['acquire.owner-write', 'EPERM'],
+      ['heartbeat.publish', 'EBUSY'],
+      ['release.remove', 'EACCES'],
+    ]);
+  });
+
+  test('a transient Windows rename during stale reclaim retries and preserves exclusive ownership', async () => {
+    const root = join(tmp.dir, 'transient-reclaim-retry');
+    const lockPath = join(root, LOCK_DIR);
+    await mkdir(lockPath, { recursive: true });
+    await writeFile(join(lockPath, LOCK_OWNER), JSON.stringify({
+      token: 'expired-owner', pid: 1, host: 'dead-host', acquired_at: 0, expires_at: 0,
+    }));
+    let failRename = true;
+    const fsOps = {
+      ...fsPromises,
+      async rename(from, to) {
+        if (from === lockPath && failRename) {
+          failRename = false;
+          throw Object.assign(new Error('sharing violation'), { code: 'EBUSY' });
+        }
+        return fsPromises.rename(from, to);
+      },
+    };
+    const lock = new RepoLock(root, {
+      timeoutMs: 2_000, ttlMs: 1, pollMs: 1, maxRetries: 4,
+      retryCodes: ['EBUSY'], fsOps,
+    });
+    const release = await lock.acquire();
+    assert.equal(await lock.isOwnedByMe(), true);
+    assert.deepEqual(lock.retryTelemetry, [{ phase: 'reclaim.rename', code: 'EBUSY' }]);
+    await release();
+    assert.deepEqual(await readdir(root), []);
   });
 
   test('H5 a pending lock file is ignored by the memory repository itself', async () => {
