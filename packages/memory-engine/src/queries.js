@@ -224,8 +224,8 @@ export async function readKnowledge(args, context, { resolve, getMemory, records
   if (kind === 'D') {
     const links = relatedPaths ? await callSpi(relatedPaths, spiArgs(context, { ...location, scope: entry.scope }))
       : response?.relatedPaths ?? response?.related_paths ?? row.relatedPaths ?? row.related_paths ?? [];
-    const now = barrier();
-    assertCurrent(now);
+    const now = await barrier();
+    await assertCurrent(now);
     const ids = new Set(Array.isArray(links) ? links.filter(link => usableLink(link, location))
       .map(link => link.memoryId ?? link.memory_id) : []);
     const constraints = [...records()].filter(record => ids.has(record.memory_id)
