@@ -149,6 +149,7 @@ test('trace switch shares the app write token and rejects non-boolean control va
     assert.equal(appCalls, 0, 'untrusted origins cannot trigger lazy app initialization');
     assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS }, body: { enabled: true } })).status, 401);
     assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, 'x-dsh-memory-token': app.writeToken, 'content-type': 'text/plain' }, body: 'true' })).status, 415);
+    assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, 'x-dsh-memory-token': app.writeToken, 'content-type': 'application/json-invalid' }, body: { enabled: true } })).status, 415);
     const invalid = await invoke({ method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS, 'x-dsh-memory-token': app.writeToken }, body: { enabled: 'true' } });
     assert.equal(invalid.status, 400);
     await assert.rejects(readFile(join(dir, TRACE_MARKER), 'utf8'), { code: 'ENOENT' }, 'invalid input has no filesystem side effect');
@@ -171,15 +172,16 @@ test('candidate and objection routes reject credential-bearing bodies before per
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
       body: { text: secret, type: 'fact', sourceRef: { session_id: 's1', event_seq: 2 } },
     });
-    assert.notEqual(candidate.status, 200);
+    assert.equal(candidate.json.code, 'SECRET_DETECTED');
     assert.equal((await call(app, '/api/dsh-memory/candidates')).json.candidates.length, 0);
 
-    const memoryId = await addMemory(app, 'A non-sensitive test memory');
+    const memoryId = (await addMemory(app, 'A non-sensitive test memory')).id;
+    assert.equal(typeof memoryId, 'string');
     const objection = await call(app, '/api/dsh-memory/objections', {
       method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
       body: { memoryId, kind: 'outdated', reason: secret },
     });
-    assert.notEqual(objection.status, 200);
+    assert.equal(objection.json.code, 'SECRET_DETECTED');
     const after = (await call(app, '/api/dsh-memory/objections')).json;
     assert.equal(after.suppressed.includes(memoryId), false);
     assert.equal(after.review_pending.includes(memoryId), false);
