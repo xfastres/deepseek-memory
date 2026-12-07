@@ -105,7 +105,7 @@ export async function readJsonBody(req) {
 
 function requiresJson(req) {
   const contentType = (req.headers && req.headers['content-type']) || '';
-  return contentType.toLowerCase().startsWith('application/json');
+  return typeof contentType === 'string' && contentType.split(';', 1)[0].trim().toLowerCase() === 'application/json';
 }
 
 async function readWriteBody(req) {
@@ -169,6 +169,7 @@ export function createMemoryApp(options = {}) {
   }
 
   function runtimeFail(res, error) {
+    if (error instanceof EngineError) { fail(res, error); return; }
     if (error && typeof error.code === 'string') {
       const status = error.code === 'missing' ? 404
         : error.code === 'duplicate' ? 409
