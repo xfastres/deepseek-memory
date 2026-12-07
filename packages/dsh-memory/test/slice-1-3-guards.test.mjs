@@ -464,7 +464,15 @@ test('trusted extraction requires clean identity, exact route snapshot and owner
     () => { received.push('tainted'); },
   ));
   assert.equal(guard.hasSession('tainted'), true);
-  assert.equal(received.length, 1, 'role context is never sent through extraction');
+  await assert.rejects(guard.dispatchTrustedExtraction(
+    { sessionId: 'tainted', routeSnapshot: route, messages: ['clean after taint'] }, () => { received.push('taint-cleared'); },
+  ));
+  guard.registerSessionStart('missing-endpoint', { inheritedEventCount: 0 });
+  guard.setSessionModel('missing-endpoint', { provider: 'probe-loopback', model: 'probe-model' });
+  await assert.rejects(guard.dispatchTrustedExtraction(
+    { sessionId: 'missing-endpoint', routeSnapshot: route, messages: ['endpoint not bound'] }, () => { received.push('missing-endpoint'); },
+  ));
+  assert.equal(received.length, 1, 'role context and unbound routes are never sent through extraction');
 });
  
 test('the adapter revokes implicit tool authority on each turn-end signal', async () => {
