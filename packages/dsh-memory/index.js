@@ -37,6 +37,14 @@ import { createTrace, envValue, traceEnabled, TRACE_FILE, TRACE_MARKER } from '.
 
 export { API_PREFIX, isTrustedWrite, writeJson };
 
+const hostSecurityContexts = new WeakMap();
+
+/** Return the one host-owned guard/turn registry for this plugin context. */
+export function getHostSecurityContext(ctx) {
+  if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return null;
+  return hostSecurityContexts.get(ctx) ?? null;
+}
+
 export const ROUTE_PREFIX = API_PREFIX;
 export const PING_PATH = `${API_PREFIX}/ping`;
 
@@ -438,6 +446,8 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
   const turnContextRegistry = createTurnContextRegistry({
     getService: () => getApp().service, getSettings: settings, getEvidence: () => getApp().evidence, inferenceGuard,
   });
+  const sharedSecurity = Object.freeze({ inferenceGuard, turnContextRegistry });
+  hostSecurityContexts.set(ctx, sharedSecurity);
   const promptScopes = new WeakMap();
   let suppressed = [];
   const injection = createInjectionRuntime({
@@ -532,6 +542,7 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
 
   keep(ctx, async () => {
     closed = true;
+    if (hostSecurityContexts.get(ctx) === sharedSecurity) hostSecurityContexts.delete(ctx);
     await refreshQueue;
     await flushing;
     await app?.close();
