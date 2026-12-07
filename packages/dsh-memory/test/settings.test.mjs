@@ -56,7 +56,7 @@ test('a broken value falls back and names the field', () => {
 
 test('saving is atomic and reloads to the same settings', async () => {
   await withDir(async (dir) => {
-    const written = writeSettings(dir, { enabled: false, autoAccept: true, autoAcceptTypes: ['preference'], inferencePolicy: 'local-only' });
+    const written = await writeSettings(dir, { enabled: false, autoAccept: true, autoAcceptTypes: ['preference'], inferencePolicy: 'local-only' });
     assert.equal(written.loaded, true);
     assert.deepEqual(written.settings, { version: 1, enabled: false, autoAccept: true, autoAcceptTypes: ['preference'], inferencePolicy: 'local-only' });
     const raw = JSON.parse(await readFile(join(dir, 'memory-settings.json'), 'utf8'));
