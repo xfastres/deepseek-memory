@@ -234,8 +234,8 @@ export async function readKnowledge(args, context, { resolve, getMemory, records
       content: compact(record.content),
     })), attachmentBudget, 2);
   } else if (args.neighbors > 0) {
-    const now = barrier();
-    assertCurrent(now);
+    const now = await barrier();
+    await assertCurrent(now);
     const neighbors = Array.isArray(response?.neighbors) ? response.neighbors : [];
     const seen = new Set([entry.memoryId]);
     const authorized = [];
