@@ -164,7 +164,12 @@ export function createRuntimeStore(options = {}) {
   async function write(document) {
     await mkdir(root, { recursive: true });
     try {
-      await atomicWrite(file, `${JSON.stringify(document, null, 2)}\n`, { createParent: false });
+      await atomicWrite(file, `${JSON.stringify(document, null, 2)}\n`, {
+        createParent: false,
+        beforePublish: async () => {
+          if (!(await lock.isOwnedByMe())) throw new RuntimeStoreError('runtime store lock lost before publication', 'busy');
+        },
+      });
     } catch (error) {
       throw new RuntimeStoreError(`runtime store not written: ${error.code ?? error.message}`, 'unwritable');
     }
