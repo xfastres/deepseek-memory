@@ -411,6 +411,7 @@ test('an explicit old turn and delayed evidence cannot revive ended authority', 
   });
   registry.observe({ sessionId: 'session', turn: 1, step: 1, messages: [human('Remember SQLite.')] });
   const pending = registry.bindTurnContext({ sessionId: 'session', turn: 1 });
+  await Promise.resolve(); // let evidence resolution begin before the turn is ended
   registry.endTurn('session', 1);
   releaseEvidence();
   await assert.rejects(pending, { code: 'NO_TURN_CONTEXT' });
