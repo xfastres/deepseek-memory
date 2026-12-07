@@ -390,12 +390,36 @@ test('implicit authority requires a non-idle agent and an in-flight turn through
   await assert.rejects(bind('session'), { code: 'NO_TURN_CONTEXT' });
   step('session', 1, [human('Forget memory.')], { step: 2 });
   await assert.rejects(bind('session'), { code: 'NO_TURN_CONTEXT' });
-  assert.deepEqual((await bind('session', 1)).turnContext.allowedOps, ['save']);
+  await assert.rejects(bind('session', 1), { code: 'NO_TURN_CONTEXT' }, 'an explicit stale turn cannot borrow old authority');
   step('session', 2, [human('Forget memory.')]);
   registry.endTurn('session', 1);
   assert.deepEqual((await bind('session')).turnContext.allowedOps, ['forget']);
 });
 
+test('an explicit old turn and delayed evidence cannot revive ended authority', async () => {
+  let releaseEvidence;
+  const evidenceGate = new Promise(resolve => { releaseEvidence = resolve; });
+  const guard = createInferenceGuard({ getPolicy: () => 'active-model' });
+  const registry = createTurnContextRegistry({
+    getService: () => ({ ownerId: 'owner', async open() {}, createTurnContext: value => Object.freeze(value) }),
+    getSettings: () => ({ enabled: true, inferencePolicy: 'active-model' }),
+    getEvidence: () => ({ async resolve({ sessionId, turn }) {
+      await evidenceGate;
+      return { session_id: sessionId, event_seq: turn + 10, event_type: 'user/message' };
+    } }),
+    inferenceGuard: guard,
+  });
+  registry.observe({ sessionId: 'session', turn: 1, step: 1, messages: [human('Remember SQLite.')] });
+  const pending = registry.bindTurnContext({ sessionId: 'session', turn: 1 });
+  registry.endTurn('session', 1);
+  releaseEvidence();
+  await assert.rejects(pending, { code: 'NO_TURN_CONTEXT' });
+  await assert.rejects(registry.bindTurnContext({ sessionId: 'session', turn: 1 }), { code: 'NO_TURN_CONTEXT' });
+  registry.observe({ sessionId: 'session', turn: 2, step: 1, messages: [human('Forget SQLite.')] });
+  const current = await registry.bindTurnContext({ sessionId: 'session', turn: 2 });
+  assert.deepEqual(current.turnContext.allowedOps, ['forget']);
+});
+ 
 test('the adapter revokes implicit tool authority on each turn-end signal', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-ended-turn-'));
   const effects = [];
