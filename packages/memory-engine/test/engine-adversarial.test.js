@@ -671,7 +671,6 @@ test('a second ledger process retracting a memory is observed before the next se
   await ledger.open();
   const saved = await write({ op: 'save', content: 'Cross-process revoked canary', type: 'fact' });
   assert.equal(saved.status, 'saved');
-  await ledger.open();
   const current = await ledger.getMemory(saved.memoryId);
   await ledger.apply({
     idempotency_key: 'external-process-retract',
