@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { readFile, writeFile, rm, unlink, mkdir, readdir } from 'node:fs/promises';
 import * as fsPromises from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { LedgerConflictError } from '../src/ledger.js';
 import { LedgerLockError, RepoLock, LOCK_DIR, LOCK_OWNER } from '../src/lock.js';
 import { atomicWrite } from '../src/atomic-file.js';
@@ -407,6 +408,26 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     assert.deepEqual(lock.retryTelemetry, [{ phase: 'reclaim.rename', code: 'EBUSY' }]);
     await release();
     assert.deepEqual(await readdir(root), []);
+  });
+
+  test('two independent OS processes complete 200 lock-protected writes without loss', async () => {
+    const root = join(tmp.dir, 'lock-stress-200');
+    const counterPath = join(root, 'counter.json');
+    await mkdir(root, { recursive: true });
+    await writeFile(counterPath, JSON.stringify({ count: 0, writes: [] }), 'utf8');
+    const script = fileURLToPath(new URL('./lock-stress-child.mjs', import.meta.url)).replace(/^\\/([A-Za-z]:)/u, '$1');
+    const run = workerId => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [script, root, counterPath, workerId, '100'], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let stderr = '';
+      child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+      child.on('error', reject);
+      child.on('close', code => code === 0 ? resolve(code) : reject(new Error('lock worker ' + workerId + ' exited ' + code + ': ' + stderr)));
+    });
+    await Promise.all([run('A'), run('B')]);
+    const result = JSON.parse(await readFile(counterPath, 'utf8'));
+    assert.equal(result.count, 200);
+    assert.equal(result.writes.length, 200);
+    assert.equal(new Set(result.writes).size, 200);
   });
 
   test('H5 a pending lock file is ignored by the memory repository itself', async () => {
