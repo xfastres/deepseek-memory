@@ -402,7 +402,7 @@ export class MemoryEngine {
 
   createTurnContext({ ownerId, workspaceId = null, sessionId, turnId, requestId, deadline, signal,
     inferencePolicy = 'active-model', modelLocality = 'unknown', sourceKind, synthetic = false,
-    userText = '', sourceRefs, turnRef, writeOrigin = 'user-explicit', allowedOps = [], allowedReasonKinds } = {}) {
+    userText = '', sourceRefs, turnRef, writeOrigin = 'user-explicit', allowedOps = [], allowedReasonKinds, isActive } = {}) {
     this.#requireOpen();
     if (ownerId !== this.ownerId || !workspaceKey(workspaceId) || ![sessionId, turnId, requestId].every(id => cleanId(id))
         || !sourceKinds.includes(sourceKind) || typeof synthetic !== 'boolean' || typeof userText !== 'string'
@@ -411,11 +411,12 @@ export class MemoryEngine {
         || !Array.isArray(allowedOps) || !Array.from(allowedOps).every(op => WRITE_OPS.includes(op))
         || (allowedReasonKinds !== undefined && (!Array.isArray(allowedReasonKinds)
           || !Array.from(allowedReasonKinds).every(kind => ['correction', 'evolution'].includes(kind))))
-        || (signal !== undefined && !(signal instanceof AbortSignal))) fail('NO_TURN_CONTEXT');
+        || (signal !== undefined && !(signal instanceof AbortSignal))
+        || (isActive !== undefined && typeof isActive !== 'function')) fail('NO_TURN_CONTEXT');
     const refs = Object.freeze(normalizeRefs(sourceRefs, sessionId));
     const data = Object.freeze({ ownerId, workspaceId, sessionId, turnId, requestId, deadline: deadlineTime(deadline), signal,
       inferencePolicy, modelLocality, sourceKind, synthetic, userText, sourceRefs: refs, turnRef: authorizeRef(turnRef, refs, sessionId),
-      writeOrigin, allowedOps: Object.freeze([...allowedOps]),
+      writeOrigin, isActive, allowedOps: Object.freeze([...allowedOps]),
       allowedReasonKinds: allowedReasonKinds && Object.freeze([...allowedReasonKinds]) });
     const context = Object.freeze({ ...data });
     this.#turns.set(context, data);
@@ -437,7 +438,11 @@ export class MemoryEngine {
 
   #verify(context, trusted = false, write = false) {
     const data = (trusted ? this.#ui : this.#turns).get(context);
-    if (!data || data.signal?.aborted || (data.deadline !== undefined && this.#now().getTime() >= data.deadline)
+    let active = true;
+    if (typeof data?.isActive === 'function') {
+      try { active = data.isActive() === true; } catch { active = false; }
+    }
+    if (!data || !active || data.signal?.aborted || (data.deadline !== undefined && this.#now().getTime() >= data.deadline)
         || (write && !trusted && (data.sourceKind !== 'user' || data.synthetic || data.sourceRefs.length === 0 || !data.turnRef))) {
       fail(trusted ? 'NO_UI_CONTEXT' : 'NO_TURN_CONTEXT');
     }
