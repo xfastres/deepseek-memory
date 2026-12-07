@@ -104,6 +104,7 @@ test('engine open shares one promise and close drains queued commits', async t =
 test('turn liveness is rechecked when a queued write reaches the engine commit path', async t => {
   const f = await fixture(t);
   await f.engine.open();
+  await f.ledger.open();
   let active = true;
   const context = f.turn({ isActive: () => active });
   const pending = f.write({ op: 'save', content: 'Queued write must not outlive its user turn.' }, context);
