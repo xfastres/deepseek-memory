@@ -84,22 +84,22 @@ export class RepoLock {
   }
 
   /** The recorded owner, or an unattributed marker when the directory has no readable owner. */
-  async readHolder() {
+  async readHolder(deadline = this.now() + this.timeoutMs) {
     try {
-      const raw = await this.retryFs('holder.read', () => this.fsOps.readFile(this.ownerPath, 'utf8'));
+      const raw = await this.retryFs('holder.read', () => this.fsOps.readFile(this.ownerPath, 'utf8'), deadline);
       const parsed = JSON.parse(raw);
       if (typeof parsed?.token !== 'string') return { unattributed: true, reason: 'owner.json has no token' };
       return parsed;
     } catch (error) {
-      if (error?.code === 'ENOENT') return (await this.dirExists()) ? { unattributed: true, reason: 'owner.json absent' } : undefined;
+      if (error?.code === 'ENOENT') return (await this.dirExists(deadline)) ? { unattributed: true, reason: 'owner.json absent' } : undefined;
       if (error instanceof LedgerLockError) throw error;
       return { unattributed: true, reason: 'owner.json unreadable' };
     }
   }
 
-  async dirExists() {
+  async dirExists(deadline = this.now() + this.timeoutMs) {
     try {
-      const info = await this.retryFs('lock.stat', () => this.fsOps.stat(this.path));
+      const info = await this.retryFs('lock.stat', () => this.fsOps.stat(this.path), deadline);
       return info.isDirectory();
     } catch (error) {
       if (error?.code === 'ENOENT') return false;
@@ -108,14 +108,14 @@ export class RepoLock {
   }
 
   /** Staleness requires positive evidence: expired TTL or an old unattributed directory. */
-  async isStale(holder) {
+  async isStale(holder, deadline = this.now() + this.timeoutMs) {
     if (holder === undefined) return true;
     if (holder.unattributed === true) {
       let info;
-      try { info = await this.retryFs('stale.owner-stat', () => this.fsOps.stat(this.ownerPath)); }
+      try { info = await this.retryFs('stale.owner-stat', () => this.fsOps.stat(this.ownerPath), deadline); }
       catch (error) {
         if (error?.code !== 'ENOENT') throw error;
-        try { info = await this.retryFs('stale.directory-stat', () => this.fsOps.stat(this.path)); }
+        try { info = await this.retryFs('stale.directory-stat', () => this.fsOps.stat(this.path), deadline); }
         catch (directoryError) { if (directoryError?.code === 'ENOENT') return false; throw directoryError; }
       }
       return this.now() - info.mtimeMs > this.ttlMs;
@@ -137,7 +137,7 @@ export class RepoLock {
     for (;;) {
       if (await this.tryAcquireOnce(deadline)) return this.release.bind(this, this.token);
       if (this.now() >= deadline) {
-        const holder = await this.readHolder();
+        const holder = await this.readHolder(deadline);
         throw new LedgerLockError('memory repository is locked by another writer', { holder, waitedMs: this.timeoutMs });
       }
       await sleep(this.pollMs);
@@ -165,13 +165,13 @@ export class RepoLock {
       this.token = token;
       return true;
     }
-    const holder = await this.readHolder();
-    if (!(await this.isStale(holder))) return false;
+    const holder = await this.readHolder(deadline);
+    if (!(await this.isStale(holder, deadline))) return false;
     const aside = `${this.path}.stale-${randomUUID()}`;
     try {
       await this.retryFs('reclaim.rename', () => this.fsOps.rename(this.path, aside), deadline);
     } catch (error) {
-      if (error?.code === 'ENOENT') return false;
+      if (error?.code === 'ENOENT' || error?.code === 'EEXIST') return false;
       throw error;
     }
     const movedHolder = await this.readHolderAt(aside, deadline);
@@ -212,9 +212,9 @@ export class RepoLock {
 
   /** Refresh expiry so a long write is not stolen by a waiter. */
   async heartbeat() {
-    const holder = await this.readHolder();
-    if (!this.token || holder?.token !== this.token) throw new LedgerLockError('lock ownership lost while writing', { holder });
     const deadline = this.now() + this.timeoutMs;
+    const holder = await this.readHolder(deadline);
+    if (!this.token || holder?.token !== this.token) throw new LedgerLockError('lock ownership lost while writing', { holder });
     try {
       await this.retryFs('heartbeat.publish', () => this.atomicWriteFn(this.ownerPath, JSON.stringify({ ...holder, expires_at: this.now() + this.ttlMs }), {
         createParent: false, beforePublish: async () => {
@@ -229,9 +229,10 @@ export class RepoLock {
 
   async release(token = this.token) {
     if (token === undefined || token !== this.token) return;
-    const holder = await this.readHolder();
-    if (holder?.token !== token || await this.isStale(holder)) { this.token = undefined; return; }
-    await this.retryFs('release.remove', () => this.fsOps.rm(this.path, { recursive: true, force: true }), this.now() + this.timeoutMs);
+    const deadline = this.now() + this.timeoutMs;
+    const holder = await this.readHolder(deadline);
+    if (holder?.token !== token || await this.isStale(holder, deadline)) { this.token = undefined; return; }
+    await this.retryFs('release.remove', () => this.fsOps.rm(this.path, { recursive: true, force: true }), deadline);
     this.token = undefined;
   }
 
