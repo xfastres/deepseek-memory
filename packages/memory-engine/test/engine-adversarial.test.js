@@ -103,6 +103,7 @@ test('engine open shares one promise and close drains queued commits', async t =
 
 test('turn liveness is rechecked when a queued write reaches the engine commit path', async t => {
   const f = await fixture(t);
+  await f.engine.open();
   let active = true;
   const context = f.turn({ isActive: () => active });
   const pending = f.write({ op: 'save', content: 'Queued write must not outlive its user turn.' }, context);
@@ -665,6 +666,7 @@ test('memory search filters by scope, owner, type, status and the half-open vali
 
 test('a second ledger process retracting a memory is observed before the next search returns', async t => {
   const { engine, ledger, turn, write, search } = await fixture(t);
+  await engine.open();
   await ledger.open();
   const saved = await write({ op: 'save', content: 'Cross-process revoked canary', type: 'fact' });
   assert.equal(saved.status, 'saved');
