@@ -159,7 +159,10 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     const provider = value.provider ?? value.providerId;
     const rawModel = value.model;
     const model = typeof rawModel === 'string' ? rawModel : rawModel?.id ?? rawModel?.name;
-    const endpoint = endpoints.map(key => value[key]).find(item => typeof item === 'string' && item.trim() !== '');
+    const endpointValues = endpoints.map(key => value[key]).filter(item => item !== undefined && item !== null);
+    const endpoint = endpointValues[0];
+    // Conflicting aliases must not let an allowlisted endpoint hide another route.
+    if (endpointValues.some(item => item !== endpoint)) return null;
     if (typeof provider !== 'string' || !provider.trim() || typeof model !== 'string' || !model.trim()
         || typeof endpoint !== 'string' || scanSecrets([provider, model, endpoint])) return null;
     try {
@@ -217,7 +220,8 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     const verified = assertTrustedExtraction(binding);
     // No await occurs between the final route/identity recheck and dispatch.
     const final = assertTrustedExtraction(verifiedBinding(binding, verified));
-    return dispatch(final);
+    return requestScope.run({ sessionId: final.sessionId, sessionIds: [final.sessionId],
+      extraction: final }, () => dispatch(final));
   }
 
   function verifiedBinding(original, verified) {
@@ -299,6 +303,17 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
 
   function check(value, fallback, signal) {
     const data = bindings(value, fallback, signal);
+    if (fallback?.extraction) {
+      const extraction = fallback.extraction;
+      // Recheck the actual wrapped host request, including asynchronous callbacks.
+      // Missing endpoint information is intentionally a rejection, not an inference.
+      const actualRoute = routeSnapshotOf(modelTargetOf(value));
+      if (data.sessionIds.length !== 1 || data.sessionId !== extraction.sessionId
+          || !sameRoute(actualRoute, extraction.routeSnapshot)) throw new OutboundBoundaryError();
+      assertTrustedExtraction({ sessionId: extraction.sessionId, routeSnapshot: actualRoute,
+        messages: [extraction.messages, data.messages] });
+      data.extraction = extraction;
+    }
     for (const sessionId of data.sessionIds.length ? data.sessionIds : [undefined]) {
       assertOutboundAllowed({ ...data, sessionId });
     }
@@ -349,7 +364,8 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     if (disposed) return false;
     guardService(optionalService(ctx, 'llm'), wrappedLlm, wrap => {
       wrap('resolveCallConfig', original => function (value, ...args) {
-        const captured = { ...bindings(value, requestScope.getStore(), args[0]), target: undefined };
+        const scope = requestScope.getStore();
+        const captured = { ...bindings(value, scope, args[0]), target: undefined, extraction: scope?.extraction };
         const enforce = resolved => {
           check(resolved, captured);
           return resolved;
