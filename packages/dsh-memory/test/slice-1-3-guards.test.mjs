@@ -475,6 +475,28 @@ test('trusted extraction requires clean identity, exact route snapshot and owner
   assert.equal(received.length, 1, 'role context and unbound routes are never sent through extraction');
 });
  
+test('trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases', async () => {
+  const route = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43125/v1' };
+  const switched = { ...route, baseURL: 'http://127.0.0.1:43126/v1' };
+  const received = [];
+  const llm = { stream(value) { received.push(value); return 'sent'; } };
+  const guard = createInferenceGuard({ getPolicy: () => 'active-model', getTrustedExtractionRoutes: () => [route] });
+  guard.ensureServicesGuarded({ llm });
+  guard.registerSessionStart('clean', { inheritedEventCount: 0 });
+  guard.setSessionModel('clean', route);
+  const binding = { sessionId: 'clean', routeSnapshot: route, messages: ['synthetic input'] };
+  assert.equal(await guard.dispatchTrustedExtraction(binding, () => llm.stream({ ...route, sessionId: 'clean', messages: ['synthetic input'] })), 'sent');
+  await assert.rejects(guard.dispatchTrustedExtraction(binding, () => llm.stream({ ...switched, sessionId: 'clean' })), OutboundBoundaryError);
+  await assert.rejects(guard.dispatchTrustedExtraction(binding, () => llm.stream({ ...route, endpoint: switched.baseURL, sessionId: 'clean' })), OutboundBoundaryError);
+  await assert.rejects(guard.dispatchTrustedExtraction(binding, () => llm.stream({ provider: route.provider, model: route.model, sessionId: 'clean' })), OutboundBoundaryError);
+  await assert.rejects(guard.dispatchTrustedExtraction(binding, async () => {
+    await Promise.resolve();
+    guard.setSessionModel('clean', switched);
+    return llm.stream({ ...route, sessionId: 'clean' });
+  }), OutboundBoundaryError);
+  assert.equal(received.length, 1, 'only the verified host request reached the fake transport');
+});
+
 test('the adapter revokes implicit tool authority on each turn-end signal', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-ended-turn-'));
   const effects = [];
