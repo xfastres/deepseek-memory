@@ -116,7 +116,7 @@ export function modelTargetOf(value) {
     ?? modelTargetOf(value.agent?.model === undefined ? undefined : { model: value.agent.model, provider: value.agent.provider });
 }
 
-export function createInferenceGuard({ getPolicy, trace }) {
+export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRoutes = () => [] }) {
   const sessions = new Map();
   const requestScope = new AsyncLocalStorage();
   const requestIdentity = new WeakMap();
@@ -125,7 +125,7 @@ export function createInferenceGuard({ getPolicy, trace }) {
 
   function stateFor(sessionId) {
     if (!sessions.has(sessionId)) {
-      sessions.set(sessionId, { tainted: false, reasons: new Set(), modelLocality: 'unknown', inherited: false, clearedAt: null });
+      sessions.set(sessionId, { tainted: false, reasons: new Set(), modelLocality: 'unknown', routeSnapshot: null, inherited: false, clearedAt: null });
     }
     return sessions.get(sessionId);
   }
@@ -154,10 +154,72 @@ export function createInferenceGuard({ getPolicy, trace }) {
     }
   }
 
+  function routeSnapshotOf(value) {
+    if (!isObject(value) || value instanceof URL) return null;
+    const provider = value.provider ?? value.providerId;
+    const rawModel = value.model;
+    const model = typeof rawModel === 'string' ? rawModel : rawModel?.id ?? rawModel?.name;
+    const endpoint = endpoints.map(key => value[key]).find(item => typeof item === 'string' && item.trim() !== '');
+    if (typeof provider !== 'string' || !provider.trim() || typeof model !== 'string' || !model.trim()
+        || typeof endpoint !== 'string') return null;
+    try {
+      const url = new URL(endpoint);
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
+      return Object.freeze({ provider: provider.trim().toLowerCase(), model: model.trim(),
+        endpoint: url.origin + url.pathname.replace(/\\/+$/u, '') });
+    } catch {
+      return null;
+    }
+  }
+
+  function sameRoute(left, right) {
+    return !!left && !!right && left.provider === right.provider && left.model === right.model && left.endpoint === right.endpoint;
+  }
+
   function setSessionModel(sessionId, modelTarget) {
     const locality = classifyModelLocality(modelTarget);
-    if (validSession(sessionId)) stateFor(sessionId).modelLocality = locality;
+    if (validSession(sessionId)) {
+      const state = stateFor(sessionId);
+      state.modelLocality = locality;
+      state.routeSnapshot = routeSnapshotOf(modelTarget);
+    }
     return locality;
+  }
+
+  function assertTrustedExtraction({ sessionId, routeSnapshot, messages }) {
+    if (!validSession(sessionId)) throw new OutboundBoundaryError();
+    const session = sessions.get(sessionId);
+    const requested = routeSnapshotOf(routeSnapshot);
+    const current = session?.routeSnapshot;
+    let allowed = [];
+    try {
+      const configured = getTrustedExtractionRoutes();
+      if (!Array.isArray(configured)) throw new Error('invalid route allowlist');
+      allowed = configured.map(routeSnapshotOf).filter(Boolean);
+    } catch {
+      throw new OutboundBoundaryError();
+    }
+    if (!session || !session.clearedAt || session.tainted || session.inherited
+        || hasMemoryContext(messages) || !requested || !sameRoute(requested, current)
+        || !allowed.some(route => sameRoute(route, requested))) {
+      if (session && hasMemoryContext(messages)) markTainted(sessionId, 'trusted-extraction-context');
+      try { span?.('outbound:blocked', { code: 'TRUSTED_EXTRACTION_BINDING_REQUIRED', sessionId: redactSecrets(sessionId) }); } catch {}
+      throw new OutboundBoundaryError();
+    }
+    assertOutboundAllowed({ sessionId, target: requested, purpose: 'trusted-extraction', messages });
+    return Object.freeze({ sessionId, routeSnapshot: requested });
+  }
+
+  async function dispatchTrustedExtraction(binding, dispatch) {
+    if (typeof dispatch !== 'function') throw new OutboundBoundaryError();
+    const verified = assertTrustedExtraction(binding);
+    // No await occurs between the final route/identity recheck and dispatch.
+    const final = assertTrustedExtraction(verifiedBinding(binding, verified));
+    return dispatch(final);
+  }
+
+  function verifiedBinding(original, verified) {
+    return { ...original, sessionId: verified.sessionId, routeSnapshot: verified.routeSnapshot };
   }
 
   const getSessionLocality = sessionId => sessions.get(sessionId)?.modelLocality ?? 'unknown';
@@ -398,6 +460,6 @@ export function createInferenceGuard({ getPolicy, trace }) {
 
   return {
     markTainted, registerSessionStart, hasSession, setSessionModel, getSessionLocality,
-    canInjectForSession, assertOutboundAllowed, ensureServicesGuarded, installHooks,
+    canInjectForSession, assertOutboundAllowed, assertTrustedExtraction, dispatchTrustedExtraction, ensureServicesGuarded, installHooks,
   };
 }
