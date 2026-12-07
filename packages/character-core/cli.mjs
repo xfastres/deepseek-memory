@@ -9,8 +9,8 @@ const path=process.env.AI_BRAIN_DB || join(homedir(),'.ai-brain-sandbox','brain.
 mkdirSync(dirname(path),{recursive:true,mode:0o700});
 const b=new Brain(path);const out=x=>console.log(JSON.stringify(x,null,2));
 if(process.argv.includes('--worker')){
-  const cycle=()=>{try{b.plan();const receipt=b.tick();if(receipt)out(receipt)}catch(e){console.error(e.message)}};
-  cycle();const timer=setInterval(cycle,5000);process.on('SIGINT',()=>{clearInterval(timer);b.close();process.exit(0)});process.on('SIGTERM',()=>{clearInterval(timer);b.close();process.exit(0)});
+  const cycle=()=>{try{b.plan();const receipt=b.tick();if(receipt)out(receipt);const zone=process.env.AI_BRAIN_TIMEZONE||'UTC';const day=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());b.journal(day,zone,'global')}catch(e){console.error(e.message);process.exitCode=1}};
+  cycle();if(process.argv.includes('--once'))b.close();else{const timer=setInterval(cycle,5000);process.on('SIGINT',()=>{clearInterval(timer);b.close();process.exit(0)});process.on('SIGTERM',()=>{clearInterval(timer);b.close();process.exit(0)})}
 }else{
   const rl=createInterface({input:process.stdin,output:process.stdout});let session=randomUUID(),scope='global';
   console.log('AI Brain sandbox — 默认离线演示。/help 查看命令。');out(b.identity());
