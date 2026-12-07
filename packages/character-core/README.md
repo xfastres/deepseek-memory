@@ -1,0 +1,57 @@
+# AI Brain V1 — sandbox implementation candidate
+
+**Status: partial V1, not production-ready.** This package is an independent, single-owner, synthetic-data sandbox. Do not point it at real DSH memory, use private production data, or deploy it as a service. The DSH integration / shared egress guard and real-model acceptance gates are still open.
+
+## Run (Node 22.16 tested on Linux; Node with node:sqlite required)
+
+From the repository root:
+
+    node --test packages/character-core/brain.test.mjs
+    node packages/character-core/cli.mjs
+
+The default database is ~/.ai-brain-sandbox/brain.sqlite. Set AI_BRAIN_DB to an absolute path to a new sandbox database to isolate runs. Never commit a database or WAL file.
+
+Enter these lines in the CLI (use fictional information only):
+
+    /chat normal 我们今天一起讨论了 SQLite
+    /state
+    /new
+    /chat normal 你好
+    /recall SQLite
+    /events
+    /journal 2026-12-07 Asia/Shanghai
+    /allow 1
+    /plan
+    /tick
+    /jobs
+    /permissions
+    /pause
+    /quit
+
+Use the current local date for the journal. Restart the CLI with the same DB path to verify identity and history. /correct ID text corrects an interaction; /withdraw ID logically retracts a source and blocks its dependent projections. /history DATE ZONE lists persisted diary revisions; invalidated revisions expose metadata only. /scope workspace:NAME selects an owner-controlled workspace, /scope global selects the global view. This is NOT multi-user access control.
+
+The offline adapter is a deterministic fixture, not an LLM. /chat requires explicit normal, local_only or private classification. The last two are recorded locally and never supplied to the model adapter. This is explicit classification, not automatic secret detection.
+
+## Independent worker
+
+First use /allow N (0..10 successful local reads; default disabled). Close the chat CLI. From another terminal with the same database path:
+
+    node packages/character-core/cli.mjs --worker --once
+
+This executes at most one cycle and exits. Omitting --once starts a worker polling every 5 seconds until Ctrl+C. Set AI_BRAIN_TIMEZONE to a valid IANA zone (default UTC). The worker writes the current global diary revision idempotently. It does not backfill days when the process was offline; workspace journals are on demand. /pause disables reading, /cancel ID cancels pending jobs. The planner selects unread topics from two bundled texts; it is not general model-driven goal formation. A successful receipt contains the actual file length and SHA-256. No arbitrary files, network tools, or external side effects are granted. A crashed transaction may repeat a read but cannot duplicate committed activity. The running worker is the user's local process, not a hosted service.
+
+## Model adapter (not authorized or validated against a real model)
+
+No cloud route, API key, or paid service is configured. The /model command requires AI_BRAIN_MODEL_ENDPOINT (exact http://127.0.0.1:PORT/v1/chat/completions) and AI_BRAIN_MODEL_NAME. Do not use it until the owner verifies the local server and its data flow; a loopback endpoint could proxy to the cloud. One explicit command makes at most one bounded request, no retry/fallback/redirect. Model output is a subjective candidate, never a confirmed user fact or permission grant. The tests use a real loopback HTTP server returning fixture responses, not an LLM.
+
+## Scope and limitations
+
+- New identity/event/permission/job/diary tables use SQLite WAL/FULL. The event log is append-only through normal interfaces; state is recomputed. No production schema migration/version/hash-chain, backup/import or physical erasure protocol is delivered.
+- Local owner API is trusted; no protection against a malicious local process or modified database/package files. Private data is not encrypted. Never use real sensitive data in this sandbox.
+- Logical correction/withdrawal removes descendants from recall, state and diary views; historical raw content and stale diary rows remain in SQLite. Previously displayed or transmitted content cannot be revoked. The same owner can choose different workspaces; the guard filters projections and model envelopes, not access by multiple users.
+- No real model behavior/identity switching or model calibration. Opinions/preferences/interests/relationship notes are candidate fields only; stable personality consolidation is disabled. Diary uses a deterministic template and labeled prior subjective reflections, not a generative diary. No model-based task selection, actual offline cognition, or consciousness claims.
+- Existing DSH L1 Git ledger and host packages unchanged. No duplicate user-fact database introduced: sandbox interactions are source events, not formal L1 facts. L0 ingestion, L1 change/UNDO roots/watermarks, shared inferenceGuard, DSH client UI, actual first-send/retry/fallback/compaction/extraction paths and full old-package regression are not implemented/verified.
+- Model outbound guard is only for this standalone adapter. The check cannot retract an already initiated request; concurrent revocation and provider forwarding are remaining risks. No provider-wide persisted budget; no real model is authorized. The fixed byte limits are not token/cost accounting.
+- Linux Node 22 SQLite evidence is not Windows/Electron/DSH or production durability evidence. No release or main merge authorized.
+
+See [V1 execution record](../../docs/status/AI-BRAIN-V1-EXECUTION.md) for the acceptance matrix and review handoff.
