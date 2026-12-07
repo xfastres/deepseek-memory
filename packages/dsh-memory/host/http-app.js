@@ -474,7 +474,7 @@ export function createMemoryApp(options = {}) {
       if (!authorizeWrite(req, res)) return;
       if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
       try {
-        const body = await readJsonBody(req);
+        const body = await readWriteBody(req);
         let ref = body.sourceRef;
         if (ref === undefined && typeof body.sessionId === 'string' && Number.isInteger(body.turn)) {
           const resolved = await resolveSafe(body.sessionId, body.turn);
@@ -590,7 +590,7 @@ export function createMemoryApp(options = {}) {
       if (!authorizeWrite(req, res)) return;
       if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
       try {
-        const body = await readJsonBody(req);
+        const body = await readWriteBody(req);
         const memoryId = typeof body.memoryId === 'string' ? body.memoryId.trim() : '';
         if (memoryId === '') { writeJson(res, 400, { ok: false, error: 'missing-id' }); return; }
         const state = await service.state();
@@ -786,7 +786,7 @@ export function createMemoryApp(options = {}) {
     return { candidates: { imported: imported.length, skipped } };
   }
 
-  return { routes, service, writer, runtime, evidence, writeToken, close: () => service.close(), settings };
+  return { routes, service, writer, runtime, evidence, writeToken, authorizeWrite, requiresJson, close: () => service.close(), settings };
 }
 
 /** Turn the handler table into the exact WebRoute list the web server wants. */
