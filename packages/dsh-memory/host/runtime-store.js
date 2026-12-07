@@ -171,6 +171,7 @@ export function createRuntimeStore(options = {}) {
         },
       });
     } catch (error) {
+      if (error instanceof RuntimeStoreError) throw error;
       throw new RuntimeStoreError(`runtime store not written: ${error.code ?? error.message}`, 'unwritable');
     }
   }
