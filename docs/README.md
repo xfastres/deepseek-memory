@@ -4,12 +4,12 @@
 
 | 目录 | 读什么 |
 |---|---|
-| [investigation/](investigation/) | DSH 宿主怎么加载插件、会话证据从哪来、账本哪些部分可复用 |
+| [product/](product/) | AI Brain 的产品使命、角色连续性、自主性和版本方向（待独立审查） |\n| [investigation/](investigation/) | DSH 宿主怎么加载插件、会话证据从哪来、账本哪些部分可复用 |
 | [design/](design/) | 目标架构与阶段设计（不等于已经实现） |
 | [status/](status/) | 实现到哪了、审计发现了什么 |
 | [ops/](ops/) | 怎么在本机验收、示例夹具 |
 
-先读 [仓库 README](../README.md)，再按问题选下面的入口。
+先读 [仓库 README](../README.md)，再按问题选下面的入口。\n\n## product — AI Brain 产品方向（待独立审查）\n\n| 文件 | 说明 |\n|---|---|\n| [AI-BRAIN-MISSION.md](product/AI-BRAIN-MISSION.md) | 项目使命与核心原则：跨对话连续性、自主成长、日记、模型可替换和用户控制 |\n| [AI-BRAIN-PRODUCT-DIRECTION.md](product/AI-BRAIN-PRODUCT-DIRECTION.md) | 当前产品方向草案：角色生命周期、自主能力阶梯、概念架构、版本规划与测试矩阵 |\n\n以上是产品目标草案，尚未通过独立技术审查，不等于批准实施。
 
 ## investigation — 调查
 
