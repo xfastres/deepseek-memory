@@ -688,6 +688,8 @@ test('knowledge SPIs filter provenance, enforce revisions and budgets, and verif
     docsSearch: async request => {
       spiCalls.push(request);
       return [document, { ...document, path: '/hidden.md' }, { ...document, path: 'docs/private.md', sensitivity: 'private' },
+        { ...document, path: 'docs/13800138000.md' },
+        { ...document, path: 'docs/sk-proj-ABCDEFGHIJKLMNOPQRST.md' },
         { ...document, path: 'docs/foreign.md', scope: 'workspace:other' }, { ...document, path: 'docs/person.md', ownerId: 'foreign' }];
     },
     historySearch: async request => {
