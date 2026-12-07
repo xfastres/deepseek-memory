@@ -136,7 +136,8 @@ test('the write fence still refuses cross-site callers, and requires the session
 test('trace switch shares the app write token and rejects non-boolean control values', async () => {
   await withApp(async (dir, makeApp) => {
     const app = makeApp();
-    const route = createRoutes({ dataDir: dir, getApp: () => app })
+    let appCalls = 0;
+    const route = createRoutes({ dataDir: dir, getApp: () => { appCalls += 1; return app; } })
       .find(entry => entry.path === '/api/dsh-memory/trace/switch');
     assert.ok(route);
     const invoke = async options => {
@@ -144,6 +145,8 @@ test('trace switch shares the app write token and rejects non-boolean control va
       await route.handler(makeRequest(options), res);
       return { status: res.captured.status, json: res.captured.body === '' ? null : JSON.parse(res.captured.body) };
     };
+    assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, 'sec-fetch-site': 'cross-site', ...JSON_HEADERS }, body: { enabled: true } })).status, 403);
+    assert.equal(appCalls, 0, 'untrusted origins cannot trigger lazy app initialization');
     assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS }, body: { enabled: true } })).status, 401);
     assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, 'x-dsh-memory-token': app.writeToken, 'content-type': 'text/plain' }, body: 'true' })).status, 415);
     const invalid = await invoke({ method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS, 'x-dsh-memory-token': app.writeToken }, body: { enabled: 'true' } });
