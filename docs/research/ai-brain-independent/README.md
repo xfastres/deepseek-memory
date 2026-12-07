@@ -3,10 +3,19 @@
 > 研究轮次：第四轮——长期养成型虚拟生命伙伴  
 > 整理模型：OpenAI GPT-6.2  
 > 整理日期：2026-12-06  
-> 当前状态：原始研究已归档；跨 Agent 整合完成；实施交接待 Antigravity 执行  
+> 当前状态：八组原始研究与整合已归档；Antigravity Final/GPT-6.2 审查见 PR #9；GPT-6.2 实施候选见 PR #10；产品使命与独立审查见 PR #11。上述 PR 均未合并，不代表生产实施已获批准  
 > 生产代码：本轮未修改
 
 本目录按独立交付批次归档：每个 Agent 一份子目录，研究报告、配套方案、原型及实验结果放在同一目录内。跨 Agent 整合成果独立放在 integration/。原始研究内容不改写。第三轮历史研究仍位于 ../council/。
+
+## 当前产品使命基线与独立审查结果
+
+当前 AI Brain 的产品使命与最新产品方向草案已单独整理在 [docs/product/](../../product/)：
+
+- [AI-BRAIN-MISSION.md](../../product/AI-BRAIN-MISSION.md)：跨对话、跨时间、跨模型持续存在，并逐步自主成长的 AI 角色。
+- [AI-BRAIN-PRODUCT-DIRECTION.md](../../product/AI-BRAIN-PRODUCT-DIRECTION.md)：角色连续性、自主能力阶梯、每日角色日记、概念架构、V1/V2/V3 和验收场景。
+
+这两份文档是产品使命与产品方向基线；独立审查记录见 [AI-BRAIN-INDEPENDENT-REVIEW.md](../../product/AI-BRAIN-INDEPENDENT-REVIEW.md)。PR #9 和 PR #10 的 Antigravity Final、GPT-6.2 审查及实施候选分别保留在独立 PR 分支中，尚未合并到 main： [PR #9](https://github.com/xfastres/deepseek-memory/pull/9)、[PR #10](https://github.com/xfastres/deepseek-memory/pull/10)。产品文档不自动批准这些研究中的任何技术决策或生产实施。
 
 ## 1. 本轮八组独立研究
 
