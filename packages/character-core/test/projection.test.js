@@ -253,4 +253,3 @@ test('three relationship layers keep tension expiry apart from origin and agreed
   assert.deepEqual(expired.relationship.narrative, first.relationship.narrative);
   assert.equal((await core.state({ ...options, workspaceId: 'B' })).relationship.narrative.length, 0);
 });
-
