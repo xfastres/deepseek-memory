@@ -439,4 +439,3 @@ export function validateAgainstHistory(draft, lookup, projected) {
     'invalid growth proposal or rate');
   }
 }
-
