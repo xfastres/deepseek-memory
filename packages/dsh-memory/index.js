@@ -28,7 +28,7 @@ import {
 import { CONTEXT_NAME, createInjectionRuntime } from './host/injection.js';
 import { loadConfig, resolveConstraints } from './host/constraints.js';
 import { ENGINE_TOOL_SCHEMAS, detectPII, redactSecrets, scanSecrets } from '../memory-engine/src/index.js';
-import { createInferenceGuard, modelTargetOf, sessionIdOf, sessionStartInfo } from './host/inference-guard.js';
+import { createInferenceGuard, modelTargetOf, sessionIdOf, sessionStartInfo, OutboundBoundaryError } from './host/inference-guard.js';
 import { createTurnContextRegistry } from './host/turn-context.js';
 import { isHumanMessage, syntheticFlags } from './host/session-evidence.js';
 import { toUiMemory } from './host/ledger-service.js';
@@ -461,6 +461,7 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
   const trace = createTrace({ dir: dataDir, now });
   const turnBySignal = new WeakMap();
   const compiledBySignal = new WeakMap();
+  const compiledBySession = new Map();
   const activeSignalsBySession = new Map();
   const promptScopes = new WeakMap();
 
@@ -489,33 +490,56 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
     if (signals.size === 0) activeSignalsBySession.delete(sessionId);
   }
 
-  async function verifyCompiledBeforeSend({ signal }) {
-    if (closed || !app || !(signal instanceof AbortSignal)) return;
-    const compiled = compiledBySignal.get(signal);
-    if (!compiled || compiled.memoryIds.size === 0) return;
+  async function verifyCompiledBeforeSend({ sessionIds, signal }) {
+    if (closed || !app) return;
+    const ids = [...new Set((Array.isArray(sessionIds) ? sessionIds : [])
+      .filter(id => typeof id === 'string' && id.length > 0))];
+    const compiled = signal instanceof AbortSignal ? compiledBySignal.get(signal) : undefined;
+    if (!compiled) {
+      // A session with compiled prompt context may not silently fall back to an unbound request.
+      const hasCompiledSession = ids.some(id => compiledBySession.has(id));
+      if (hasCompiledSession || (ids.length === 0 && compiledBySession.size > 0)) {
+        throw new OutboundBoundaryError();
+      }
+      return;
+    }
+    if (signal.aborted || compiled.signal?.aborted || ids.length > 1
+        || (ids.length === 1 && ids[0] !== compiled.sessionId)) {
+      throw new OutboundBoundaryError();
+    }
+    if (compiled.memoryIds.size === 0) return;
+
     await app.service.open();
-    await app.service.sync();
-    const ui = app.service.createUiContext({ workspaceId: compiled.workspaceId ?? null });
-    const activeRows = app.service.engine.trustedList(ui).memories ?? [];
-    const liveSuppressed = await app.runtime.suppressedIds();
-    const activeIds = new Set(
-      activeRows
-        .filter(memory => promptSafe(memory) && !liveSuppressed.includes(memory.memory_id))
-        .map(memory => memory.memory_id),
-    );
-    const retractedIds = [...compiled.memoryIds].filter(id => !activeIds.has(id));
-    if (retractedIds.length > 0) {
-      trace.emit('outbound:retracted-before-send', {
-        sessionId: compiled.sessionId,
-        turn: compiled.turn,
-        retractedIds,
-      });
-      const err = new Error('Compiled memory was retracted before model dispatch.');
-      err.name = 'MemoryRetractedError';
-      err.code = 'MEMORY_RETRACTED_BEFORE_SEND';
-      err.status = 409;
-      err.retractedIds = retractedIds;
-      throw err;
+    const fence = await app.service.acquireVisibilityFence();
+    try {
+      if (signal.aborted || compiled.signal?.aborted) throw new OutboundBoundaryError();
+      const ui = app.service.createUiContext({ workspaceId: compiled.workspaceId ?? null });
+      const activeRows = app.service.engine.trustedList(ui).memories ?? [];
+      const liveSuppressed = await app.runtime.suppressedIds();
+      const activeIds = new Set(
+        activeRows
+          .filter(memory => promptSafe(memory) && !liveSuppressed.includes(memory.memory_id))
+          .map(memory => memory.memory_id),
+      );
+      const retractedIds = [...compiled.memoryIds].filter(id => !activeIds.has(id));
+      if (retractedIds.length > 0) {
+        trace.emit('outbound:retracted-before-send', {
+          sessionId: compiled.sessionId,
+          turn: compiled.turn,
+          retractedIds,
+        });
+        const err = new Error('Compiled memory was retracted before model dispatch.');
+        err.name = 'MemoryRetractedError';
+        err.code = 'MEMORY_RETRACTED_BEFORE_SEND';
+        err.status = 409;
+        err.retractedIds = retractedIds;
+        throw err;
+      }
+      // The caller releases this only after the adapter has begun transport and yielded its first result.
+      return fence.release;
+    } catch (error) {
+      await fence.release();
+      throw error;
     }
   }
 
@@ -680,7 +704,8 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
             : undefined;
           const scopeTurn = bound?.sessionId === sessionId && positiveTurn(bound.turn) ? bound.turn : undefined;
           const turn = explicitTurn ?? signalTurn ?? scopeTurn;
-          if (!positiveTurn(turn)) return '';
+          // Explicit turn numbers and scope hints do not replace the host's live AbortSignal.
+          if (!positiveTurn(turn) || !signal || !sigBound || sigBound.sessionId !== sessionId || sigBound.turn !== turn) return '';
           const exec = {
             sessionId, turn,
             workspaceId: context?.workspaceId ?? scope?.workspaceId,
@@ -700,14 +725,15 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
             handleFor: memory => app.service.preloadSessionHandles(turnContext, [memory])[0],
           });
           const chosenIds = built.chosen.map(entry => entry.memory?.id).filter(Boolean);
-          if (signal && !signal.aborted) {
-            compiledBySignal.set(signal, {
-              sessionId,
-              turn,
-              workspaceId: observation.workspaceId ?? null,
-              memoryIds: new Set(chosenIds),
-            });
-          }
+          const compiled = {
+            sessionId,
+            turn,
+            workspaceId: observation.workspaceId ?? null,
+            memoryIds: new Set(chosenIds),
+            signal,
+          };
+          compiledBySignal.set(signal, compiled);
+          compiledBySession.set(sessionId, compiled);
           if (built.text) inferenceGuard.markTainted(sessionId, 'prompt-injection');
           contextState.chars += built.text.length;
           trace.emit('inject', { sessionId, turn, chars: built.text.length, chosen: built.chosen.length, memoryIds: chosenIds });
