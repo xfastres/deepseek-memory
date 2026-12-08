@@ -137,7 +137,17 @@ test('the transport guard rechecks prepared streams, middleware, retries and res
   const calls = [];
   const stream = config => calls.push(config);
   const prepareCall = async config => Object.freeze({ config, stream });
-  const llm = { stream, prepareCall, generate: stream, complete: stream };
+  const adapterFor = baseUrl => ({
+    current: () => ({}),
+    modelOf: (_snapshot, _provider, model) => ({ id: model, baseUrl }),
+  });
+  const llm = {
+    adapters: new Map([
+      ['ollama', { adapter: adapterFor(LOCAL.baseURL), provider: { id: 'ollama' } }],
+      ['openai', { adapter: adapterFor(REMOTE.baseURL), provider: { id: 'openai' } }],
+    ]),
+    stream, prepareCall, generate: stream, complete: stream,
+  };
   const guard = createInferenceGuard({ getPolicy: () => policy });
   const ctx = {
     llm,
@@ -194,7 +204,14 @@ test('an unresolved request waits for routing and checks sync and async resolved
     return async ? Promise.resolve(resolved) : resolved;
   };
   const outbound = [];
-  const llm = { resolveCallConfig, stream: options => outbound.push(options) };
+  const localAdapter = {
+    current: () => ({}),
+    modelOf: (_snapshot, _provider, model) => ({ id: model, baseUrl: LOCAL.baseURL }),
+  };
+  const llm = {
+    adapters: new Map([['ollama', { adapter: localAdapter, provider: { id: 'ollama' } }]]),
+    resolveCallConfig, stream: options => outbound.push(options),
+  };
   const guard = createInferenceGuard({ getPolicy: () => 'local-only' });
   const dispose = guard.installHooks({
     llm, on(name, handler) { listeners.set(name, handler); return () => listeners.delete(name); },
