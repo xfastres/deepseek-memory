@@ -1,5 +1,7 @@
 # AI Brain V1 · 工程续作与验收记录
 
+2026-12-08：S3 增加显式启用的本机合成活动与日记闭环。见[真实运行记录与 TAP](AI-BRAIN-S3-ACTIVITY.md)。不是生产 M2 接线或 S0 准入。
+
 日期 2026-12-07。基线 `feat/ai-brain-v1` / `a2cd147581ba09a9511320f1bf7c204d2836b9cd`。仓库非 shallow，`git fsck --full` 退出 0，仅报未引用对象。运行环境 Windows 11 Pro `10.0.26100`、Node `v24.14.1`、Git `2.48.1.windows.1`。
 
 ## 架构和交付

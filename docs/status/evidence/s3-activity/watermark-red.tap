@@ -1,0 +1,74 @@
+TAP version 13
+# Subtest: S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+ok 1 - S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+  ---
+  duration_ms: 230.936935
+  type: 'test'
+  ...
+# Subtest: closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+ok 2 - closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+  ---
+  duration_ms: 36.692639
+  type: 'test'
+  ...
+# Subtest: two independent workers publish one receipt from one permission
+ok 3 - two independent workers publish one receipt from one permission
+  ---
+  duration_ms: 173.448905
+  type: 'test'
+  ...
+# Subtest: real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+ok 4 - real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+  ---
+  duration_ms: 131.87948
+  type: 'test'
+  ...
+# Subtest: process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay
+ok 5 - process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay
+  ---
+  duration_ms: 142.361426
+  type: 'test'
+  ...
+# Subtest: unavailable terminal control never resurrects a prior grant; unrelated diary origins survive
+ok 6 - unavailable terminal control never resurrects a prior grant; unrelated diary origins survive
+  ---
+  duration_ms: 22.33108
+  type: 'test'
+  ...
+# Subtest: a new L1 watermark after RETRACT and UNDO restores the source but not a prior single-use grant
+not ok 7 - a new L1 watermark after RETRACT and UNDO restores the source but not a prior single-use grant
+  ---
+  duration_ms: 19.716735
+  type: 'test'
+  location: '<checkout>/packages/character-core/test/sandbox-activities.test.js:130:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    true !== false
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:140:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: host-only records cannot enter through ordinary candidate APIs or leave through remote surfaces
+ok 8 - host-only records cannot enter through ordinary candidate APIs or leave through remote surfaces
+  ---
+  duration_ms: 25.847128
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 7
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 922.940541

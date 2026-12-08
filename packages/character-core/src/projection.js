@@ -370,7 +370,7 @@ export function project(root, journal, l1, options) {
       .sort((a, b) => tier(b) - tier(a) || lexicalOrder(b.occurred_at, a.occurred_at) || lexicalOrder(a.event_id, b.event_id))
       .slice(0, 4).map(row => row.event_id),
   };
-  return { state, episodes, active, lineage: byId, l1_sync_status, view,
+  return { state, episodes, active, usable, lineage: byId, l1_sync_status, view,
     next_expiry_at: Number.isFinite(firstExpiry) ? new Date(firstExpiry).toISOString() : null };
 }
 

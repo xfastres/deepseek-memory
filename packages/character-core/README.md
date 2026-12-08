@@ -16,6 +16,17 @@ Owner-only `createArchive` stores a local read-only archive and `checkImport` re
 
 See the [storage ADR](../../docs/adr/ADR-001-character-core-storage-and-m1-architecture.md) and [V1 evidence](../../docs/status/AI-BRAIN-V1-EXECUTION.md).
 
+## Opt-in S3 activity sandbox (synthetic, trusted local operator)
+
+Open a synthetic store with `{enableSandboxActivities: true}`, then use `core.sandboxActivities(workspaceId)`. `schedule()` picks a supported interest in a currently visible episode; it never executes it. The CLI below exposes the same bounded worker. Only a granted single-use read from the shipped astronomy/SQLite bundle can run. No free-form path, network request, provider or background timer.
+
+    node packages/character-core/bin/sandbox-activity.mjs <synthetic-dir> <workspace> schedule
+    node packages/character-core/bin/sandbox-activity.mjs <synthetic-dir> <workspace> grant <task-id>
+    node packages/character-core/bin/sandbox-activity.mjs <synthetic-dir> <workspace> run <task-id>
+    node packages/character-core/bin/sandbox-activity.mjs <synthetic-dir> <workspace> diary <YYYY-MM-DD>
+
+`revoke`, `pause`, `resume`, `cancel`, `retry`, `list`, and `read-diary` are also available. Missing input/denied work never becomes a completed receipt. A crashed read may be indeterminate and requires explicit retry **and** regrant. Diary dates use UTC. See the [S3 activity evidence](../../docs/status/AI-BRAIN-S3-ACTIVITY.md) for scope and limitations.
+
 ## PR #12 SQLite compatibility sandbox
 
 **Status: partial V1, not production-ready.** This package is an independent, single-owner, synthetic-data sandbox. Do not point it at real DSH memory, use private production data, or deploy it as a service. The DSH integration / shared egress guard and real-model acceptance gates are still open.

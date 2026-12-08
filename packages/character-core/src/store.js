@@ -359,6 +359,8 @@ export class CharacterStore {
     const after = await file.stat({ bigint: true });
     this.#cache = { ...cache, stamp: stamp(after),
       lastLineBytes: Buffer.byteLength(lines.at(-1)) };
+    // Retain the new stamp when a single lock spans multiple durable appends.
+    return this.#cache;
   }
 
   async close() {

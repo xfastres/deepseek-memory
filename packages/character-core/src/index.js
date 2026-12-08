@@ -1,3 +1,4 @@
+import { sandboxActivities } from './sandbox-activities.js';
 import { request } from 'node:http';
 import { CharacterStore, journalRow } from './store.js';
 import { assertNoSensitiveText, makeDraft, providerBatches, turnFingerprint, turnKey,
@@ -37,8 +38,10 @@ function validateProvider(provider) {
 
 export class CharacterCore {
   #store;
+  #sandboxEnabled;
   constructor(directory, options = {}) {
     this.#store = new CharacterStore(directory, options);
+    this.#sandboxEnabled = options.enableSandboxActivities === true;
   }
 
   static async open(directory, options = {}) {
@@ -47,6 +50,12 @@ export class CharacterCore {
       assertNoSensitiveText({ name: root.born_name, constitution: root.constitution, context: root.initial_context, words: root.first_words });
     });
     return core;
+  }
+
+  // Opt-in trusted local sandbox only; never exposed to a model, extractor or DSH host.
+  sandboxActivities(workspaceId) {
+    requireThat(this.#sandboxEnabled, 'sandbox activities disabled');
+    return sandboxActivities(this.#store, () => this.#l1(), workspaceId);
   }
 
   async identity() {
