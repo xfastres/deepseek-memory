@@ -130,3 +130,11 @@ Review the actual package and rerun tests on Windows Node/Electron. Inspect orig
 Before enabling any integration, close S0, establish trusted explicit classification before earliest model request, prove L0 durable completion and exact L1 changes/UNDO lineage, share the existing guard, and capture complete final serialized requests for every egress path. Do not use a second guard to claim this closure. Real DSH cannot be validated in the current container. Existing OD gates remain except explicitly authorized sandbox work; no new cloud/provider/budget/identity reset/physical erasure/public deployment decisions were made.
 
 Review risks specific to this candidate: trusted local API and no storage encryption/versioned schema, O(n) replay, limited validation, plain raw interaction storage, possible concurrent revocation after request initiation, trusted bundled file paths, no provider-wide budget, diary template/candidate feedback quality, no malicious local process threat model. This is a starting implementation, not a safe production migration. See package README for commands.
+
+
+## 2026-12-08 — S0 prerequisite and updated-main regression
+
+- PR #13 S0-1 through S0-4 was merged into main as `6a25e7451c325ab2195d51a9f79dc0209766bdf4`.
+- PR #12 remains an independent Character Core sandbox; this merge does not enable production M2 or DSH/L0/L1 integration.
+- The main-branch S0 regression workflow now includes Character Core tests when that package is present, and runs the production package regression on Ubuntu and Windows with Node 24.16.0.
+- Merge this branch only after the updated-main PR workflow passes on both platforms.
