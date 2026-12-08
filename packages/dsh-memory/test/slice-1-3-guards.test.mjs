@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { apply, getHostSecurityContext } from '../index.js';
+import { apply, getHostSecurityContext, HOST_SECURITY_SERVICE } from '../index.js';
 
 import { classifyModelLocality, createInferenceGuard, OutboundBoundaryError } from '../host/inference-guard.js';
 import { createTurnContextRegistry, instructionText } from '../host/turn-context.js';
@@ -799,4 +799,271 @@ test('legacy unmarked PII is excluded by eligibility and v2 UI rows retain ledge
   assert.deepEqual(toApiError({ name: 'LedgerConflictError', details: { code: 'STALE_BASE' } }),
     { status: 409, error: 'stale', code: 'STALE_TARGET' });
   assert.deepEqual(toApiError({ name: 'EvidenceError' }), { status: 422, error: 'no-evidence' });
+});
+
+test('Cordis RC.5 optional compaction distinguishes absent vs uninjectable/unwrappable and unwraps traceable proxies', () => {
+  const ORIGINAL = Symbol.for('cordis.original');
+  const rawLlm = { stream: () => 'ok' };
+  const makeProxy = target => new Proxy(target, {
+    get(obj, prop, receiver) {
+      if (prop === ORIGINAL) return obj;
+      const val = Reflect.get(obj, prop, receiver);
+      return typeof val === 'function' ? new Proxy(val, { apply: (fn, thisArg, args) => fn.apply(thisArg === receiver ? obj : thisArg, args) }) : val;
+    },
+  });
+  const makeCordisCtx = ({ strictComp = undefined, nonStrictComp = undefined, compGetThrows = false } = {}) => {
+    const reflect = { _getImpl: (name, strict) => name === 'compaction' && !strict && nonStrictComp ? { value: nonStrictComp } : undefined };
+    const ctx = {
+      reflect,
+      get(name, strict = true) {
+        if (name === 'llm') return makeProxy(rawLlm);
+        if (name === 'compaction') {
+          if (compGetThrows) throw new Error('compaction lookup failed');
+          return strict ? strictComp : (strictComp ?? nonStrictComp);
+        }
+        return undefined;
+      },
+    };
+    return new Proxy(ctx, {
+      get(target, prop, receiver) {
+        if (prop === 'compaction') throw new Error('cannot get property "compaction" without inject');
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+  };
+
+  // 1) Compaction genuinely absent: Cordis proxy for llm is unwrapped and guard succeeds cleanly.
+  const guard = createInferenceGuard({ getPolicy: () => 'local-only' });
+  const absentCtx = makeCordisCtx();
+  const dispose = guard.installHooks(absentCtx);
+  try {
+    assert.equal(guard.ensureServicesGuarded(absentCtx), true);
+    // Repeated calls against fresh Cordis proxies must stay stable and not double-wrap.
+    const wrappedStream = rawLlm.stream;
+    assert.equal(guard.ensureServicesGuarded(absentCtx), true);
+    assert.equal(rawLlm.stream, wrappedStream);
+
+    // 2) Compaction exists in Cordis store (inactive fiber) -> must fail closed!
+    const inactiveCompCtx = makeCordisCtx({ nonStrictComp: { compactNow() {} } });
+    assert.throws(() => guard.ensureServicesGuarded(inactiveCompCtx), /compaction service exists/u);
+
+    // 3) Compaction lookup throws -> must fail closed!
+    const throwingCompCtx = makeCordisCtx({ compGetThrows: true });
+    assert.throws(() => guard.ensureServicesGuarded(throwingCompCtx), /compaction lookup failed/u);
+
+    // 4) Compaction present but frozen/unwrappable -> must fail closed!
+    const frozenComp = Object.freeze({ compactNow() {} });
+    const frozenCompCtx = makeCordisCtx({ strictComp: frozenComp });
+    assert.throws(() => guard.ensureServicesGuarded(frozenCompCtx));
+
+    // 5) Compaction present with no wrappable methods -> must fail closed!
+    const opaqueCompCtx = makeCordisCtx({ strictComp: {} });
+    assert.throws(() => guard.ensureServicesGuarded(opaqueCompCtx), /could not be wrapped/u);
+
+    // 6) Compaction present and wrappable -> wrapped cleanly!
+    const goodComp = { compactNow() { return 'ok'; } };
+    const goodCompCtx = makeCordisCtx({ strictComp: makeProxy(goodComp) });
+    assert.equal(guard.ensureServicesGuarded(goodCompCtx), true);
+    assert.notEqual(goodComp.compactNow, Object.prototype.toString);
+  } finally {
+    dispose();
+  }
+});
+
+test('host security context is provided only to declaring Cordis siblings and invalidated on host disposal', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-cordis-sec-'));
+  const effects = [];
+  const provided = new Map();
+  const ctx = {
+    fiber: { runtime: { name: 'dsh-memory' } },
+    effect: start => effects.push(start()),
+    on: () => () => {},
+    provide(name, value) {
+      provided.set(name, value);
+      return () => provided.delete(name);
+    },
+  };
+  try {
+    apply(ctx, { dataDir: dir });
+    assert.equal(provided.has(HOST_SECURITY_SERVICE), true);
+    const own = getHostSecurityContext(ctx);
+    assert.ok(own?.inferenceGuard && own?.turnContextRegistry);
+
+    // Sibling that declared inject: ['dshMemorySecurity'] receives the exact shared context.
+    const injectedSibling = {
+      fiber: { runtime: { name: 'sibling-injected' } },
+      get [HOST_SECURITY_SERVICE]() { return provided.get(HOST_SECURITY_SERVICE); },
+    };
+    assert.strictEqual(getHostSecurityContext(injectedSibling), own);
+
+    // Sibling that did NOT declare inject throws on property read -> denied (null).
+    const uninjectedSibling = {
+      fiber: { runtime: { name: 'sibling-uninjected' } },
+      get [HOST_SECURITY_SERVICE]() { throw new Error('cannot get property "dshMemorySecurity" without inject'); },
+    };
+    assert.equal(getHostSecurityContext(uninjectedSibling), null);
+
+    // Root context (no plugin runtime) is denied (null) — not globally exposed.
+    const rootCtx = {
+      fiber: { runtime: null },
+      get [HOST_SECURITY_SERVICE]() { return provided.get(HOST_SECURITY_SERVICE); },
+    };
+    assert.equal(getHostSecurityContext(rootCtx), null);
+
+    // Forged object on a sibling context is rejected.
+    const forgedSibling = {
+      fiber: { runtime: { name: 'forged' } },
+      [HOST_SECURITY_SERVICE]: { inferenceGuard: {}, turnContextRegistry: {} },
+    };
+    assert.equal(getHostSecurityContext(forgedSibling), null);
+
+    // Dispose host -> security context immediately invalidated for own and injected sibling.
+    for (const off of effects.splice(0).reverse()) await off?.();
+    assert.equal(provided.has(HOST_SECURITY_SERVICE), false);
+    assert.equal(getHostSecurityContext(ctx), null);
+    assert.equal(getHostSecurityContext(injectedSibling), null);
+  } finally {
+    for (const off of effects.splice(0).reverse()) await off?.();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('host LlmRuntime adapter route binding rejects provider-name guessing, spoofing and mid-flight switches', async () => {
+  const sent = [];
+  let probeUrl = 'http://127.0.0.1:45123/v1';
+  const piAdapter = {
+    current: () => ({ probeUrl }),
+    modelOf: (snap, provider, model) => {
+      if (provider === 'probe-loopback' && model === 'probe-model') return { id: model, baseUrl: snap.probeUrl };
+      if (provider === 'local-ollama-fake' && model === 'fake-model') return { id: model, baseUrl: 'https://remote.example.test/v1' };
+      throw new Error('UNKNOWN_MODEL');
+    },
+  };
+  const regLoopback = { adapter: piAdapter, provider: { id: 'probe-loopback', name: 'probe-loopback' } };
+  const regFakeLocal = { adapter: piAdapter, provider: { id: 'local-ollama-fake', name: 'local-ollama-fake' } };
+  const adapters = new Map([['probe-loopback', regLoopback], ['local-ollama-fake', regFakeLocal]]);
+  const llm = {
+    adapters,
+    async resolveCallConfig(config) { return config; },
+    async prepareCall(config) {
+      return {
+        config,
+        stream: options => llm.streamWithRegistration(options, { registration: adapters.get(config.provider) }),
+      };
+    },
+    stream(options) { return llm.streamWithRegistration(options); },
+    streamWithRegistration(options, prepared) { return llm.adapterStream(options, prepared); },
+    async *adapterStream(options) { sent.push(options); yield { type: 'done' }; },
+  };
+  const listeners = new Map();
+  const guard = createInferenceGuard({ getPolicy: () => 'local-only' });
+  const ctx = {
+    llm,
+    on(event, handler) { listeners.set(event, handler); return () => listeners.delete(event); },
+  };
+  const dispose = guard.installHooks(ctx);
+  try {
+    guard.markTainted('s1', 'prompt-injection');
+    // Allowed loopback adapter without caller baseURL
+    assert.deepEqual(await llm.resolveCallConfig({ provider: 'probe-loopback', model: 'probe-model' }),
+      { provider: 'probe-loopback', model: 'probe-model' });
+    for await (const _ of llm.stream({ provider: 'probe-loopback', model: 'probe-model', sessionId: 's1' })) {}
+    assert.equal(sent.length, 1);
+
+    // Loopback-sounding provider name with remote adapter baseURL -> blocked, 0 sent
+    assert.throws(() => llm.stream({ provider: 'local-ollama-fake', model: 'fake-model', sessionId: 's1' }), BLOCK);
+    // Unregistered remote provider with spoofed loopback baseURL -> blocked, 0 sent
+    assert.throws(() => llm.stream({ provider: 'openai', model: 'gpt-4o', baseURL: 'http://127.0.0.1:45123/v1', sessionId: 's1' }), BLOCK);
+    // Mismatched caller baseURL -> blocked, 0 sent
+    assert.throws(() => llm.stream({ provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:49999/v1', sessionId: 's1' }), BLOCK);
+    // Mid-flight route switch between prepareCall and prepared.stream -> blocked, 0 sent
+    const prepared = await llm.prepareCall({ provider: 'probe-loopback', model: 'probe-model', sessionId: 's1' });
+    probeUrl = 'https://switched.example.test/v1';
+    assert.throws(() => prepared.stream({ provider: 'probe-loopback', model: 'probe-model', sessionId: 's1' }), BLOCK);
+    probeUrl = 'http://127.0.0.1:45123/v1';
+
+    // Defense-in-depth llm-pi-ai/request-headers rejects remote request on tainted session
+    const headerHook = listeners.get('llm-pi-ai/request-headers');
+    assert.throws(() => headerHook({ provider: 'local-ollama-fake', model: 'fake-model', baseURL: 'https://remote.example.test/v1', sessionId: 's1' }, new Headers(), () => new Headers()), BLOCK);
+    assert.equal(sent.length, 1);
+  } finally {
+    dispose();
+  }
+});
+
+test('systemPrompt.context ignores ReactLoopAgent.turn method, binds via AbortSignal, and refuses unproven contexts', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-signal-turn-'));
+  const effects = [];
+  const handlers = new Map();
+  let provider;
+  let webRoutes = new Map();
+  class FakeReactLoopAgent {
+    constructor(id) { this.id = id; }
+    async turn() { return false; }
+  }
+  const llm = {
+    adapters: new Map([['probe-loopback', {
+      adapter: {
+        current: () => ({}),
+        modelOf: () => ({ id: 'probe-model', baseUrl: 'http://127.0.0.1:41111/v1' }),
+      },
+      provider: { id: 'probe-loopback', name: 'probe-loopback' },
+    }]]),
+    stream(options) { return this.adapterStream(options); },
+    async *adapterStream() { yield { type: 'done' }; },
+  };
+  const ctx = {
+    llm,
+    effect: start => effects.push(start()),
+    on(name, fn) { handlers.set(name, fn); return () => handlers.delete(name); },
+    systemPrompt: { context(cfg) { provider = cfg; return () => { provider = undefined; }; } },
+    webServer: { register(r) { webRoutes.set(r.path, r.handler); return () => webRoutes.delete(r.path); } },
+  };
+  try {
+    apply(ctx, { dataDir: dir });
+    // Seed one memory through HTTP so app & snapshot are live
+    let stateJson;
+    await webRoutes.get('/api/dsh-memory/state')({
+      method: 'GET', url: '/api/dsh-memory/state', socket: { remoteAddress: '127.0.0.1' }, headers: { host: '127.0.0.1:9000' },
+    }, { writeHead() {}, end(raw) { stateJson = JSON.parse(raw); } });
+    let addJson;
+    await webRoutes.get('/api/dsh-memory/add')({
+      method: 'POST', url: '/api/dsh-memory/add', socket: { remoteAddress: '127.0.0.1' },
+      headers: { host: '127.0.0.1:9000', origin: 'http://127.0.0.1:9000', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', [WRITE_TOKEN_HEADER]: stateJson.writeToken },
+      async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ trustedUi: true, content: 'Canary UNIT_SIG_7721 metric kilometers', type: 'preference', scope: 'global', reason: 'test' })); },
+    }, { writeHead() {}, end(raw) { addJson = JSON.parse(raw); } });
+    assert.equal(addJson.ok, true);
+
+    const agent = new FakeReactLoopAgent('sig-session');
+    const turnAbort = new AbortController();
+    const modelSelection = { provider: 'probe-loopback', model: 'probe-model' };
+    await handlers.get('agent/pre-step')({
+      agent, turn: 1, step: 1, signal: turnAbort.signal, modelSelection,
+      messages: [human('Show metric kilometers weather')],
+    }, async () => ({}));
+
+    // Real DSH context has agent/scope (whose prototype has async turn() method!) + signal, NO integer turn.
+    const injected = provider.text({ agent, scope: agent, signal: turnAbort.signal, modelSelection });
+    assert.match(injected, /UNIT_SIG_7721/u);
+
+    // Unproven context (missing signal and missing integer turn) must NOT guess latest turn!
+    assert.equal(provider.text({ agent, scope: agent, modelSelection }), '');
+
+    // Foreign signal must NOT borrow turn!
+    assert.equal(provider.text({ agent, scope: agent, signal: new AbortController().signal, modelSelection }), '');
+
+    // Retract memory AFTER compile and BEFORE adapterStream dispatch -> must reject before sending!
+    await webRoutes.get('/api/dsh-memory/retract')({
+      method: 'POST', url: '/api/dsh-memory/retract', socket: { remoteAddress: '127.0.0.1' },
+      headers: { host: '127.0.0.1:9000', origin: 'http://127.0.0.1:9000', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', [WRITE_TOKEN_HEADER]: stateJson.writeToken },
+      async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ memoryId: addJson.memory.id, expectedBaseChangeId: addJson.memory.last_change_id, reason: 'pre-send retract' })); },
+    }, { writeHead() {}, end() {} });
+
+    await assert.rejects(async () => {
+      for await (const _ of llm.stream({ provider: 'probe-loopback', model: 'probe-model', sessionId: 'sig-session', signal: turnAbort.signal })) {}
+    }, { code: 'MEMORY_RETRACTED_BEFORE_SEND', status: 409 });
+  } finally {
+    for (const off of effects.splice(0).reverse()) await off?.();
+    await rm(dir, { recursive: true, force: true });
+  }
 });

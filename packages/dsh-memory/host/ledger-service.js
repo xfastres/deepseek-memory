@@ -351,6 +351,7 @@ export function createLedgerService(options = {}) {
 
   return {
     engine, open, close,
+    sync: () => withEngine(scoped => scoped.sync()),
     state: opts => withEngine(scoped => state(scoped, opts)),
     listMemories: opts => withEngine(scoped => listMemories(scoped, opts)),
     history: memoryId => withEngine(() => history(memoryId)),

@@ -22,8 +22,23 @@ const cloudProviders = new Set([
 const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const endpoints = ['url', 'endpoint', 'baseURL', 'baseUrl', 'apiBase', 'host'];
 const configFields = ['config', 'callConfig', 'requestConfig', 'initialConfig', 'resolvedConfig', 'llmConfig'];
-const routeFields = ['target', 'modelTarget', 'model', 'provider', 'providerConfig', 'adapterOptions', ...configFields];
+const routeFields = ['target', 'modelTarget', 'modelSelection', 'model', 'provider', 'providerConfig', 'adapterOptions', ...configFields];
+const directTargetFields = [...endpoints, 'target', 'modelTarget', 'model', 'provider', 'providerId', 'providerConfig', 'adapterOptions', ...configFields, 'locality', 'isLocal'];
 const isObject = value => value && typeof value === 'object';
+const CORDIS_ORIGINAL = Symbol.for('cordis.original');
+
+function unwrapCordisService(service) {
+  let current = service;
+  const seen = new Set();
+  while (current && (typeof current === 'object' || typeof current === 'function') && !seen.has(current)) {
+    seen.add(current);
+    let next;
+    try { next = current[CORDIS_ORIGINAL]; } catch { break; }
+    if (!next || next === current) break;
+    current = next;
+  }
+  return current;
+}
 
 function endpointLocality(value) {
   if (value instanceof URL) value = value.href;
@@ -111,12 +126,16 @@ export function modelTargetOf(value) {
   if (typeof value !== 'object' || value instanceof URL) return value;
   // Keep endpoint and provider on the same object, so an endpoint takes
   // precedence over a provider alias and over a claimed locality.
-  if ([...endpoints, ...routeFields, 'providerId', 'locality', 'isLocal'].some(key => value[key] != null)) return value;
+  if (directTargetFields.some(key => value[key] != null)) return value;
+  if (value.modelSelection != null) return value.modelSelection;
+  const agentModel = value.agent?.model;
+  const currentSelection = typeof agentModel?.current === 'function' ? agentModel.current() : undefined;
   return modelTargetOf(value.request) ?? value.agent?.modelTarget ?? modelTargetOf(value.agent?.config)
-    ?? modelTargetOf(value.agent?.model === undefined ? undefined : { model: value.agent.model, provider: value.agent.provider });
+    ?? (currentSelection != null ? currentSelection
+      : modelTargetOf(agentModel === undefined ? undefined : { model: agentModel, provider: value.agent.provider }));
 }
 
-export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRoutes = () => [] }) {
+export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRoutes = () => [], beforeSend }) {
   const sessions = new Map();
   const requestScope = new AsyncLocalStorage();
   const requestIdentity = new WeakMap();
@@ -312,7 +331,8 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   }
 
   const disposers = [];
-  const outboundMethods = ['stream', 'prepareCall', 'generate', 'complete'];
+  const outboundMethods = ['stream', 'prepareCall', 'generate', 'complete', 'streamWithRegistration'];
+  const compactionMethods = [['compactIfNeeded', 0], ['compactNow', 0], ['compactRegion', 2], ['summarize', 1]];
   const wrappedLlm = new WeakMap();
   const wrappedCompaction = new WeakMap();
   let disposed = false;
@@ -325,14 +345,145 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     return true;
   };
 
+  function extractRouteHints(target) {
+    if (!isObject(target) || target instanceof URL) return { provider: undefined, model: undefined, callerEndpoints: [], conflict: false };
+    const providers = new Set();
+    const models = new Set();
+    const callerEndpoints = [];
+    const seen = new WeakSet();
+    const pending = [target];
+    while (pending.length) {
+      const part = pending.pop();
+      if (!isObject(part) || part instanceof URL || seen.has(part)) continue;
+      seen.add(part);
+      for (const key of endpoints) {
+        if (part[key] !== undefined && part[key] !== null) callerEndpoints.push(part[key]);
+      }
+      for (const key of ['provider', 'providerId']) {
+        if (typeof part[key] === 'string' && part[key].trim()) providers.add(part[key].trim());
+      }
+      if (typeof part.model === 'string' && part.model.trim()) models.add(part.model.trim());
+      else if (isObject(part.model)) {
+        const modelId = typeof part.model.id === 'string' ? part.model.id : typeof part.model.name === 'string' ? part.model.name : undefined;
+        if (modelId?.trim()) models.add(modelId.trim());
+      }
+      for (const key of routeFields) {
+        if (key === 'model' && typeof part.model === 'string') continue;
+        if (isObject(part[key])) pending.push(part[key]);
+      }
+    }
+    const provider = providers.size === 1 ? [...providers][0] : undefined;
+    const model = models.size === 1 ? [...models][0] : undefined;
+    const conflict = providers.size > 1 || models.size > 1;
+    return { provider, model, callerEndpoints, conflict };
+  }
+
+  function resolveAdapterEndpoint(llm, provider, model) {
+    if (!(llm?.adapters instanceof Map)) return { knownRegistry: false, found: false };
+    const registration = llm.adapters.get(provider);
+    const adapter = registration?.adapter;
+    if (!adapter || typeof adapter !== 'object') return { knownRegistry: true, found: false };
+    try {
+      // PiAiAdapter (DSH 0.2.2-rc.5): resolve exact model descriptor from current host config snapshot.
+      if (typeof adapter.current === 'function' && typeof adapter.modelOf === 'function') {
+        const snapshot = adapter.current();
+        const resolvedModel = adapter.modelOf(snapshot, provider, model);
+        const baseURL = resolvedModel?.baseUrl ?? resolvedModel?.baseURL;
+        if (typeof baseURL === 'string' && baseURL.trim()) {
+          return { knownRegistry: true, found: true, registration, adapter, snapshot, baseURL: baseURL.trim() };
+        }
+        return { knownRegistry: true, found: false, registration, adapter };
+      }
+      // DeepSeekAdapter (DSH 0.2.2-rc.5): resolve endpoint from trusted connection options.
+      if (typeof adapter.dependencies?.options === 'function') {
+        const opts = adapter.dependencies.options();
+        const baseURL = opts?.baseURL ?? opts?.baseUrl;
+        if (typeof baseURL === 'string' && baseURL.trim()) {
+          return { knownRegistry: true, found: true, registration, adapter, baseURL: baseURL.trim() };
+        }
+      }
+    } catch {
+      return { knownRegistry: true, found: false, registration, adapter };
+    }
+    return { knownRegistry: true, found: false, registration, adapter };
+  }
+
+  function resolveBoundTarget(llm, target) {
+    if (target === undefined || !(llm?.adapters instanceof Map)) {
+      return { target, routeSnapshot: routeSnapshotOf(target), adapterRoute: null, conflict: false };
+    }
+    const { provider, model, callerEndpoints, conflict: hintConflict } = extractRouteHints(target);
+    if (hintConflict) {
+      return { target: {}, routeSnapshot: null, adapterRoute: null, conflict: true };
+    }
+    if (!provider || !model) {
+      return { target: provider ? { provider } : {}, routeSnapshot: null, adapterRoute: null, conflict: false };
+    }
+    const resolved = resolveAdapterEndpoint(llm, provider, model);
+    if (!resolved.found) {
+      // On a real host LlmRuntime, an unregistered or endpoint-less adapter never
+      // inherits caller-claimed baseURL or locality hints.
+      return {
+        target: { provider, model },
+        routeSnapshot: null,
+        adapterRoute: resolved,
+        conflict: callerEndpoints.length > 0,
+      };
+    }
+    const adapterSnapshot = routeSnapshotOf({ provider, model, baseURL: resolved.baseURL });
+    if (!adapterSnapshot) {
+      return { target: { provider, model }, routeSnapshot: null, adapterRoute: resolved, conflict: true };
+    }
+    for (const ep of callerEndpoints) {
+      const callerSnap = routeSnapshotOf({ provider, model, baseURL: ep });
+      if (!callerSnap || !sameRoute(callerSnap, adapterSnapshot)) {
+        return {
+          target: { provider, model, baseURL: ep, endpoint: resolved.baseURL },
+          routeSnapshot: null,
+          adapterRoute: resolved,
+          conflict: true,
+        };
+      }
+    }
+    return {
+      target: { provider, model, baseURL: resolved.baseURL },
+      routeSnapshot: adapterSnapshot,
+      adapterRoute: resolved,
+      conflict: false,
+    };
+  }
+
+  function currentHostLlm(ctx) {
+    const targetCtx = ctx ?? hostInstallation?.ctx;
+    if (!targetCtx) return undefined;
+    const lookup = resolveOptionalService(targetCtx, 'llm');
+    return lookup.status === 'present' ? lookup.service : undefined;
+  }
+
+  function resolveTarget(ctx, target) {
+    if (target === undefined) return undefined;
+    const llm = currentHostLlm(ctx);
+    return resolveBoundTarget(llm, target).target;
+  }
+
+  function associateSignal(signal, sessionId) {
+    if (isObject(signal) && validSession(sessionId)) {
+      requestIdentity.set(signal, [...new Set([...(requestIdentity.get(signal) ?? []), sessionId])]);
+    }
+  }
+
   function check(value, fallback, signal, wrapperService) {
-    const data = bindings(value, fallback, signal);
+    const raw = bindings(value, fallback, signal);
+    const llm = wrapperService ?? currentHostLlm();
+    const bound = resolveBoundTarget(llm, raw.target);
+    if (bound.conflict) throw new OutboundBoundaryError();
+    const data = { ...raw, target: bound.target, expectedRoute: bound.routeSnapshot ?? fallback?.expectedRoute };
     if (fallback?.extraction) {
       const { binding: extraction, transport } = fallback.extraction;
       requireExtractionTransport(transport, wrapperService);
       // Recheck the actual wrapped host request, including asynchronous callbacks.
       // Missing endpoint information is intentionally a rejection, not an inference.
-      const actualRoute = routeSnapshotOf(modelTargetOf(value));
+      const actualRoute = bound.routeSnapshot ?? routeSnapshotOf(modelTargetOf(value));
       if (data.sessionIds.length !== 1 || data.sessionId !== extraction.sessionId
           || !sameRoute(actualRoute, extraction.routeSnapshot)) throw new OutboundBoundaryError();
       checkExtractionBinding({ sessionId: extraction.sessionId, routeSnapshot: actualRoute,
@@ -343,13 +494,51 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
       assertOutboundAllowed({ ...data, sessionId });
     }
     associate(value, data);
+    if (isObject(signal) && data.sessionId) {
+      requestIdentity.set(signal, [...new Set([...(requestIdentity.get(signal) ?? []), ...data.sessionIds])]);
+    }
     return data;
   }
 
-  function optionalService(ctx, name) {
-    let service;
-    try { service = ctx.get?.(name); } catch { /* Optional Cordis service. */ }
-    return service ?? ctx[name];
+  function resolveOptionalService(ctx, name) {
+    if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return { status: 'absent' };
+    if (typeof ctx.get === 'function') {
+      let strict;
+      try {
+        strict = ctx.get(name);
+      } catch (error) {
+        return { status: 'unavailable', error };
+      }
+      if (strict !== undefined && strict !== null) return { status: 'present', service: unwrapCordisService(strict) };
+      if (!ctx.reflect && Object.hasOwn(ctx, name)) {
+        try {
+          const own = ctx[name];
+          if (own !== undefined && own !== null) return { status: 'present', service: unwrapCordisService(own) };
+        } catch (error) {
+          return { status: 'unavailable', error };
+        }
+      }
+      // Cordis RC.5: distinguish genuinely absent service from one that exists in the
+      // host store (e.g. inactive/unready fiber) but cannot be injected yet.
+      if (ctx.reflect && typeof ctx.reflect === 'object') {
+        try {
+          const nonStrict = ctx.get(name, false);
+          if (nonStrict !== undefined && nonStrict !== null) return { status: 'unavailable' };
+          if (typeof ctx.reflect._getImpl === 'function' && ctx.reflect._getImpl(name, false)) {
+            return { status: 'unavailable' };
+          }
+        } catch (error) {
+          return { status: 'unavailable', error };
+        }
+      }
+      return { status: 'absent' };
+    }
+    try {
+      const value = ctx[name];
+      return value !== undefined && value !== null ? { status: 'present', service: unwrapCordisService(value) } : { status: 'absent' };
+    } catch (error) {
+      return { status: 'unavailable', error };
+    }
   }
 
   function guardService(service, wrapped, wrap) {
@@ -389,9 +578,19 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
 
   function verifiedWrappers(llm) {
     // Hook registration alone does not show that the currently installed service is wrapped.
+    if (!llm || typeof llm !== 'object') return null;
     const wrappers = wrappedLlm.get(llm);
     if (!wrappers || [...wrappers].some(([name, wrapper]) => llm[name] !== wrapper)) return null;
     const present = outboundMethods.filter(name => typeof llm[name] === 'function');
+    if (typeof llm.adapterStream === 'function' && !wrappers.has('adapterStream')) return null;
+    return present.length && present.every(name => wrappers.has(name)) ? wrappers : null;
+  }
+
+  function verifiedCompactionWrappers(compaction) {
+    if (!compaction || typeof compaction !== 'object') return null;
+    const wrappers = wrappedCompaction.get(compaction);
+    if (!wrappers || [...wrappers].some(([name, wrapper]) => compaction[name] !== wrapper)) return null;
+    const present = compactionMethods.map(([name]) => name).filter(name => typeof compaction[name] === 'function');
     return present.length && present.every(name => wrappers.has(name)) ? wrappers : null;
   }
 
@@ -399,7 +598,9 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     const installation = hostInstallation;
     if (disposed || !installation?.sessionDisposalHook) return null;
     try {
-      const llm = optionalService(installation.ctx, 'llm');
+      const lookup = resolveOptionalService(installation.ctx, 'llm');
+      if (lookup.status !== 'present') return null;
+      const llm = lookup.service;
       const wrappers = verifiedWrappers(llm);
       return wrappers ? { installation, llm, wrappers } : null;
     } catch {
@@ -417,7 +618,9 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
 
   function ensureServicesGuarded(ctx) {
     if (disposed) return false;
-    const llm = optionalService(ctx, 'llm');
+    const llmLookup = resolveOptionalService(ctx, 'llm');
+    if (llmLookup.status === 'unavailable') throw llmLookup.error ?? new Error('llm service unavailable');
+    const llm = llmLookup.status === 'present' ? llmLookup.service : undefined;
     guardService(llm, wrappedLlm, wrap => {
       wrap('resolveCallConfig', original => function (value, ...args) {
         const scope = requestScope.getStore();
@@ -432,17 +635,31 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
       for (const name of outboundMethods) {
         wrap(name, original => function (value, ...args) {
           const captured = requestScope.getStore();
+          const preparedBound = name === 'prepareCall' ? resolveBoundTarget(llm, modelTargetOf(value) ?? captured?.target) : null;
           const data = check(value, captured, args[0], llm);
           const output = requestScope.run(data, () => original.call(this, value, ...args));
           if (name !== 'prepareCall') return output;
+          const preparedRoute = preparedBound?.routeSnapshot ?? null;
+          const preparedRegistration = preparedBound?.adapterRoute?.registration ?? null;
           const guardPrepared = prepared => {
             if (!prepared) return prepared;
             const preparedData = check(prepared.config, data, undefined, llm);
             if (typeof prepared.stream !== 'function') return prepared;
             const properties = Object.getOwnPropertyDescriptors(prepared);
             properties.stream = { configurable: true, value(options, ...rest) {
+              // Recheck live host adapter route right before dispatch; reject if switched.
+              if (llm?.adapters instanceof Map) {
+                const liveBound = resolveBoundTarget(llm, modelTargetOf(options) ?? modelTargetOf(prepared.config));
+                if (liveBound.conflict) throw new OutboundBoundaryError();
+                if (preparedRoute && (!liveBound.routeSnapshot || !sameRoute(liveBound.routeSnapshot, preparedRoute))) {
+                  throw new OutboundBoundaryError();
+                }
+                if (preparedRegistration && liveBound.adapterRoute?.registration !== preparedRegistration) {
+                  throw new OutboundBoundaryError();
+                }
+              }
               // A stream request may omit the already prepared route.
-              const streamData = check(options, preparedData, undefined, llm);
+              const streamData = check(options, preparedData, options?.signal, llm);
               for (const sessionId of streamData.sessionIds.length ? streamData.sessionIds : [undefined]) {
                 assertOutboundAllowed({ ...streamData, sessionId, target: preparedData.target });
               }
@@ -453,17 +670,46 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
           return typeof output?.then === 'function' ? output.then(guardPrepared) : guardPrepared(output);
         });
       }
+      wrap('adapterStream', original => async function* (options, prepared) {
+        const captured = requestScope.getStore();
+        const liveBound = resolveBoundTarget(llm, modelTargetOf(options) ?? captured?.target);
+        if (liveBound.conflict) throw new OutboundBoundaryError();
+        if (captured?.expectedRoute && llm?.adapters instanceof Map) {
+          if (!liveBound.routeSnapshot || !sameRoute(liveBound.routeSnapshot, captured.expectedRoute)) {
+            throw new OutboundBoundaryError();
+          }
+        }
+        if (prepared?.registration && llm?.adapters instanceof Map) {
+          const liveReg = llm.adapters.get(options?.provider);
+          if (liveReg !== prepared.registration) throw new OutboundBoundaryError();
+        }
+        const data = check(options, captured, options?.signal, llm);
+        if (typeof beforeSend === 'function') {
+          await beforeSend({ options, sessionIds: data.sessionIds, signal: options?.signal ?? captured?.signal });
+        }
+        const iter = requestScope.run(data, () => original.call(this, options, prepared));
+        yield* iter;
+      });
     });
-    guardService(optionalService(ctx, 'compaction'), wrappedCompaction, wrap => {
-      for (const [name, agentIndex] of [['compactIfNeeded', 0], ['compactNow', 0], ['compactRegion', 2]]) {
-        wrap(name, original => function (...args) {
-          if (requestScope.getStore()?.extraction) throw new OutboundBoundaryError();
-          const agent = args[agentIndex];
-          const sessionId = sessionIdOf({ agent }) ?? sessionIdOf(agent);
-          return requestScope.run({ sessionId, purpose: 'compaction' }, () => original.apply(this, args));
-        });
+    const compLookup = resolveOptionalService(ctx, 'compaction');
+    if (compLookup.status === 'unavailable') {
+      throw compLookup.error ?? new Error('compaction service exists but cannot be injected');
+    }
+    if (compLookup.status === 'present') {
+      guardService(compLookup.service, wrappedCompaction, wrap => {
+        for (const [name, agentIndex] of compactionMethods) {
+          wrap(name, original => function (...args) {
+            if (requestScope.getStore()?.extraction) throw new OutboundBoundaryError();
+            const agent = args[agentIndex];
+            const sessionId = sessionIdOf({ agent }) ?? sessionIdOf(agent);
+            return requestScope.run({ sessionId, purpose: 'compaction' }, () => original.apply(this, args));
+          });
+        }
+      });
+      if (!verifiedCompactionWrappers(compLookup.service)) {
+        throw new Error('compaction service could not be wrapped');
       }
-    });
+    }
     return !!verifiedWrappers(llm);
   }
 
@@ -500,14 +746,32 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
         keep(ctx.on('agent/created', start));
         keep(ctx.on('agent/request', async (payload, next) => {
           const captured = requestScope.getStore();
-          const incoming = bindings(payload, captured);
-          if (incoming.extraction || classifyModelLocality(incoming.target) === 'remote') check(payload, captured);
+          const incoming = bindings(payload, captured, payload?.signal);
+          associate(payload, incoming);
+          if (incoming.extraction || classifyModelLocality(resolveTarget(ctx, incoming.target)) === 'remote') check(payload, captured, payload?.signal);
           return requestScope.run(incoming, async () => {
             const result = await next();
-            const outgoing = check(result, { ...incoming, target: undefined });
+            const outgoing = check(result, { ...incoming, target: undefined }, payload?.signal);
             if (outgoing.target !== undefined) setSessionModel(outgoing.sessionId, outgoing.target);
             return result;
           });
+        }));
+        // Defense-in-depth route recheck at PiAiAdapter header preparation (before HTTP leaves).
+        // Never treated as a replacement for blocking transport wrappers in ensureServicesGuarded().
+        keep(ctx.on('llm-pi-ai/request-headers', (request, headers, next) => {
+          const captured = requestScope.getStore();
+          const actual = routeSnapshotOf(request);
+          if (captured?.expectedRoute && (!actual || !sameRoute(actual, captured.expectedRoute))) {
+            throw new OutboundBoundaryError();
+          }
+          const sessionIds = [...new Set([request?.sessionId, ...(captured?.sessionIds ?? [])].filter(validSession))];
+          const target = isObject(request)
+            ? { provider: request.provider, model: request.model, baseURL: request.baseURL }
+            : request;
+          for (const sessionId of sessionIds.length ? sessionIds : [undefined]) {
+            assertOutboundAllowed({ sessionId, target, purpose: request?.purpose ?? captured?.purpose });
+          }
+          return next();
         }));
         keep(ctx.on('agent/request-error', async (payload, next) => {
           const incoming = bindings(payload, requestScope.getStore());
@@ -542,6 +806,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
 
   return {
     markTainted, registerSessionStart, hasSession, setSessionModel, getSessionLocality,
-    canInjectForSession, assertOutboundAllowed, assertTrustedExtraction, dispatchTrustedExtraction, ensureServicesGuarded, installHooks,
+    canInjectForSession, assertOutboundAllowed, assertTrustedExtraction, dispatchTrustedExtraction,
+    ensureServicesGuarded, installHooks, resolveTarget, associateSignal,
   };
 }

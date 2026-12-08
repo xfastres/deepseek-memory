@@ -349,6 +349,16 @@ export class MemoryEngine {
     if (this.#state !== 'open') fail(this.#state === 'closing' || this.#state === 'closed' ? 'ENGINE_CLOSED' : 'ENGINE_NOT_OPEN');
   }
 
+  async sync() {
+    this.#requireOpen();
+    return await this.#enqueue(async () => {
+      this.#requireOpen();
+      const previous = this.#head;
+      const head = await this.#syncHead();
+      return { head, changed: head !== previous };
+    });
+  }
+
   async #syncHead(invisibleAddCommit) {
     const head = await this.#ledger.readHead();
     if (head !== this.#head) {

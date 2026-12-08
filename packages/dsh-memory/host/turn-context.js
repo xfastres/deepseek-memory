@@ -101,7 +101,7 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
 
   function observe(payload) {
     const sessionId = sessionIdOf(payload);
-    const turn = payload?.turn ?? payload?.agent?.turn;
+    const turn = positiveTurn(payload?.turn) ? payload.turn : positiveTurn(payload?.agent?.turn) ? payload.agent.turn : undefined;
     if (typeof sessionId !== 'string' || !sessionId || !positiveTurn(turn)) return;
     const session = sessions.get(sessionId) ?? { activeTurn: 0, inFlightTurn: null, endedTurn: 0, turns: new Map() };
     if (!session.turns.has(turn) && turn >= session.activeTurn) {
@@ -147,10 +147,11 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
     }
   }
 
-  function lookup(exec) {
+  function lookup(exec, { requireExplicitTurn = false } = {}) {
     const sessionId = sessionIdOf(exec);
     const session = sessions.get(sessionId);
-    const explicitTurn = exec?.turn ?? exec?.agent?.turn;
+    const explicitTurn = positiveTurn(exec?.turn) ? exec.turn : positiveTurn(exec?.agent?.turn) ? exec.agent.turn : undefined;
+    if (requireExplicitTurn && !positiveTurn(explicitTurn)) throw new EngineError('NO_TURN_CONTEXT');
     if (explicitTurn == null && exec?.agent?.status === 'idle') throw new EngineError('NO_TURN_CONTEXT');
     const turn = explicitTurn ?? session?.inFlightTurn;
     if (turn == null || turn !== session?.inFlightTurn || turn <= (session?.endedTurn ?? 0)) throw new EngineError('NO_TURN_CONTEXT');
@@ -186,7 +187,7 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
     observe,
     endTurn,
     promptObservation(exec) {
-      const { sessionId, turn, state, session } = lookup(exec);
+      const { sessionId, turn, state, session } = lookup(exec, { requireExplicitTurn: true });
       return { agentId: sessionId, turn, text: state.userText, workspaceId: exec.workspaceId ?? session.workspaceId };
     },
     async bindTurnContext(exec, { write = false } = {}) {
@@ -219,7 +220,7 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
     },
     bindPromptContext(exec) {
       // DSH builds the prompt before writing this step's evidence event.
-      return contextFor(getService(), exec, lookup(exec));
+      return contextFor(getService(), exec, lookup(exec, { requireExplicitTurn: true }));
     },
   };
 }
