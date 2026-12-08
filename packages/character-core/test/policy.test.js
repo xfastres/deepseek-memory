@@ -157,4 +157,3 @@ test('P0 and serialized XML budgets survive long names, 8000 ASCII and pseudo-ro
   assert.throws(() => compileContext(projection(base.identity), '', { ...view, tokenMeter: () => 1000 }), /exceeds budget/);
   assert.throws(() => compileContext(projection(base.identity), '', { ...view, workspaceId: 'B' }), /mismatch/);
 });
-
