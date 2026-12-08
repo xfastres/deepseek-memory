@@ -49,6 +49,10 @@ function plugin(dataDir, { log = eventLog(), engineOptions } = {}) {
   const routes = new Map();
   const remote = [];
   const turnSignals = new Map();
+  const adapterFor = baseUrl => ({
+    current: () => ({}),
+    modelOf: (_snapshot, _provider, model) => ({ id: model, baseUrl }),
+  });
   let provider;
   let section;
   let auth;
@@ -64,6 +68,10 @@ function plugin(dataDir, { log = eventLog(), engineOptions } = {}) {
       section(config) { section = config; return () => { section = undefined; }; },
     },
     llm: {
+      adapters: new Map([
+        ['ollama', { adapter: adapterFor(LOCAL.baseURL), provider: { id: 'ollama' } }],
+        ['openai', { adapter: adapterFor(REMOTE.baseURL), provider: { id: 'openai' } }],
+      ]),
       stream(options) {
         if (classifyModelLocality(options) !== 'local') remote.push(options);
         return { sent: true };
