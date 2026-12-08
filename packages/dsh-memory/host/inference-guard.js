@@ -847,10 +847,8 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
           const captured = requestScope.getStore();
           const incoming = bindings(payload, captured, payload?.signal);
           associate(payload, incoming);
-          const incomingHints = extractRouteHints(incoming.target);
-          const hasCallerEndpoint = incoming.target instanceof URL
-            || (typeof incoming.target === 'string' && incoming.target.includes('://'))
-            || incomingHints.callerEndpoints.length > 0;
+          const hasCallerEndpoint = endpoints.some(key =>
+            payload?.[key] != null || configFields.some(field => payload?.[field]?.[key] != null));
           if (incoming.extraction || hasCallerEndpoint) check(payload, captured, payload?.signal);
           return requestScope.run(incoming, async () => {
             const result = await next();
