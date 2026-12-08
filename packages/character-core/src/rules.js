@@ -53,4 +53,3 @@ export function canSee(event, view, effectiveSensitivity = event.sensitivity) {
     sensitivity.indexOf(effectiveSensitivity) >= 0 &&
     sensitivity.indexOf(effectiveSensitivity) <= (view.routeView === 'local' ? 1 : 0);
 }
-
