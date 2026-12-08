@@ -48,6 +48,7 @@ function plugin(dataDir, { log = eventLog(), engineOptions } = {}) {
   const tools = new Map();
   const routes = new Map();
   const remote = [];
+  const turnSignals = new Map();
   let provider;
   let section;
   let auth;
@@ -114,7 +115,10 @@ function plugin(dataDir, { log = eventLog(), engineOptions } = {}) {
     tick() { day += 1; },
     async step(sessionId, turn, messages, { step = 1, modelTarget = LOCAL, flags = {} } = {}) {
       // In DSH pre-step precedes persistence of this step's user/message.
-      await handlers.get('agent/pre-step')({ agent: { id: sessionId }, turn, step, messages, modelTarget, ...flags }, async () => ({}));
+      const agent = { id: sessionId };
+      const controller = new AbortController();
+      turnSignals.set(`${sessionId}:${turn}`, { signal: controller.signal, agent });
+      await handlers.get('agent/pre-step')({ agent, turn, step, messages, modelTarget, signal: controller.signal, ...flags }, async () => ({}));
       if (step === 1) return log.turn(sessionId, turn, messages);
     },
     execute(name, sessionId, turn, args, options = {}) {
@@ -122,7 +126,8 @@ function plugin(dataDir, { log = eventLog(), engineOptions } = {}) {
     },
     prompt(sessionId, turn, modelTarget) {
       assert.equal(provider.interpolate, false);
-      return provider.text({ scope: { sessionId, turn, modelTarget } });
+      const bound = turnSignals.get(`${sessionId}:${turn}`);
+      return provider.text({ scope: { sessionId, turn, modelTarget }, signal: bound?.signal, agent: bound?.agent });
     },
   };
 }
