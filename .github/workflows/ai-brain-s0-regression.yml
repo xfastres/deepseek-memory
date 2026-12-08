@@ -25,7 +25,7 @@ jobs:
         run: npm install --prefix packages/provider-git-ledger --ignore-scripts --no-audit --no-fund
         shell: bash
       - name: Run DSH memory tests
-        run: node --test packages/dsh-memory/test/
+        run: node --test packages/dsh-memory/test/*.test.mjs
         shell: bash
       - name: Run memory engine tests
         run: npm test --prefix packages/memory-engine
