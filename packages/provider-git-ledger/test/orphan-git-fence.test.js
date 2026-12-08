@@ -16,6 +16,50 @@ async function fixture(t) {
   return root;
 }
 
+test('an orphaned OS child keeps the pending mutation fence closed after its owner exits on every platform', async t => {
+  const root = await fixture(t);
+  await new GitRepo(root).init();
+  const moduleURL = new URL('../src/lock.js', import.meta.url).href;
+  const program = `
+    import { spawn } from 'node:child_process';
+    import { RepoLock } from ${JSON.stringify(moduleURL)};
+    const root = process.argv[1];
+    const lock = new RepoLock(root, { ttlMs: 1 });
+    await lock.acquire();
+    await lock.withGitMutation(async () => {
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+        detached: true, stdio: 'ignore', windowsHide: true,
+      });
+      child.unref();
+      process.stdout.write(JSON.stringify({ childPid: child.pid }), () => process.exit(0));
+      await new Promise(() => {});
+    });
+  `;
+  const owner = spawn(process.execPath, ['--input-type=module', '-e', program, root], {
+    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+  });
+  let stdout = '';
+  let stderr = '';
+  owner.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+  owner.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+  const watchdog = setTimeout(() => owner.kill(), 8000);
+  const status = await new Promise((resolve, reject) => {
+    owner.once('error', reject);
+    owner.once('close', resolve);
+  }).finally(() => clearTimeout(watchdog));
+  assert.equal(status, 0, stderr);
+  const childPid = JSON.parse(stdout).childPid;
+  assert.ok(Number.isSafeInteger(childPid) && childPid > 0);
+  try {
+    assert.doesNotThrow(() => process.kill(childPid, 0), 'the detached child remains alive after owner exit');
+    const contender = new RepoLock(root, { now: () => Date.now() + 60_000, timeoutMs: 30, pollMs: 2 });
+    await assert.rejects(contender.acquire(), error =>
+      error instanceof LedgerLockError && error.details?.holder?.git_mutation_pending === true);
+  } finally {
+    try { process.kill(childPid); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+  }
+});
+
 test('an unresolved fence blocks takeover while a real Git child outlives its owner', { skip: process.platform !== 'linux' }, async t => {
   const root = await fixture(t);
   await new GitRepo(root).init();
