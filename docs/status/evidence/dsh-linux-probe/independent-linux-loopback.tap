@@ -1,0 +1,17 @@
+TAP version 13
+# Subtest: real 127.0.0.1 transport on a warm S3 child reflects a separately completed CLI withdrawal
+ok 1 - real 127.0.0.1 transport on a warm S3 child reflects a separately completed CLI withdrawal
+  ---
+  duration_ms: 511.123234
+  type: 'test'
+  ...
+# {"http_requests":4,"actions":["chat","extract","chat","extract"],"wire_bytes":[1178,554,1094,551],"loopback_peer":"127.0.0.1","warm_process_preserved":true,"withdrawal_committed_before_second_turn":true,"before_marker_visible":true,"after_marker_visible":false,"unrelated_episode_preserved":true,"chat_context_sha256":["0d331659e898b4564610eab7e86354a6ff33aefedbd9f8b76a0fb4171e02dc63","de27d3788659863b689175363a8864fec6f46dd69067258d42e1d8e699a24730"]}
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 653.348807

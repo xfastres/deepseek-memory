@@ -20,6 +20,19 @@ export function apply(ctx) {
     if (options?.provider === 'probe-loopback') evidence('llm/stream', route(options));
     return next();
   });
+  // The pinned pi-ai adapter passes resolved per-call routing metadata here.
+  // Diagnostic only: never read/record headers, arbitrary URLs or message bodies.
+  ctx.on('llm-pi-ai/request-headers', (request, _headers, next) => {
+    if (request?.provider === 'probe-loopback' && request?.model === 'probe-model') {
+      evidence('adapter-route', {
+        provider: 'probe-loopback',
+        model: 'probe-model',
+        exactLoopbackRoute: request.baseURL === 'http://127.0.0.1:' + process.env.DSH_M2_PROBE_PORT + '/v1',
+        sessionIdPresent: typeof request.sessionId === 'string',
+      });
+    }
+    return next();
+  });
   ctx.on('session/created', session => {
     if (session.id === 'm2-pre-probe') evidence('session/created', { live: Boolean(ctx.sessions.get(session.id)) });
   });
