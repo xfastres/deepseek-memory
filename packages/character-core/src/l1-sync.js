@@ -62,4 +62,3 @@ export function reconcileL1(old, { from_head, head, l1_sync_status, changes }, n
   l1Index(next);
   return next;
 }
-
