@@ -483,7 +483,7 @@ test('an explicit old turn and delayed evidence cannot revive ended authority', 
   const current = await registry.bindTurnContext({ sessionId: 'session', turn: 2 });
   assert.deepEqual(current.turnContext.allowedOps, ['forget']);
 });
- 
+
 test('trusted extraction requires clean identity, exact route snapshot and owner allowlist', async t => {
   const route = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43125/v1' };
   const switched = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43126/v1' };
@@ -537,7 +537,7 @@ test('trusted extraction requires clean identity, exact route snapshot and owner
   ));
   assert.equal(received.length, 1, 'role context and unbound routes are never sent through extraction');
 });
- 
+
 test('trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases', async t => {
   const route = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43125/v1' };
   const switched = { ...route, baseURL: 'http://127.0.0.1:43126/v1' };
