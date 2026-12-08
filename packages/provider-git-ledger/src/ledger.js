@@ -164,7 +164,7 @@ export class MemoryLedger {
     }
 
     return this.withLock(async () => {
-      await this.git.init();
+      await this.lock.withGitMutation(() => this.git.init());
       const latest = await this.git.head();
       if (latest) await this.manifestAt(latest);
       else await this.bootstrap();
@@ -197,10 +197,10 @@ export class MemoryLedger {
         written.push(path);
       }
       await this.lock.heartbeat();
-      commit = await this.git.commitPaths(written, 'ledger: initialize memory repository\n');
+      commit = await this.lock.withGitMutation(() => this.git.commitPaths(written, 'ledger: initialize memory repository\n'));
     } catch (error) {
       if (written.length && await this.lock.isOwnedByMe() && await this.git.head() === null) {
-        await this.git.restorePaths(written);
+        await this.lock.withGitMutation(() => this.git.restorePaths(written));
         for (const path of written) await rm(join(this.root, path), { force: true });
       }
       throw error;
@@ -531,15 +531,15 @@ export class MemoryLedger {
     let recovered = false;
     try {
       await this.lock.heartbeat();
-      commit = await this.git.commitPaths(touched, commitMessage(change), {
+      commit = await this.lock.withGitMutation(() => this.git.commitPaths(touched, commitMessage(change), {
         signal, expectedHead: head, files, beforeSync: () => this.lock.isOwnedByMe(),
-      });
+      }));
     } catch (error) {
       const actualHead = await this.git.head();
       const landed = actualHead && actualHead !== head && await this.getChange(changeId, { commit: actualHead });
       if (landed?.change_id !== changeId || landed.idempotency_key !== key || landed.owner_id !== this.ownerId) {
         if (actualHead === head && await this.lock.isOwnedByMe() && await this.git.statusPorcelain()) {
-          await this.git.restorePaths(touched);
+          await this.lock.withGitMutation(() => this.git.restorePaths(touched));
         }
         if (error instanceof LedgerLockError) throw error;
         throw new GitError(`memory change ${changeId} was not committed; nothing was recorded (${error.message})`, {
@@ -550,7 +550,7 @@ export class MemoryLedger {
       recovered = true;
     }
     this.#authorities.delete(authority);
-    if (recovered && await this.lock.isOwnedByMe() && await this.git.statusPorcelain()) await this.git.syncPaths(touched);
+    if (recovered && await this.lock.isOwnedByMe() && await this.git.statusPorcelain()) await this.lock.withGitMutation(() => this.git.syncPaths(touched));
     const receipt = receiptFrom(change, commit, now);
     await this.lock.heartbeat();
     await this.publishOutbox(receipt);

@@ -107,7 +107,8 @@ export class RepoLock {
 
   /** Never equate a timed-out or unreadable record with a dead writer. */
   async isStale(holder) {
-    if (!holder || holder.unattributed || holder.host !== hostname() ||
+    // A dead owner does not imply that its Git writer has also exited.
+    if (!holder || holder.unattributed || holder.git_mutation_pending !== undefined || holder.host !== hostname() ||
         !Number.isSafeInteger(holder.pid) || holder.pid <= 0 ||
         !Number.isFinite(holder.expires_at) || holder.expires_at > this.now()) return false;
     try { process.kill(holder.pid, 0); return false; }
@@ -225,6 +226,37 @@ export class RepoLock {
     return !!gate && this.gate === gate && token !== undefined && this.token === token && holder?.token === token;
   }
 
+  /**
+   * Mark a Git mutation before any subprocess starts, and clear the mark only
+   * when the operation settles. A parent that dies mid-command leaves an
+   * unresolved writer: fail closed rather than inferring child exit from TTL.
+   */
+  async withGitMutation(operation) {
+    const token = this.token;
+    const mark = pending => this.serializeLifecycle(async () => {
+      const deadline = this.now() + this.timeoutMs;
+      const holder = await this.readHolder(deadline);
+      if (!this.gate || !token || this.token !== token || holder?.token !== token ||
+          (pending ? holder.git_mutation_pending !== undefined : holder.git_mutation_pending !== true)) {
+        throw new LedgerLockError('Git mutation cannot change an unverified lock', { phase: 'git-mutation.marker' });
+      }
+      const next = { ...holder };
+      if (pending) next.git_mutation_pending = true;
+      else delete next.git_mutation_pending;
+      await this.retryFs('git-mutation.marker', () => this.atomicWriteFn(this.ownerPath, JSON.stringify(next), {
+        createParent: false,
+        beforePublish: async () => {
+          if (!(await this.isOwnedByMe())) {
+            throw new LedgerLockError('lock ownership lost before Git mutation marker', { phase: 'git-mutation.marker' });
+          }
+        },
+      }), deadline);
+    });
+    await mark(true);
+    try { return await operation(); }
+    finally { await mark(false); }
+  }
+
   /** Refresh the diagnostic lease; exclusivity is held by the gate. */
   async heartbeat() {
     const token = this.token;
@@ -251,6 +283,9 @@ export class RepoLock {
       const deadline = this.now() + this.timeoutMs;
       const holder = await this.readHolder(deadline);
       if (holder?.token !== token) throw new LedgerLockError('lock ownership lost before release', { holder });
+      if (holder.git_mutation_pending !== undefined) {
+        throw new LedgerLockError('cannot release a lock with an unresolved Git mutation', { phase: 'release.git-mutation' });
+      }
       // No upgraded writer can acquire the directory until closeGate returns.
       // If removal fails, retain the gate and token so a retry is safe.
       await this.retryFs('release.remove', () => this.fsOps.rm(this.path, { recursive: true, force: true }), deadline);

@@ -1,0 +1,78 @@
+TAP version 13
+# Subtest: an unresolved fence blocks takeover while a real Git child outlives its owner
+not ok 1 - an unresolved fence blocks takeover while a real Git child outlives its owner
+  ---
+  duration_ms: 84.025779
+  type: 'test'
+  location: 'ai-brain-v1-final-s0-baseline/packages/provider-git-ledger/test/orphan-git-fence.test.js:19:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    file://ai-brain-v1-final-s0-baseline/[eval1]:8
+        await lock.withGitMutation(async () => {
+                   ^
+
+    TypeError: lock.withGitMutation is not a function
+        at file://ai-brain-v1-final-s0-baseline/[eval1]:8:16
+
+    Node.js v24.22.3
+
+
+    1 !== 0
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    file://ai-brain-v1-final-s0-baseline/[eval1]:8:16
+    TestContext.<anonymous> (file://ai-brain-v1-final-s0-baseline/packages/provider-git-ledger/test/orphan-git-fence.test.js:58:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: a settled Git mutation clears its marker, but a live mutation cannot be released early
+not ok 2 - a settled Git mutation clears its marker, but a live mutation cannot be released early
+  ---
+  duration_ms: 5.86546
+  type: 'test'
+  location: 'ai-brain-v1-final-s0-baseline/packages/provider-git-ledger/test/orphan-git-fence.test.js:75:1'
+  failureType: 'testCodeFailure'
+  error: 'lock.withGitMutation is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file://ai-brain-v1-final-s0-baseline/packages/provider-git-ledger/test/orphan-git-fence.test.js:80:31)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: real Git ref publication and shared worktree synchronization run inside the mutation fence
+not ok 3 - real Git ref publication and shared worktree synchronization run inside the mutation fence
+  ---
+  duration_ms: 88.311318
+  type: 'test'
+  location: 'ai-brain-v1-final-s0-baseline/packages/provider-git-ledger/test/orphan-git-fence.test.js:96:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    memory change MC-20261208004737-34e19968 was not committed; nothing was recorded (Expected values to be strictly equal:
+    + actual - expected
+
+    + undefined
+    - true
+    )
+  code: 'ERR_TEST_FAILURE'
+  name: 'GitError'
+  stack: |-
+    #applyUnderLock (file://ai-brain-v1-final-s0-baseline/packages/provider-git-ledger/src/ledger.js:545:15)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async file://ai-brain-v1-final-s0-baseline/packages/provider-git-ledger/src/ledger.js:241:20
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 0
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 285.064643

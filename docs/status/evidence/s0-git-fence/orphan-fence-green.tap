@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: an unresolved fence blocks takeover while a real Git child outlives its owner
+ok 1 - an unresolved fence blocks takeover while a real Git child outlives its owner
+  ---
+  duration_ms: 157.83933
+  type: 'test'
+  ...
+# Subtest: a settled Git mutation clears its marker, but a live mutation cannot be released early
+ok 2 - a settled Git mutation clears its marker, but a live mutation cannot be released early
+  ---
+  duration_ms: 7.187334
+  type: 'test'
+  ...
+# Subtest: real Git ref publication and shared worktree synchronization run inside the mutation fence
+ok 3 - real Git ref publication and shared worktree synchronization run inside the mutation fence
+  ---
+  duration_ms: 112.906346
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 400.410699
