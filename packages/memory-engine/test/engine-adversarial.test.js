@@ -115,7 +115,7 @@ test('turn liveness is rechecked when a queued write reaches the engine commit p
   assert.equal(result.code, 'NO_TURN_CONTEXT');
   assert.equal((await f.ledger.listMemories()).length, 0);
 });
- 
+
 test('canonical roots have one engine owner until close, and a failed open releases its reservation', async t => {
   const { root, engine, create, ledger } = await fixture(t);
   await ledger.open();
