@@ -172,4 +172,3 @@ export function compileContext(projection, query = '', options = {}) {
     }),
   };
 }
-
