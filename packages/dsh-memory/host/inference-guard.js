@@ -473,7 +473,18 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   function check(value, fallback, signal, wrapperService) {
     const raw = bindings(value, fallback, signal);
     const llm = wrapperService ?? currentHostLlm();
-    const bound = resolveBoundTarget(llm, raw.target);
+    const extractionBinding = fallback?.extraction?.binding;
+    const bound = extractionBinding && !(llm?.adapters instanceof Map)
+      ? (() => {
+        const routeSnapshot = routeSnapshotOf(raw.target);
+        return {
+          target: raw.target,
+          routeSnapshot,
+          adapterRoute: null,
+          conflict: !sameRoute(routeSnapshot, extractionBinding.routeSnapshot),
+        };
+      })()
+      : resolveBoundTarget(llm, raw.target);
     if (bound.conflict) throw new OutboundBoundaryError();
     if (fallback?.expectedAdapterRegistry && llm?.adapters !== fallback.expectedAdapterRegistry) {
       throw new OutboundBoundaryError();
@@ -828,7 +839,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
           const captured = requestScope.getStore();
           const incoming = bindings(payload, captured, payload?.signal);
           associate(payload, incoming);
-          if (incoming.extraction || classifyModelLocality(resolveTarget(ctx, incoming.target)) === 'remote') check(payload, captured, payload?.signal);
+          if (incoming.extraction || classifyModelLocality(incoming.target) === 'remote') check(payload, captured, payload?.signal);
           return requestScope.run(incoming, async () => {
             const result = await next();
             const outgoing = check(result, { ...incoming, target: undefined }, payload?.signal);
