@@ -2,7 +2,7 @@
 
 **状态：已提交独立实现候选，待目标 Windows/DSH 环境复验；不能标记 S0 验收通过。**
 **授权：Owner 已明确批准在 `dsh-memory`、`memory-engine`、`provider-git-ledger` 三个现有生产包独立实施 S0-1～S0-4；S0-5 暂缓；不合并 main；不扩大真实模型和隐私授权。**
-**基线：main `a862c0c9c2745dd1cff8048331dcda5bb9afa0e1`。  
+**基线：main `a862c0c9c2745dd1cff8048331dcda5bb9afa0e1`。
 **独立 Draft PR：[PR #13](https://github.com/xfastres/deepseek-memory/pull/13)。**
 
 ## 变更边界
