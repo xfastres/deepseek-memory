@@ -1,0 +1,5 @@
+{"tick":1,"day":"2026-12-08","state":"waiting-authorization","task_id":"ev-0142128c5fbede8289758ed4"}
+null
+{"tick":1,"day":"2026-12-08","state":"executed","task_id":"ev-0142128c5fbede8289758ed4","receipt":{"tool":"bundled-reading-only","bytes":158,"sha256":"a78a3274ce4467c29010d6362f67c69fcb856c7548efe3aefecf2f5c4f0710e0","id":"ev-7c11f3bd88ccb3076d073e89","task_id":"ev-0142128c5fbede8289758ed4","at":"2026-12-08T00:50:08.815Z"}}
+{"tick":2,"day":"2026-12-08","state":"done","task_id":"ev-0142128c5fbede8289758ed4"}
+{"day":"2026-12-08","zone":"UTC","recorded_experiences":[{"id":"ev-a0096224b186df4fcdd373fb","kind":"subjective","title":"A fictional stargazing activity"}],"simulated_feelings":[],"inferences":[{"plan":"ev-0142128c5fbede8289758ed4","source":"ev-a0096224b186df4fcdd373fb","topic":"astronomy","kind":"interest-suggestion"}],"plans":[],"receipts":[{"bytes":158,"sha256":"a78a3274ce4467c29010d6362f67c69fcb856c7548efe3aefecf2f5c4f0710e0","tool":"bundled-reading-only","id":"ev-7c11f3bd88ccb3076d073e89","task_id":"ev-0142128c5fbede8289758ed4","at":"2026-12-08T00:50:08.815Z"}],"revision":"b7c9487171aaeddce6eacf4b7aea5b05d280607833565b7bdfe1efc240747a64"}

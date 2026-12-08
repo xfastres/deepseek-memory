@@ -4,6 +4,12 @@
 
 它把用户确认过的事实写进本机 Git 账本，并在后续对话里按需注入，而不是把整段聊天压成摘要。正式记忆必须能指回会话证据（`session_id` + `event_seq`），变更可追溯、可撤回、可纠正。提取、检索或存储失败时，主对话必须还能用。
 
+> **AI Brain V1：隔离候选，未发布。** 本页后述的是既有 dsh-memory 插件，不代表 V1 已接入真实 DSH。V1 的单一 S3 角色内核可用纯合成数据试跑，不需要账号、API Key 或模型。
+>
+> 在 Linux / Node 24 的测试副本运行：`node packages/character-core/bin/character-cli.mjs "$(mktemp -d)"`。用 `/state`、`/recall <关键词>` 查看角色，用 `/quit` 退出；聊天回复为固定测试夹具。真实低风险任务的授权、定时执行、回执与日记，请按[合成调度示例](docs/status/AI-BRAIN-S3-LINUX-SCHEDULER.md)，只用新建的临时目录。
+>
+> [当前交付裁决与证据](docs/status/AI-BRAIN-V1-RELEASE-AUDIT.md) · [核心功能验收表](docs/status/AI-BRAIN-V1-DELIVERY-GATES.md)。实装 DSH 和最终出站未过关前，不启用生产 V1。
+
 ## 它做什么
 
 - 从已完成的用户原话里提出候选（默认靠中文规则，精度优先）

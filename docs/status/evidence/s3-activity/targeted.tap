@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+ok 1 - S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+  ---
+  duration_ms: 211.48729
+  type: 'test'
+  ...
+# Subtest: closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+ok 2 - closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+  ---
+  duration_ms: 24.630139
+  type: 'test'
+  ...
+# Subtest: two independent workers publish one receipt from one permission
+ok 3 - two independent workers publish one receipt from one permission
+  ---
+  duration_ms: 161.618311
+  type: 'test'
+  ...
+# Subtest: real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+ok 4 - real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+  ---
+  duration_ms: 138.059805
+  type: 'test'
+  ...
+# Subtest: process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay
+ok 5 - process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay
+  ---
+  duration_ms: 116.446214
+  type: 'test'
+  ...
+# Subtest: unavailable terminal control never resurrects a prior grant; unrelated diary origins survive
+ok 6 - unavailable terminal control never resurrects a prior grant; unrelated diary origins survive
+  ---
+  duration_ms: 17.473626
+  type: 'test'
+  ...
+# Subtest: a new L1 watermark after RETRACT and UNDO restores the source but not a prior single-use grant
+ok 7 - a new L1 watermark after RETRACT and UNDO restores the source but not a prior single-use grant
+  ---
+  duration_ms: 20.471801
+  type: 'test'
+  ...
+# Subtest: host-only records cannot enter through ordinary candidate APIs or leave through remote surfaces
+ok 8 - host-only records cannot enter through ordinary candidate APIs or leave through remote surfaces
+  ---
+  duration_ms: 16.710797
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 828.473881

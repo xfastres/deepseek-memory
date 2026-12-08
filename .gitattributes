@@ -1,0 +1,2 @@
+# These bundled resources are compared against fixed raw byte sizes and SHA-256 receipts.
+/packages/character-core/reading/*.txt text eol=lf

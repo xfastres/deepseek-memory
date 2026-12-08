@@ -1,0 +1,74 @@
+TAP version 13
+# Subtest: S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+not ok 1 - S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+  ---
+  duration_ms: 22.066296
+  type: 'test'
+  location: '<checkout>/packages/character-core/test/sandbox-activities.test.js:26:1'
+  failureType: 'testCodeFailure'
+  error: 'core.sandboxActivities is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    setup (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:21:20)
+    async TestContext.<anonymous> (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:27:45)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+not ok 2 - closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+  ---
+  duration_ms: 6.479927
+  type: 'test'
+  location: '<checkout>/packages/character-core/test/sandbox-activities.test.js:74:1'
+  failureType: 'testCodeFailure'
+  error: 'core.sandboxActivities is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    setup (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:21:20)
+    async TestContext.<anonymous> (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:75:32)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: two independent workers publish one receipt from one permission
+not ok 3 - two independent workers publish one receipt from one permission
+  ---
+  duration_ms: 9.47129
+  type: 'test'
+  location: '<checkout>/packages/character-core/test/sandbox-activities.test.js:85:1'
+  failureType: 'testCodeFailure'
+  error: 'core.sandboxActivities is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    setup (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:21:20)
+    async TestContext.<anonymous> (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:86:27)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+not ok 4 - real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+  ---
+  duration_ms: 6.217686
+  type: 'test'
+  location: '<checkout>/packages/character-core/test/sandbox-activities.test.js:92:1'
+  failureType: 'testCodeFailure'
+  error: 'core.sandboxActivities is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    setup (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:21:20)
+    async TestContext.<anonymous> (file://<checkout>/packages/character-core/test/sandbox-activities.test.js:93:28)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 0
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 176.933591

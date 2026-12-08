@@ -1,0 +1,28 @@
+{
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "node": "v24.22.3"
+  },
+  "scope": "isolated synthetic UTC",
+  "identity_preserved": true,
+  "source": "ev-eba392b4856aab517557ed4e",
+  "plan": {
+    "id": "ev-9f560a0cf86a57420bf9f7f6",
+    "source": "ev-eba392b4856aab517557ed4e",
+    "topic": "astronomy",
+    "status": "planned",
+    "authorized": false
+  },
+  "receipt": {
+    "tool": "bundled-reading-only",
+    "bytes": 158,
+    "sha256": "a78a3274ce4467c29010d6362f67c69fcb856c7548efe3aefecf2f5c4f0710e0",
+    "id": "ev-41f87282c8043a920fe5a0f1",
+    "task_id": "ev-9f560a0cf86a57420bf9f7f6",
+    "at": "2026-12-08T00:17:27.861Z"
+  },
+  "diary_receipts_before_withdrawal": 1,
+  "diary_receipts_after_withdrawal": 0,
+  "journal_rows": 7
+}

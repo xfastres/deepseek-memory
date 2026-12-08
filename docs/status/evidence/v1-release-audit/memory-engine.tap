@@ -1,0 +1,358 @@
+TAP version 13
+# Subtest: engine open shares one promise and close drains queued commits
+ok 1 - engine open shares one promise and close drains queued commits
+  ---
+  duration_ms: 953.123996
+  type: 'test'
+  ...
+# Subtest: turn liveness is rechecked when a queued write reaches the engine commit path
+ok 2 - turn liveness is rechecked when a queued write reaches the engine commit path
+  ---
+  duration_ms: 226.093404
+  type: 'test'
+  ...
+# Subtest: canonical roots have one engine owner until close, and a failed open releases its reservation
+ok 3 - canonical roots have one engine owner until close, and a failed open releases its reservation
+  ---
+  duration_ms: 310.079425
+  type: 'test'
+  ...
+# Subtest: symlink and extended-length aliases share one reservation for a newly created root
+ok 4 - symlink and extended-length aliases share one reservation for a newly created root
+  ---
+  duration_ms: 276.566508
+  type: 'test'
+  ...
+# Subtest: two sessions cannot borrow authority from a document, synthetic turn, or another engine
+ok 5 - two sessions cannot borrow authority from a document, synthetic turn, or another engine
+  ---
+  duration_ms: 800.909711
+  type: 'test'
+  ...
+# Subtest: correction, evolution and trusted Undo preserve both factual timelines
+ok 6 - correction, evolution and trusted Undo preserve both factual timelines
+  ---
+  duration_ms: 1053.548901
+  type: 'test'
+  ...
+# Subtest: preloaded core handles enforce ABA CAS and reveal a fresh handle only for a visible record
+ok 7 - preloaded core handles enforce ABA CAS and reveal a fresh handle only for a visible record
+  ---
+  duration_ms: 1118.400756
+  type: 'test'
+  ...
+# Subtest: secret rejection covers every model and UI mutation field before Git or quota
+ok 8 - secret rejection covers every model and UI mutation field before Git or quota
+  ---
+  duration_ms: 477.878391
+  type: 'test'
+  ...
+# Subtest: PII round-trips through Git and private dedup receipts are byte-identical
+ok 9 - PII round-trips through Git and private dedup receipts are byte-identical
+  ---
+  duration_ms: 708.965243
+  type: 'test'
+  ...
+# Subtest: PII in a slot makes updates and merges private and their retries keep the operation
+ok 10 - PII in a slot makes updates and merges private and their retries keep the operation
+  ---
+  duration_ms: 716.903379
+  type: 'test'
+  ...
+# Subtest: concurrent public dedup, qualifiers and polarity produce only live references
+ok 11 - concurrent public dedup, qualifiers and polarity produce only live references
+  ---
+  duration_ms: 290.133172
+  type: 'test'
+  ...
+# Subtest: extraction cannot pin, preserve core, forget or evade daily quota through operation changes
+ok 12 - extraction cannot pin, preserve core, forget or evade daily quota through operation changes
+  ---
+  duration_ms: 902.764523
+  type: 'test'
+  ...
+# Subtest: Git-backed transport recovery ignores local receipts and redacts retries at current HEAD
+ok 13 - Git-backed transport recovery ignores local receipts and redacts retries at current HEAD
+  ---
+  duration_ms: 422.505199
+  type: 'test'
+  ...
+# Subtest: NOOP validates the baseline and preserves negation and metadata differences
+ok 14 - NOOP validates the baseline and preserves negation and metadata differences
+  ---
+  duration_ms: 302.81268
+  type: 'test'
+  ...
+# Subtest: unchanged reason-kind updates do not supersede or consume extraction quota
+ok 15 - unchanged reason-kind updates do not supersede or consume extraction quota
+  ---
+  duration_ms: 275.363197
+  type: 'test'
+  ...
+# Subtest: merge is one commit, transport retries bypass the old baselines, and Undo restores every input
+ok 16 - merge is one commit, transport retries bypass the old baselines, and Undo restores every input
+  ---
+  duration_ms: 612.388098
+  type: 'test'
+  ...
+# Subtest: receipt replay loses its handle on retraction, supersession and scope loss
+ok 17 - receipt replay loses its handle on retraction, supersession and scope loss
+  ---
+  duration_ms: 532.132307
+  type: 'test'
+  ...
+# Subtest: memory search filters by scope, owner, type, status and the half-open validity window before ranking
+ok 18 - memory search filters by scope, owner, type, status and the half-open validity window before ranking
+  ---
+  duration_ms: 463.90651
+  type: 'test'
+  ...
+# Subtest: a completed retraction from another OS process invalidates the next search and cached handle
+ok 19 - a completed retraction from another OS process invalidates the next search and cached handle
+  ---
+  duration_ms: 412.725082
+  type: 'test'
+  ...
+# Subtest: knowledge SPIs filter provenance, enforce revisions and budgets, and verify each history neighbor
+ok 20 - knowledge SPIs filter provenance, enforce revisions and budgets, and verify each history neighbor
+  ---
+  duration_ms: 647.106153
+  type: 'test'
+  ...
+# Subtest: the visibility barrier rejects SPI results that straddle a forget commit
+ok 21 - the visibility barrier rejects SPI results that straddle a forget commit
+  ---
+  duration_ms: 212.725955
+  type: 'test'
+  ...
+# Subtest: external ledger HEAD movement invalidates a knowledge search while its SPI is in flight
+ok 22 - external ledger HEAD movement invalidates a knowledge search while its SPI is in flight
+  ---
+  duration_ms: 219.194966
+  type: 'test'
+  ...
+# Subtest: external ledger HEAD movement invalidates a knowledge read before it returns
+ok 23 - external ledger HEAD movement invalidates a knowledge read before it returns
+  ---
+  duration_ms: 204.722297
+  type: 'test'
+  ...
+# Subtest: local-only tools and outbound taint guard prevent any private payload from reaching a remote route
+ok 24 - local-only tools and outbound taint guard prevent any private payload from reaching a remote route
+  ---
+  duration_ms: 166.826254
+  type: 'test'
+  ...
+# Subtest: trusted UI authorizes explicit scope changes and declassification while keeping chat evidence separate
+ok 25 - trusted UI authorizes explicit scope changes and declassification while keeping chat evidence separate
+  ---
+  duration_ms: 571.08136
+  type: 'test'
+  ...
+# Subtest: fresh private saves and private collisions have equal quota and query-barrier costs across restart
+ok 26 - fresh private saves and private collisions have equal quota and query-barrier costs across restart
+  ---
+  duration_ms: 557.557538
+  type: 'test'
+  ...
+# Subtest: a private match cannot change a visible conflict receipt
+ok 27 - a private match cannot change a visible conflict receipt
+  ---
+  duration_ms: 303.085783
+  type: 'test'
+  ...
+# Subtest: private retry receipts migrate from the legacy file and survive unchanged-receipt eviction
+ok 28 - private retry receipts migrate from the legacy file and survive unchanged-receipt eviction
+  ---
+  duration_ms: 463.199021
+  type: 'test'
+  ...
+# Subtest: committed and unchanged receipts keep the original observed version through restart
+ok 29 - committed and unchanged receipts keep the original observed version through restart
+  ---
+  duration_ms: 359.666296
+  type: 'test'
+  ...
+# Subtest: trusted edits require observed single and multi-record baselines, including on retry
+ok 30 - trusted edits require observed single and multi-record baselines, including on retry
+  ---
+  duration_ms: 393.409199
+  type: 'test'
+  ...
+# Subtest: Host turn evidence is independent of fact refs and UI replacement removes stale evidence
+ok 31 - Host turn evidence is independent of fact refs and UI replacement removes stale evidence
+  ---
+  duration_ms: 380.264666
+  type: 'test'
+  ...
+# Subtest: legacy PII stays hidden from preload, search, read, replay and conflict results after Undo
+ok 32 - legacy PII stays hidden from preload, search, read, replay and conflict results after Undo
+  ---
+  duration_ms: 870.403769
+  type: 'test'
+  ...
+# Subtest: legacy PII stays classified through edits, merges and Undo unless the UI can declassify it
+ok 33 - legacy PII stays classified through edits, merges and Undo unless the UI can declassify it
+  ---
+  duration_ms: 565.947927
+  type: 'test'
+  ...
+# Subtest: raw write scans reject invalid and oversize credentials without invoking getters
+ok 34 - raw write scans reject invalid and oversize credentials without invoking getters
+  ---
+  duration_ms: 50.845713
+  type: 'test'
+  ...
+# Subtest: trusted Undo refuses to restore a secret from the target change parent
+ok 35 - trusted Undo refuses to restore a secret from the target change parent
+  ---
+  duration_ms: 199.773196
+  type: 'test'
+  ...
+# Subtest: deadlines stop publication and report a truthful receipt when publication already landed
+ok 36 - deadlines stop publication and report a truthful receipt when publication already landed
+  ---
+  duration_ms: 626.682698
+  type: 'test'
+  ...
+# Subtest: the package test script targets JavaScript test files with a Node 24-compatible glob
+ok 37 - the package test script targets JavaScript test files with a Node 24-compatible glob
+  ---
+  duration_ms: 1.414085
+  type: 'test'
+  ...
+# Subtest: the model sees exactly four immutable flat schemas
+ok 38 - the model sees exactly four immutable flat schemas
+  ---
+  duration_ms: 1.551209
+  type: 'test'
+  ...
+# Subtest: write variants validate required, forbidden, and bounded fields
+ok 39 - write variants validate required, forbidden, and bounded fields
+  ---
+  duration_ms: 14.444758
+  type: 'test'
+  ...
+# Subtest: read tools validate scope, compact-only arguments, path and budgets
+ok 40 - read tools validate scope, compact-only arguments, path and budgets
+  ---
+  duration_ms: 4.264837
+  type: 'test'
+  ...
+# Subtest: reason kind requires matching user words and a compatible host pin
+ok 41 - reason kind requires matching user words and a compatible host pin
+  ---
+  duration_ms: 22.043356
+  type: 'test'
+  ...
+# Subtest: reason kinds reject modal negation, questions and tentative proposals
+ok 42 - reason kinds reject modal negation, questions and tentative proposals
+  ---
+  duration_ms: 0.258084
+  type: 'test'
+  ...
+# Subtest: secret scanner catches named credentials, structured text and contextual assignments
+ok 43 - secret scanner catches named credentials, structured text and contextual assignments
+  ---
+  duration_ms: 24.585731
+  type: 'test'
+  ...
+# Subtest: explicit Authorization headers redact opaque credentials and scanner skips accessors
+ok 44 - explicit Authorization headers redact opaque credentials and scanner skips accessors
+  ---
+  duration_ms: 11.558853
+  type: 'test'
+  ...
+# Subtest: quoted Authorization credentials are detected and JSON stays valid after redaction
+ok 45 - quoted Authorization credentials are detected and JSON stays valid after redaction
+  ---
+  duration_ms: 0.231985
+  type: 'test'
+  ...
+# Subtest: PII validates mainland mobile boundaries, context, calendar date and ID checksum
+ok 46 - PII validates mainland mobile boundaries, context, calendar date and ID checksum
+  ---
+  duration_ms: 23.834062
+  type: 'test'
+  ...
+# Subtest: Bearer prose stays intact while structured credentials and camel-case key assignments are redacted
+ok 47 - Bearer prose stays intact while structured credentials and camel-case key assignments are redacted
+  ---
+  duration_ms: 0.86001
+  type: 'test'
+  ...
+# Subtest: mobile country-code prefixes require separators and respect order labels
+ok 48 - mobile country-code prefixes require separators and respect order labels
+  ---
+  duration_ms: 0.135271
+  type: 'test'
+  ...
+# Subtest: handles extend colliding prefixes and preserve immutable version bindings
+ok 49 - handles extend colliding prefixes and preserve immutable version bindings
+  ---
+  duration_ms: 6.017596
+  type: 'test'
+  ...
+# Subtest: handle and session LRU eviction cannot reissue a stale capability
+ok 50 - handle and session LRU eviction cannot reissue a stale capability
+  ---
+  duration_ms: 0.580814
+  type: 'test'
+  ...
+# Subtest: literal NOOP detects every semantic field and retains polarity, qualifiers and order
+ok 51 - literal NOOP detects every semantic field and retains polarity, qualifiers and order
+  ---
+  duration_ms: 2.561672
+  type: 'test'
+  ...
+# Subtest: dedup requires current equivalence and never exposes private fuzzy matches
+ok 52 - dedup requires current equivalence and never exposes private fuzzy matches
+  ---
+  duration_ms: 6.43701
+  type: 'test'
+  ...
+# Subtest: hard dedup compares qualifying metadata and hides legacy PII from all conflict ranks
+ok 53 - hard dedup compares qualifying metadata and hides legacy PII from all conflict ranks
+  ---
+  duration_ms: 0.565682
+  type: 'test'
+  ...
+# Subtest: visible save outcomes take priority over an exact private match in any order
+ok 54 - visible save outcomes take priority over an exact private match in any order
+  ---
+  duration_ms: 0.408278
+  type: 'test'
+  ...
+# Subtest: conflict ranking stays within the candidate scope and returns the same top two for any input order
+ok 55 - conflict ranking stays within the candidate scope and returns the same top two for any input order
+  ---
+  duration_ms: 1.201118
+  type: 'test'
+  ...
+# Subtest: local-only transport denies remote and unknown inference until context is cleared
+ok 56 - local-only transport denies remote and unknown inference until context is cleared
+  ---
+  duration_ms: 2.46593
+  type: 'test'
+  ...
+# Subtest: construction and closed-state checks require no Git subprocess
+ok 57 - construction and closed-state checks require no Git subprocess
+  ---
+  duration_ms: 1.359023
+  type: 'test'
+  ...
+# Subtest: knowledge projections enforce source versions, session provenance and serialized budgets without Git
+ok 58 - knowledge projections enforce source versions, session provenance and serialized budgets without Git
+  ---
+  duration_ms: 18.210132
+  type: 'test'
+  ...
+1..58
+# tests 58
+# suites 0
+# pass 58
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18183.274737

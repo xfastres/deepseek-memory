@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: a single Han character recalls the visible Chinese experience through a cold reopen
+ok 1 - a single Han character recalls the visible Chinese experience through a cold reopen
+  ---
+  duration_ms: 68.256447
+  type: 'test'
+  ...
+# Subtest: multi-character Chinese recall keeps the bigram match rather than accepting any shared character
+ok 2 - multi-character Chinese recall keeps the bigram match rather than accepting any shared character
+  ---
+  duration_ms: 18.277771
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 231.848736

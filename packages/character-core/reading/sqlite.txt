@@ -1,0 +1,1 @@
+SQLite transactions atomically commit related changes. WAL enables concurrent readers; a successful commit is distinct from a backup. Test recovery on the target filesystem.
