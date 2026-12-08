@@ -16,7 +16,7 @@ import { eligibility } from '../host/retrieval.js';
 import { toApiError, toUiMemory } from '../host/ledger-service.js';
 
 const LOCAL = { provider: 'ollama', baseURL: 'http://[::1]:11434/v1' };
-const REMOTE = { provider: 'openai' };
+const REMOTE = { provider: 'openai', model: 'gpt-4o', baseURL: 'https://api.example.test/v1' };
 const UNKNOWN = { provider: 'mystery' };
 const BLOCK = { code: 'REMOTE_TAINT_BLOCKED', status: 403 };
 const text = value => ({ type: 'text', text: value });
