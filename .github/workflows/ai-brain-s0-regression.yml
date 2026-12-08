@@ -7,6 +7,7 @@ on:
       - 'packages/dsh-memory/**'
       - 'packages/memory-engine/**'
       - 'packages/provider-git-ledger/**'
+      - 'packages/character-core/**'
       - '.github/workflows/ai-brain-s0-regression.yml'
   push:
     branches: [feat/ai-brain-s0-security]
@@ -19,6 +20,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24.16.0'
@@ -34,6 +37,14 @@ jobs:
       - name: Run provider ledger tests
         run: npm test --prefix packages/provider-git-ledger
         shell: bash
+      - name: Run Character Core tests when package is present
+        run: |
+          if [ -f packages/character-core/package.json ]; then
+            npm test --prefix packages/character-core
+          else
+            echo "Character Core is not part of this branch; skipped."
+          fi
+        shell: bash
       - name: Check patch whitespace
-        run: git diff --check
+        run: git diff --check origin/main...HEAD
         shell: bash
