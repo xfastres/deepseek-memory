@@ -34,4 +34,3 @@ if (mode === 'write') {
   await core.drain();
   await core.close();
 }
-
