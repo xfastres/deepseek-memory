@@ -59,8 +59,8 @@ test('trace redacts nested secrets, credential-valued fields and keys before ret
 test('locality permits literal HTTP(S) loopback and fails closed on ambiguity', () => {
   const cases = [
     [LOCAL, 'local'], [{ provider: 'openai', endpoint: 'https://localhost/v1' }, 'local'],
-    [{ provider: 'deepseek', isLocal: true }, 'remote'],
-    [{ config: { provider: 'anthropic' }, isLocal: true }, 'remote'],
+    [{ provider: 'deepseek' }, 'unknown'],
+    [{ config: { provider: 'anthropic' } }, 'unknown'],
     [{ locality: 'local', url: 'https://example.test' }, 'remote'],
     [{ locality: 'local', url: 'local address' }, 'unknown'],
     [{ baseURL: 'http://2130706433', locality: 'local' }, 'remote'],
@@ -982,12 +982,79 @@ test('host LlmRuntime adapter route binding rejects provider-name guessing, spoo
     assert.throws(() => prepared.stream({ provider: 'probe-loopback', model: 'probe-model', sessionId: 's1' }), BLOCK);
     probeUrl = 'http://127.0.0.1:45123/v1';
 
+    // Removing the registry must not turn a caller-supplied loopback URL into trusted locality.
+    const trustedRegistry = llm.adapters;
+    llm.adapters = undefined;
+    assert.throws(() => llm.stream({
+      provider: 'probe-loopback', model: 'probe-model',
+      baseURL: 'http://127.0.0.1:45123/v1', sessionId: 's1',
+    }), BLOCK);
+    assert.equal(sent.length, 1);
+    llm.adapters = trustedRegistry;
+
+    // Replacing the registry or its adapter after prepareCall invalidates the prepared request.
+    const preparedRegistrySwap = await llm.prepareCall({ provider: 'probe-loopback', model: 'probe-model', sessionId: 's1' });
+    llm.adapters = new Map(trustedRegistry);
+    assert.throws(() => preparedRegistrySwap.stream({ provider: 'probe-loopback', model: 'probe-model', sessionId: 's1' }), BLOCK);
+    llm.adapters = trustedRegistry;
+
+    const preparedAdapterSwap = await llm.prepareCall({ provider: 'probe-loopback', model: 'probe-model', sessionId: 's1' });
+    const trustedAdapter = regLoopback.adapter;
+    regLoopback.adapter = {
+      current: () => ({}),
+      modelOf: () => ({ id: 'probe-model', baseUrl: 'https://remote.example.test/v1' }),
+    };
+    assert.throws(() => preparedAdapterSwap.stream({ provider: 'probe-loopback', model: 'probe-model', sessionId: 's1' }), BLOCK);
+    regLoopback.adapter = trustedAdapter;
+    assert.equal(sent.length, 1);
+
     // Defense-in-depth llm-pi-ai/request-headers rejects remote request on tainted session
     const headerHook = listeners.get('llm-pi-ai/request-headers');
     assert.throws(() => headerHook({ provider: 'local-ollama-fake', model: 'fake-model', baseURL: 'https://remote.example.test/v1', sessionId: 's1' }, new Headers(), () => new Headers()), BLOCK);
     assert.equal(sent.length, 1);
   } finally {
     dispose();
+  }
+});
+
+test('adapterStream holds the beforeSend fence until the transport produces its first result', async () => {
+  let startedResolve;
+  let resumeResolve;
+  const started = new Promise(resolve => { startedResolve = resolve; });
+  const resume = new Promise(resolve => { resumeResolve = resolve; });
+  let released = false;
+  const adapter = {
+    current: () => ({}),
+    modelOf: () => ({ id: 'probe-model', baseUrl: 'http://127.0.0.1:41111/v1' }),
+  };
+  const registration = { adapter, provider: { id: 'probe-loopback', name: 'probe-loopback' } };
+  const llm = {
+    adapters: new Map([['probe-loopback', registration]]),
+    stream(options) { return this.adapterStream(options); },
+    async *adapterStream() {
+      startedResolve();
+      await resume;
+      yield { type: 'done' };
+    },
+  };
+  const guard = createInferenceGuard({
+    getPolicy: () => 'local-only',
+    beforeSend: async () => async () => { released = true; },
+  });
+  const dispose = guard.installHooks({ llm, on: () => () => {} });
+  try {
+    guard.markTainted('fenced-session', 'prompt-injection');
+    const consuming = (async () => {
+      for await (const _ of llm.stream({ provider: 'probe-loopback', model: 'probe-model', sessionId: 'fenced-session' })) {}
+    })();
+    await started;
+    assert.equal(released, false, 'writer fence must remain held while transport has not started producing a result');
+    resumeResolve();
+    await consuming;
+    assert.equal(released, true, 'writer fence is released after the first transport result');
+  } finally {
+    dispose();
+    resumeResolve();
   }
 });
 
@@ -1046,11 +1113,19 @@ test('systemPrompt.context ignores ReactLoopAgent.turn method, binds via AbortSi
     const injected = provider.text({ agent, scope: agent, signal: turnAbort.signal, modelSelection });
     assert.match(injected, /UNIT_SIG_7721/u);
 
+    // A numeric turn alone is insufficient: without the host's live AbortSignal no memory is injected.
+    assert.equal(provider.text({ agent, scope: agent, turn: 1, modelSelection }), '');
+
     // Unproven context (missing signal and missing integer turn) must NOT guess latest turn!
     assert.equal(provider.text({ agent, scope: agent, modelSelection }), '');
 
     // Foreign signal must NOT borrow turn!
     assert.equal(provider.text({ agent, scope: agent, signal: new AbortController().signal, modelSelection }), '');
+
+    // A request that drops the compiled turn signal must fail closed even when it names the session.
+    await assert.rejects(async () => {
+      for await (const _ of llm.stream({ provider: 'probe-loopback', model: 'probe-model', sessionId: 'sig-session' })) {}
+    }, BLOCK);
 
     // Retract memory AFTER compile and BEFORE adapterStream dispatch -> must reject before sending!
     await webRoutes.get('/api/dsh-memory/retract')({
