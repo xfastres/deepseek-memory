@@ -430,4 +430,3 @@ export function journalRow(draft, seq, previous, birthHash) {
     rule_version: RULE_SET_V1.version };
   return { ...row, hash: eventHash(row) };
 }
-
