@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, toNamespacedPath } from 'node:path';
@@ -665,27 +667,40 @@ test('memory search filters by scope, owner, type, status and the half-open vali
   assert.deepEqual((await search('Reference', turn(), { type: 'constraint' })).results, []);
 });
 
-test('an independent ledger instance retracting a memory is observed before the next search returns', async t => {
-  const { engine, ledger, turn, write, search } = await fixture(t);
+test('a completed retraction from another OS process invalidates the next search and cached handle', async t => {
+  const { engine, root, turn, search, read } = await fixture(t);
   await engine.open();
-  await ledger.open();
-  const saved = await engine.trustedWrite(engine.createUiContext({ workspaceId }), { op: 'save', content: 'Cross-process revoked canary', type: 'fact' });
+  const phrase = 'Cross-process storage retraction fixture';
+  const saved = await engine.trustedWrite(engine.createUiContext({ workspaceId }), { op: 'save', content: phrase, type: 'fact' });
   assert.equal(saved.status, 'saved');
-  const current = await ledger.getMemory(saved.memoryId);
-  await ledger.apply({
-    idempotency_key: 'external-process-retract',
-    change_type: 'RETRACT',
-    owner_id: ownerId,
-    target_memory_id: saved.memoryId,
-    expected_base_change_id: current.last_change_id,
-    source_kind: 'user-explicit',
-    source_refs: [{ session_id: 'external-maintenance', event_seq: 1 }],
-  });
-  const result = await search('Cross-process revoked canary', turn());
-  assert.deepEqual(result.results, []);
-  assert.equal(engine.visibilityEpoch > 1, true, 'external HEAD movement invalidates the old projection');
+  const before = (await search(phrase, turn())).results[0];
+  assert.equal(before.summary, phrase);
+  assert.equal((await read(before.ref, turn())).content, phrase);
+  const oldEpoch = engine.visibilityEpoch;
+  const moduleUrl = new URL('../../provider-git-ledger/src/ledger.js', import.meta.url).href;
+  const worker = `
+    import { MemoryLedger } from ${JSON.stringify(moduleUrl)};
+    const [root, ownerId, id] = process.argv.slice(1);
+    const ledger = await new MemoryLedger({ root, ownerId }).open();
+    const current = await ledger.getMemory(id);
+    const receipt = await ledger.apply({
+      idempotency_key: 'external-process-retract', change_type: 'RETRACT',
+      owner_id: ownerId, target_memory_id: id, expected_base_change_id: current.last_change_id,
+      source_kind: 'user-explicit', source_refs: [{ session_id: 'synthetic-maintenance', event_seq: 1 }],
+    });
+    process.stdout.write(JSON.stringify({ pid: process.pid, commit: receipt.commit, status: receipt.status }));
+  `;
+  const { stdout } = await promisify(execFile)(process.execPath,
+    ['--input-type=module', '-e', worker, root, ownerId, saved.memoryId], { timeout: 15000, windowsHide: true });
+  const receipt = JSON.parse(stdout);
+  assert.notEqual(receipt.pid, process.pid);
+  assert.match(receipt.commit, /^[0-9a-f]{40}$/u);
+  assert.equal(receipt.status, 'committed');
+  assert.deepEqual((await search(phrase, turn())).results, []);
+  assert.deepEqual(await read(before.ref, turn()), { ok: false, code: 'STALE_REF' });
+  assert.ok(engine.visibilityEpoch > oldEpoch, 'external HEAD movement invalidates the old projection');
 });
- 
+
 test('knowledge SPIs filter provenance, enforce revisions and budgets, and verify each history neighbor', async t => {
   const document = { ownerId, scope: 'workspace:team', sourceId: 'vault', path: 'docs/rules.md', chunkId: 'chunk-1',
     revision: 'rev-1', contentHash: 'hash-1', content: 'Line one\nLine two\nLine three\n' + 'α content '.repeat(120) };

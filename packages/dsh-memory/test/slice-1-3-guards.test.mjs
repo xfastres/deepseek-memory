@@ -439,7 +439,7 @@ test('an explicit old turn and delayed evidence cannot revive ended authority', 
   assert.deepEqual(current.turnContext.allowedOps, ['forget']);
 });
  
-test('trusted extraction requires clean identity, exact route snapshot and owner allowlist', async () => {
+test('trusted extraction requires clean identity, exact route snapshot and owner allowlist', async t => {
   const route = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43125/v1' };
   const switched = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43126/v1' };
   const received = [];
@@ -448,6 +448,7 @@ test('trusted extraction requires clean identity, exact route snapshot and owner
     getPolicy: () => 'active-model',
     getTrustedExtractionRoutes: () => [route],
   });
+  t.after(guard.installHooks({ llm: { stream: () => assert.fail('admission fixture does not send') }, on: () => () => {} }));
   guard.registerSessionStart('clean', { inheritedEventCount: 0 });
   guard.setSessionModel('clean', route);
   const result = await guard.dispatchTrustedExtraction(
@@ -492,13 +493,13 @@ test('trusted extraction requires clean identity, exact route snapshot and owner
   assert.equal(received.length, 1, 'role context and unbound routes are never sent through extraction');
 });
  
-test('trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases', async () => {
+test('trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases', async t => {
   const route = { provider: 'probe-loopback', model: 'probe-model', baseURL: 'http://127.0.0.1:43125/v1' };
   const switched = { ...route, baseURL: 'http://127.0.0.1:43126/v1' };
   const received = [];
   const llm = { stream(value) { received.push(value); return 'sent'; } };
   const guard = createInferenceGuard({ getPolicy: () => 'active-model', getTrustedExtractionRoutes: () => [route] });
-  guard.ensureServicesGuarded({ llm });
+  t.after(guard.installHooks({ llm, on: () => () => {} }));
   guard.registerSessionStart('clean', { inheritedEventCount: 0 });
   guard.setSessionModel('clean', route);
   const binding = { sessionId: 'clean', routeSnapshot: route, messages: ['synthetic input'] };

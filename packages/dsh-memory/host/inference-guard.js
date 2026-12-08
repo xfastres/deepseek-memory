@@ -133,6 +133,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   function markTainted(sessionId, reason) {
     if (!validSession(sessionId)) return;
     const state = stateFor(sessionId);
+    if (state.retired) return;
     state.tainted = true;
     state.clearedAt = null;
     state.reasons.add(reason);
@@ -142,6 +143,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     if (!validSession(sessionId)) return;
     const parentId = typeof parentSession === 'string' ? parentSession : sessionIdOf(parentSession) ?? parentSession?.id;
     const state = stateFor(sessionId);
+    if (state.retired) return;
     const resumed = ['resume', 'compact', 'compaction'].includes(source);
     if (parentSession != null || inheritedEventCount > 0 || resumed) {
       state.inherited = true;
@@ -152,6 +154,13 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     } else if (!state.inherited && !state.tainted && inheritedEventCount === 0) {
       state.clearedAt ??= Date.now();
     }
+  }
+
+  function retireSession(sessionId) {
+    if (!validSession(sessionId)) return;
+    // A delayed agent event must not turn the same closed session into a clean session.
+    // Drop route/evidence metadata while recording the fact that this identity was used.
+    sessions.set(sessionId, { retired: true, tainted: true, modelLocality: 'unknown', clearedAt: null });
   }
 
   function routeSnapshotOf(value) {
@@ -183,13 +192,16 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     const locality = classifyModelLocality(modelTarget);
     if (validSession(sessionId)) {
       const state = stateFor(sessionId);
+      if (state.retired) return 'unknown';
       state.modelLocality = locality;
       state.routeSnapshot = routeSnapshotOf(modelTarget);
     }
     return locality;
   }
 
-  function assertTrustedExtraction({ sessionId, routeSnapshot, messages }) {
+  function checkExtractionBinding(binding) {
+    if (!isObject(binding) || Array.isArray(binding)) throw new OutboundBoundaryError();
+    const { sessionId, routeSnapshot, messages } = binding;
     if (!validSession(sessionId) || !Array.isArray(messages) || messages.length === 0) throw new OutboundBoundaryError();
     let safeMessages;
     try { safeMessages = structuredClone(messages); } catch { throw new OutboundBoundaryError(); }
@@ -204,7 +216,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     } catch {
       throw new OutboundBoundaryError();
     }
-    if (!session || !session.clearedAt || session.tainted || session.inherited
+    if (!session || session.retired || session.clearedAt == null || session.tainted || session.inherited
         || hasMemoryContext(safeMessages) || !requested || !sameRoute(requested, current)
         || !allowed.some(route => sameRoute(route, requested))) {
       if (session && hasMemoryContext(safeMessages)) markTainted(sessionId, 'trusted-extraction-context');
@@ -215,27 +227,34 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     return Object.freeze({ sessionId, routeSnapshot: requested, messages: Object.freeze(safeMessages) });
   }
 
-  async function dispatchTrustedExtraction(binding, dispatch) {
-    if (typeof dispatch !== 'function') throw new OutboundBoundaryError();
-    const verified = assertTrustedExtraction(binding);
-    // No await occurs between the final route/identity recheck and dispatch.
-    const final = assertTrustedExtraction(verifiedBinding(binding, verified));
-    return requestScope.run({ sessionId: final.sessionId, sessionIds: [final.sessionId],
-      extraction: final }, () => dispatch(final));
+  function assertTrustedExtraction(binding) {
+    const transport = extractionTransport();
+    if (!transport) throw new OutboundBoundaryError();
+    const verified = checkExtractionBinding(binding);
+    requireExtractionTransport(transport);
+    return verified;
   }
 
-  function verifiedBinding(original, verified) {
-    return { ...original, sessionId: verified.sessionId, routeSnapshot: verified.routeSnapshot, messages: verified.messages };
+  async function dispatchTrustedExtraction(binding, dispatch) {
+    if (typeof dispatch !== 'function') throw new OutboundBoundaryError();
+    const transport = extractionTransport();
+    if (!transport) throw new OutboundBoundaryError();
+    // No await between the final route/identity/readiness checks and dispatch.
+    const final = checkExtractionBinding(checkExtractionBinding(binding));
+    requireExtractionTransport(transport);
+    return requestScope.run({ sessionId: final.sessionId, sessionIds: [final.sessionId],
+      extraction: { binding: final, transport } }, () => dispatch(final));
   }
 
   const getSessionLocality = sessionId => sessions.get(sessionId)?.modelLocality ?? 'unknown';
 
   function hasSession(sessionId) {
     const state = sessions.get(sessionId);
-    return !!state && (state.clearedAt !== null || state.tainted || state.inherited);
+    return !!state && (state.retired || state.clearedAt !== null || state.tainted || state.inherited);
   }
 
   function canInjectForSession(sessionId, modelTarget) {
+    if (sessions.get(sessionId)?.retired) return { allowed: false, code: 'NO_TURN_CONTEXT' };
     const modelLocality = modelTarget === undefined ? getSessionLocality(sessionId) : classifyModelLocality(modelTarget);
     return getPolicy() !== 'local-only' || modelLocality === 'local'
       ? { allowed: true }
@@ -278,6 +297,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
       target: modelTargetOf(value) ?? fallback.target,
       purpose: value?.purpose ?? config?.purpose ?? fallback.purpose,
       contextCleared: value?.contextCleared === true,
+      extraction: fallback.extraction,
       messages: [value?.messages, value?.system, config?.messages, config?.system, value?.context,
         value?.request?.messages, value?.request?.system, fallback.messages],
     };
@@ -296,24 +316,28 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   const wrappedLlm = new WeakMap();
   const wrappedCompaction = new WeakMap();
   let disposed = false;
+  let hostInstallation;
 
   const keep = off => {
     if (typeof off === 'function') disposers.push(off);
     else if (typeof off?.dispose === 'function') disposers.push(() => off.dispose());
+    else return false;
+    return true;
   };
 
-  function check(value, fallback, signal) {
+  function check(value, fallback, signal, wrapperService) {
     const data = bindings(value, fallback, signal);
     if (fallback?.extraction) {
-      const extraction = fallback.extraction;
+      const { binding: extraction, transport } = fallback.extraction;
+      requireExtractionTransport(transport, wrapperService);
       // Recheck the actual wrapped host request, including asynchronous callbacks.
       // Missing endpoint information is intentionally a rejection, not an inference.
       const actualRoute = routeSnapshotOf(modelTargetOf(value));
       if (data.sessionIds.length !== 1 || data.sessionId !== extraction.sessionId
           || !sameRoute(actualRoute, extraction.routeSnapshot)) throw new OutboundBoundaryError();
-      assertTrustedExtraction({ sessionId: extraction.sessionId, routeSnapshot: actualRoute,
+      checkExtractionBinding({ sessionId: extraction.sessionId, routeSnapshot: actualRoute,
         messages: [extraction.messages, data.messages] });
-      data.extraction = extraction;
+      requireExtractionTransport(transport, wrapperService);
     }
     for (const sessionId of data.sessionIds.length ? data.sessionIds : [undefined]) {
       assertOutboundAllowed({ ...data, sessionId });
@@ -363,6 +387,34 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     });
   }
 
+  function verifiedWrappers(llm) {
+    // Hook registration alone does not show that the currently installed service is wrapped.
+    const wrappers = wrappedLlm.get(llm);
+    if (!wrappers || [...wrappers].some(([name, wrapper]) => llm[name] !== wrapper)) return null;
+    const present = outboundMethods.filter(name => typeof llm[name] === 'function');
+    return present.length && present.every(name => wrappers.has(name)) ? wrappers : null;
+  }
+
+  function extractionTransport() {
+    const installation = hostInstallation;
+    if (disposed || !installation?.sessionDisposalHook) return null;
+    try {
+      const llm = optionalService(installation.ctx, 'llm');
+      const wrappers = verifiedWrappers(llm);
+      return wrappers ? { installation, llm, wrappers } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function requireExtractionTransport(expected, wrapperService) {
+    const current = extractionTransport();
+    if (!current || current.installation !== expected.installation || current.llm !== expected.llm
+        || current.wrappers !== expected.wrappers || (wrapperService !== undefined && wrapperService !== current.llm)) {
+      throw new OutboundBoundaryError();
+    }
+  }
+
   function ensureServicesGuarded(ctx) {
     if (disposed) return false;
     const llm = optionalService(ctx, 'llm');
@@ -371,7 +423,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
         const scope = requestScope.getStore();
         const captured = { ...bindings(value, scope, args[0]), target: undefined, extraction: scope?.extraction };
         const enforce = resolved => {
-          check(resolved, captured);
+          check(resolved, captured, undefined, llm);
           return resolved;
         };
         const output = requestScope.run(captured, () => original.call(this, value, ...args));
@@ -380,17 +432,17 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
       for (const name of outboundMethods) {
         wrap(name, original => function (value, ...args) {
           const captured = requestScope.getStore();
-          const data = check(value, captured, args[0]);
+          const data = check(value, captured, args[0], llm);
           const output = requestScope.run(data, () => original.call(this, value, ...args));
           if (name !== 'prepareCall') return output;
           const guardPrepared = prepared => {
             if (!prepared) return prepared;
-            const preparedData = check(prepared.config, data);
+            const preparedData = check(prepared.config, data, undefined, llm);
             if (typeof prepared.stream !== 'function') return prepared;
             const properties = Object.getOwnPropertyDescriptors(prepared);
             properties.stream = { configurable: true, value(options, ...rest) {
               // A stream request may omit the already prepared route.
-              const streamData = check(options, preparedData);
+              const streamData = check(options, preparedData, undefined, llm);
               for (const sessionId of streamData.sessionIds.length ? streamData.sessionIds : [undefined]) {
                 assertOutboundAllowed({ ...streamData, sessionId, target: preparedData.target });
               }
@@ -405,24 +457,26 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     guardService(optionalService(ctx, 'compaction'), wrappedCompaction, wrap => {
       for (const [name, agentIndex] of [['compactIfNeeded', 0], ['compactNow', 0], ['compactRegion', 2]]) {
         wrap(name, original => function (...args) {
+          if (requestScope.getStore()?.extraction) throw new OutboundBoundaryError();
           const agent = args[agentIndex];
           const sessionId = sessionIdOf({ agent }) ?? sessionIdOf(agent);
           return requestScope.run({ sessionId, purpose: 'compaction' }, () => original.apply(this, args));
         });
       }
     });
-    // Hook registration alone does not prove that an outbound method was
-    // wrapped. Abort local-only memory use if the service is absent or changed.
-    const wrappers = wrappedLlm.get(llm);
-    if (!wrappers || [...wrappers].some(([name, wrapper]) => llm[name] !== wrapper)) return false;
-    const present = outboundMethods.filter(name => typeof llm[name] === 'function');
-    return present.length > 0 && present.every(name => wrappers.has(name));
+    return !!verifiedWrappers(llm);
   }
 
   function installHooks(ctx) {
+    if (hostInstallation) throw new Error('inference guard is already installed');
     disposed = false;
+    const installation = { ctx, sessionDisposalHook: false };
+    hostInstallation = installation;
     const dispose = () => {
+      if (hostInstallation !== installation) return;
       disposed = true;
+      hostInstallation = undefined;
+      sessions.clear();
       for (const off of disposers.splice(0).reverse()) off();
     };
     const start = payload => {
@@ -441,12 +495,13 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
 
     try {
       if (typeof ctx.on === 'function') {
+        installation.sessionDisposalHook = keep(ctx.on('session/disposed', session => retireSession(sessionIdOf(session) ?? session?.id)));
         keep(ctx.on('agent/session-start', start));
         keep(ctx.on('agent/created', start));
         keep(ctx.on('agent/request', async (payload, next) => {
           const captured = requestScope.getStore();
           const incoming = bindings(payload, captured);
-          if (classifyModelLocality(incoming.target) === 'remote') check(payload, captured);
+          if (incoming.extraction || classifyModelLocality(incoming.target) === 'remote') check(payload, captured);
           return requestScope.run(incoming, async () => {
             const result = await next();
             const outgoing = check(result, { ...incoming, target: undefined });

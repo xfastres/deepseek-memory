@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { GitRepo, GitError } from '../src/git.js';
-import { LOCK_GATE_FILE } from '../src/lock.js';
+import { LOCK_GATE_FILE, RepoLock } from '../src/lock.js';
 import { LedgerConflictError, SchemaError } from '../src/ledger.js';
 import { OWNER, addProposal, openIndex, openLedger, ref, tempDir } from './helpers.js';
 
@@ -25,6 +25,41 @@ describe('MemoryLedger + ProjectionIndex', () => {
     const paths = (await clean.git.lsTree(await clean.readHead())).sort();
     assert.deepEqual(paths, ['.gitignore', 'manifest.json']);
     assert.equal(await clean.git.statusPorcelain(), '');
+  });
+
+  test('release-removal contention preserves exclusivity and retries the same receipt after recovery', async () => {
+    const root = join(tmp.dir, 'release-recovery');
+    const ledger = await openLedger(root);
+    const proposal = addProposal({ idempotency_key: 'release-recovery' });
+    const blockedNewWrite = addProposal({ idempotency_key: 'must-not-run-while-release-pending' });
+    const fs = ledger.lock.fsOps;
+    let failRemoval = true;
+    ledger.lock.retryCodes.add('EBUSY');
+    ledger.lock.maxRetries = 0;
+    ledger.lock.fsOps = {
+      ...fs,
+      async rm(path, options) {
+        if (failRemoval && path === ledger.lock.path) throw Object.assign(new Error('synthetic sharing contention'), { code: 'EBUSY' });
+        return fs.rm(path, options);
+      },
+    };
+    const releaseBlocked = { name: 'LedgerLockError', details: { phase: 'release.remove', code: 'EBUSY', attempts: 1 } };
+    try {
+      await assert.rejects(ledger.apply(proposal), releaseBlocked);
+      const committed = await ledger.readHead();
+      const retained = new RepoLock(root, { timeoutMs: 0 });
+      await assert.rejects(retained.acquire(), /locked by another writer/);
+      await assert.rejects(ledger.apply(blockedNewWrite), releaseBlocked);
+      assert.equal(await ledger.readHead(), committed);
+      failRemoval = false;
+      assert.equal((await ledger.apply(proposal)).commit, committed);
+      assert.equal((await ledger.listMemories()).length, 1);
+      const release = await retained.acquire();
+      await release();
+    } finally {
+      failRemoval = false;
+      await ledger.lock.release();
+    }
   });
 
   test('T1 ADD creates a real git commit and the memory is searchable', async () => {

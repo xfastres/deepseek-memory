@@ -107,6 +107,7 @@ const acceptAllEvidence = async () => ({ verified: false, reason: 'no session ve
 
 export class MemoryLedger {
   #authorities = new WeakMap();
+  #pendingRelease;
 
   issueAuthority({ kind, actor = 'user', userConfirmed = true, changeType, targetMemoryIds, targetChangeId,
     allowDeclassify = false, allowScopeChange = false, turnRef, reason } = {}) {
@@ -224,11 +225,20 @@ export class MemoryLedger {
     return manifest;
   }
 
+  async #finishRelease() {
+    if (!this.#pendingRelease) return;
+    await this.#pendingRelease();
+    this.#pendingRelease = undefined;
+  }
+
   withLock(task, { initializing = false } = {}) {
     const run = this.queue.then(async () => {
+      // A failed filesystem release retains ownership and the SQLite gate.
+      // Settle that exact token before starting any further ledger operation.
+      await this.#finishRelease();
       if (!initializing && !(await this.git.isRepo())) throw uninitialized();
-      const release = await this.lock.acquire();
-      try { return await task(); } finally { await release(); }
+      this.#pendingRelease = await this.lock.acquire();
+      try { return await task(); } finally { await this.#finishRelease(); }
     });
     this.queue = run.catch(() => {});
     return run;
