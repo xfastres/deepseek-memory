@@ -292,8 +292,9 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   }
 
   const disposers = [];
-  const wrappedLlm = new WeakSet();
-  const wrappedCompaction = new WeakSet();
+  const outboundMethods = ['stream', 'prepareCall', 'generate', 'complete'];
+  const wrappedLlm = new WeakMap();
+  const wrappedCompaction = new WeakMap();
   let disposed = false;
 
   const keep = off => {
@@ -330,6 +331,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   function guardService(service, wrapped, wrap) {
     if (!service || wrapped.has(service)) return;
     const restore = [];
+    const wrappers = new Map();
     const restoreMethods = () => {
       for (const off of restore.reverse()) off();
     };
@@ -340,6 +342,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
       const wrapper = makeWrapper(original);
       Object.defineProperty(service, name, descriptor && !descriptor.configurable
         ? { value: wrapper } : { configurable: true, writable: true, enumerable: descriptor?.enumerable ?? false, value: wrapper });
+      wrappers.set(name, wrapper);
       restore.push(() => {
         if (service[name] !== wrapper) return;
         if (descriptor) Object.defineProperty(service, name, descriptor);
@@ -353,7 +356,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
       throw error;
     }
     if (restore.length === 0) return;
-    wrapped.add(service);
+    wrapped.set(service, wrappers);
     keep(() => {
       wrapped.delete(service);
       restoreMethods();
@@ -362,7 +365,8 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
 
   function ensureServicesGuarded(ctx) {
     if (disposed) return false;
-    guardService(optionalService(ctx, 'llm'), wrappedLlm, wrap => {
+    const llm = optionalService(ctx, 'llm');
+    guardService(llm, wrappedLlm, wrap => {
       wrap('resolveCallConfig', original => function (value, ...args) {
         const scope = requestScope.getStore();
         const captured = { ...bindings(value, scope, args[0]), target: undefined, extraction: scope?.extraction };
@@ -373,7 +377,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
         const output = requestScope.run(captured, () => original.call(this, value, ...args));
         return typeof output?.then === 'function' ? output.then(enforce) : enforce(output);
       });
-      for (const name of ['stream', 'prepareCall', 'generate', 'complete']) {
+      for (const name of outboundMethods) {
         wrap(name, original => function (value, ...args) {
           const captured = requestScope.getStore();
           const data = check(value, captured, args[0]);
@@ -407,7 +411,12 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
         });
       }
     });
-    return true;
+    // Hook registration alone does not prove that an outbound method was
+    // wrapped. Abort local-only memory use if the service is absent or changed.
+    const wrappers = wrappedLlm.get(llm);
+    if (!wrappers || [...wrappers].some(([name, wrapper]) => llm[name] !== wrapper)) return false;
+    const present = outboundMethods.filter(name => typeof llm[name] === 'function');
+    return present.length > 0 && present.every(name => wrappers.has(name));
   }
 
   function installHooks(ctx) {

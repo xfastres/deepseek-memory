@@ -114,6 +114,23 @@ test('taint survives policy changes, inherited sessions and unproven clearing', 
   assert.ok(!JSON.stringify(traces).includes(secret));
 });
 
+test('guard readiness requires an installed outbound wrapper on the current llm service', () => {
+  const guard = createInferenceGuard({ getPolicy: () => 'local-only' });
+  const empty = {};
+  const dispose = guard.installHooks(empty);
+  try {
+    assert.equal(guard.ensureServicesGuarded(empty), false);
+    assert.equal(guard.ensureServicesGuarded({ llm: { resolveCallConfig: config => config } }), false);
+    const stream = () => {};
+    const llm = { stream };
+    assert.equal(guard.ensureServicesGuarded({ llm }), true);
+    assert.notEqual(llm.stream, stream);
+    assert.equal(guard.ensureServicesGuarded({ llm }), true);
+    llm.stream = stream;
+    assert.equal(guard.ensureServicesGuarded({ llm }), false);
+  } finally { dispose(); }
+});
+
 test('the transport guard rechecks prepared streams, middleware, retries and restores methods', async () => {
   let policy = 'local-only';
   const events = new Map();
@@ -569,7 +586,7 @@ test('turn authority is bound to verified human text and locked across steps and
   step('B', 2, [human('Correction: the existing preference was wrong.')]);
   assert.equal(first.turnContext.signal.aborted, true, 'starting a new turn aborts old turn write authority');
   assert.deepEqual((await bind('B', 2)).turnContext.allowedReasonKinds, ['correction']);
-  assert.deepEqual((await bind('B', 1)).turnContext.allowedOps, ['save']);
+  await assert.rejects(bind('B', 1), { code: 'NO_TURN_CONTEXT' });
   step('B', 3, [human('From now on, I use pnpm.')]);
   assert.deepEqual((await bind('B', 3)).turnContext.allowedReasonKinds, ['evolution']);
   step('B', 4, [human('Please forget that preference.')]);

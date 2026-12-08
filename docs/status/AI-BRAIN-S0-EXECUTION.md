@@ -183,3 +183,19 @@ Linux Node v22.16.0 实际最终输出：tests 3，pass 3，fail 0，exit 0。
 3. 原 S3 store 归档/导入检查分别返回 identical、older-backup，禁止归档目录被初始化为另一活跃角色。
 
 范围限定：直接执行 CharacterStore 底层 I/O，探针以合成记录和空内容校验回调隔离存储机制；不覆盖 CharacterCore 的业务事件合法性、情绪投影、权限、L1 撤回、自主活动、日记、DSH 或真实提供方。PR #12 声明 Node >=24.14.1，本次 Node22 结果只是兼容性辅助证据，不能替代目标运行时完整回归。没有移植旧 SQLite sandbox 或启用 M2。
+
+## 2026-12-08 · 复核与 Linux / Node 24 回归
+
+远端基线：Draft PR #13 `4e9d103daf6f7f1c4abb6dcf22d2d0bfe8a60b72`，通过 GitHub 文件接口按 Git blob SHA 重建相关源码和测试。实测 Linux / Node v24.22.3 / Git 2.56.1。没有调用真实模型或读取真实用户数据。
+
+- **初始化回归**：SQLite 门闩首次事务可产生临时回滚日志。空账本把它误判为未跟踪的业务文件，拒绝初始化。初始化只排除本门闩自己的精确文件名；测试仍拒绝同前缀的其他文件，并验证提交不包含门闩文件。独立测试从 0/1（未修）到 1/1（修后）。
+- **守卫可用性**：没有已安装的 LLM 出站包装时，不再把钩子注册当成守卫就绪；检测到包装被替换时也返回未就绪。模拟宿主的就绪断言从 0/1 到 1/1。这不是实际 HTTP transport 的验收，也不为真实提取增加授权。
+- 修复跨平台测试 worker 的路径解析和语法错误；现用例要求活进程过期仍保有门闩、等待者在释放后才可写入、过期轮不能重用旧授权。未经确认的文件和操作仍拒绝。
+
+| 实际命令（从仓库根目录） | Linux 实测 |
+| --- | --- |
+| `node --test --test-reporter=tap packages/provider-git-ledger/test/*.test.js` | 92/93，真实 provider SDK 夹具缺少 `dsh-mnemon-source-memory-spaces`，退出 1 |
+| `node --test --test-reporter=tap packages/memory-engine/test/*.test.js` | 58/58，退出 0 |
+| `node --test --test-reporter=tap packages/dsh-memory/test/*.test.mjs` | 415/415，退出 0；为本地宿主夹具，不是实装 DSH |
+
+**未验收**：Windows 文件共享及异常退出后仍存活的 Git 子进程、模型出站前的跨进程撤回、实际 DSH 最终 transport 的路由绑定。已出站的内容不能靠本地撤回追回。真实角色提取默认拒绝；S0 未获生产准入，M2 仍阻塞。没有实施 S0-5、修改 main 或合并候选分支。

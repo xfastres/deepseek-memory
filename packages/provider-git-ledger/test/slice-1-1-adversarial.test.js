@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { GitRepo } from '../src/git.js';
-import { RepoLock, LedgerLockError } from '../src/lock.js';
+import { RepoLock, LedgerLockError, LOCK_GATE_FILE } from '../src/lock.js';
 import { GitLedgerAdapter } from '../src/adapter.js';
 import { ProjectionIndex } from '../src/projection.js';
 import { MemoryLedger, LedgerConflictError } from '../src/ledger.js';
@@ -629,7 +629,8 @@ test('bootstrap refuses staged or untracked files, cleans failed init and requir
   const commit = git.commitPaths.bind(git);
   git.commitPaths = async paths => { await git.run(['add','--',...paths]); throw Error('init failed'); };
   await assert.rejects(l.open(), /init failed/);
-  assert.equal(await git.statusPorcelain(), '');
+  assert.equal(await git.head(), null);
+  assert.equal(await git.statusPorcelain(), '?? ' + LOCK_GATE_FILE);
   git.commitPaths = commit;
   await l.open();
   const manifest = await readFile(join(l.root,'manifest.json'));
@@ -670,63 +671,62 @@ test('UNDO rejects changes introduced by a multi-parent commit', async t => {
   await assert.rejects(l.apply(undo(a)), conflict('UNDO_AMBIGUOUS_PARENT'));
 });
 
-test('expired writer cannot overwrite or roll back the successor’s working tree', async t => {
+test('a live ledger writer keeps exclusive access past the diagnostic expiry', async t => {
   const l = await repo(t);
   const a = await l.apply(addProposal());
   let clock = 1000;
   l.lock.now = () => clock;
   l.lock.ttlMs = 100;
-  const winner = new RepoLock(l.root, { now: () => clock, ttlMs: 1000 });
-  const path = join(l.root, 'records', a.memory_id + '.json');
+  const contender = new RepoLock(l.root, { now: () => clock, timeoutMs: 30, pollMs: 2 });
+  let checked = false;
   l.verifyEvidence = async () => {
     clock += 500;
-    await winner.acquire();
-    await writeFile(path, 'successor in progress');
+    await assert.rejects(contender.acquire(), LedgerLockError);
+    assert.equal(await l.lock.isOwnedByMe(), true);
+    assert.equal(await l.git.head(), a.commit);
+    checked = true;
     return { verified: true };
   };
-  try {
-    await assert.rejects(l.apply(mutate('UPDATE', a)), LedgerLockError);
-    assert.equal(await readFile(path,'utf8'), 'successor in progress');
-    assert.equal(await winner.isOwnedByMe(), true);
-    assert.equal(await l.git.head(), a.commit);
-  } finally { await winner.release(); }
+  const update = await l.apply(mutate('UPDATE', a));
+  assert.equal(checked, true);
+  assert.equal(update.status, 'committed');
+  assert.equal(await l.git.head(), update.commit);
+  const release = await contender.acquire();
+  await release();
 });
 
-test('an independent process commits while the first writer pauses after its pre-write heartbeat', async t => {
+test('an independent ledger writer is refused until the live holder releases', async t => {
   const l = await repo(t);
   const a = await l.apply(addProposal());
-  const heartbeat = l.lock.heartbeat.bind(l.lock);
-  l.lock.heartbeat = async () => {
-    l.lock.ttlMs = 300;
-    return heartbeat();
-  };
-  const run = l.git.run.bind(l.git);
-  let winner;
-  l.git.run = async (args, options) => {
-    if (args[0] === 'update-ref') {
-      // The candidate commit already exists in isolation. The child waits for
-      // the real lease to expire and publishes a competing update to the same ID.
-      assert.equal(await l.git.statusPorcelain(), '');
-      const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(writerScript()), l.root,
-        l.ownerId, 'winner', 'child record', '0', '15000', a.memory_id, a.change_id], { timeout: 30000 });
-      winner = JSON.parse(stdout);
-    }
-    return run(args, options);
-  };
-  const losing = mutate('UPDATE', a, { content: 'expired writer' });
-  await assert.rejects(l.apply(losing), e => e.name === 'GitError' && /cannot lock ref/.test(e.stderr));
-  assert.equal(winner.status, 'committed');
-  assert.equal(await l.git.head(), winner.commit);
-  assert.equal(await l.receiptFor(losing.idempotency_key), undefined);
+  let clock = 1000;
+  l.lock.now = () => clock;
+  l.lock.ttlMs = 100;
+  const release = await l.lock.acquire();
+  const run = (key, timeout) => promisify(execFile)(process.execPath, [fileURLToPath(writerScript()), l.root,
+    l.ownerId, key, 'child record', '0', String(timeout), a.memory_id, a.change_id], { timeout: 15000 });
+  try {
+    clock += 500;
+    await assert.rejects(run('blocked-child', 100), error => {
+      assert.equal(error.code, 1);
+      assert.equal(JSON.parse(error.stdout).name, 'LedgerLockError');
+      return true;
+    });
+    assert.equal(await l.git.head(), a.commit);
+    assert.equal(await l.receiptFor('blocked-child'), undefined);
+    assert.equal(await l.lock.isOwnedByMe(), true);
+  } finally { await release(); }
+  const result = JSON.parse((await run('admitted-child', 3000)).stdout);
+  assert.equal(result.status, 'committed');
+  assert.equal(await l.git.head(), result.commit);
   const path = 'records/' + a.memory_id + '.json';
-  const bytes = await l.git.show(winner.commit, path);
+  const bytes = await l.git.show(result.commit, path);
   assert.equal(JSON.parse(bytes).content, 'child record');
   assert.equal(await readFile(join(l.root, path), 'utf8'), bytes);
   assert.equal(await l.git.statusPorcelain(), '');
   assert.deepEqual((await readdir(join(l.root, '.git'))).filter(p => p.startsWith('ledger-index-')), []);
 });
 
-test('release leaves an expired lease for its reclaimer', async t => {
+test('a live holder can release past expiry, and its old release cannot affect the next owner', async t => {
   const tmp = await tempDir();
   t.after(tmp.cleanup);
   let clock = 1;
@@ -735,11 +735,14 @@ test('release leaves an expired lease for its reclaimer', async t => {
   const before = await lock.readHolder();
   clock = before.expires_at;
   await release();
-  assert.deepEqual(await lock.readHolder(), before);
+  assert.equal(await lock.readHolder(), undefined);
   const successor = new RepoLock(tmp.dir, { now: () => clock });
   const finish = await successor.acquire();
-  try { assert.notEqual((await successor.readHolder()).token, before.token); }
-  finally { await finish(); }
+  try {
+    assert.notEqual((await successor.readHolder()).token, before.token);
+    await release();
+    assert.equal(await successor.isOwnedByMe(), true);
+  } finally { await finish(); }
 });
 
 test('a published Git commit skips shared index and worktree sync after lease loss', async t => {

@@ -23,7 +23,7 @@ import { atomicWrite } from './atomic-file.js';
 import { dirname, join, resolve } from 'node:path';
 import { GitRepo, GitError, LedgerConflictError, recordIdFromPath } from './git.js';
 import { normalizeSourceRefs } from './canonical.js';
-import { LedgerLockError, RepoLock } from './lock.js';
+import { LedgerLockError, LOCK_DIR, LOCK_GATE_FILE, RepoLock } from './lock.js';
 import {
   CATEGORY_TO_TYPE,
   CHANGE_TYPES,
@@ -175,7 +175,11 @@ export class MemoryLedger {
     if ((await this.git.run(['diff', '--cached', '--name-only'])).trim()) {
       throw new LedgerConflictError('unborn memory repository has staged changes');
     }
-    if ((await this.git.run(['status', '--porcelain', '--untracked-files=all', '--', '.', ':(exclude).ledger-lock', ':(exclude).ledger-lock.sqlite'])).trim()) {
+    // SQLite can create a rollback journal for the first BEGIN IMMEDIATE.
+    // Ignore only the writer gate's own paths, never unrelated untracked files.
+    const gatePaths = [LOCK_DIR, LOCK_GATE_FILE, LOCK_GATE_FILE + '-journal'];
+    if ((await this.git.run(['status', '--porcelain', '--untracked-files=all', '--', '.',
+      ...gatePaths.map(path => ':(top,literal,exclude)' + path)])).trim()) {
       throw new LedgerConflictError('unborn memory repository has working tree changes');
     }
     const manifest = { format_version: LEDGER_FORMAT_VERSION, schema_version: SCHEMA_VERSION,

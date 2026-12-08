@@ -27,7 +27,7 @@ async function exitedPid() {
 
 function runChild(args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [writerScript().pathname.replace(/^\/([A-Za-z]:)/u, '$1'), ...args], {
+    const child = spawn(process.execPath, [fileURLToPath(writerScript()), ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
@@ -440,7 +440,7 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     const counterPath = join(root, 'counter.json');
     await mkdir(root, { recursive: true });
     await writeFile(counterPath, JSON.stringify({ count: 0, writes: [] }), 'utf8');
-    const script = fileURLToPath(new URL('./lock-stress-child.mjs', import.meta.url)).replace(/^\\/([A-Za-z]:)/u, '$1');
+    const script = fileURLToPath(new URL('./lock-stress-child.mjs', import.meta.url));
     const run = workerId => new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [script, root, counterPath, workerId, '100'], { stdio: ['ignore', 'ignore', 'pipe'] });
       let stderr = '';
