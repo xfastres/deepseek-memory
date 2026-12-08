@@ -28,3 +28,5 @@
 - 生产 M2、真实模型/API Key、真实用户记忆及外部提取 allowlist 仍关闭。
 - Electron 桌面 GUI 与安装包验证单独记录为后续验收；本次 Web profile 的真实 DSH 证据不冒充 GUI 验收。
 - Linux 专用 orphan Git child 测试仍按平台条件执行；Windows 由原生锁回归覆盖，但不声称覆盖 Linux /proc 场景。
+
+CI note: Node's test runner is invoked with an explicit Bash glob for the DSH test files.
