@@ -61,4 +61,3 @@ if (!directory) {
   rl.close();
   await core.close();
 }
-
