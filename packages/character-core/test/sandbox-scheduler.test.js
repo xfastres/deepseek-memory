@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CharacterCore } from '../src/index.js';
 import { repository, add, at, fixed } from '../fixtures/synthetic.js';
 
@@ -152,7 +152,7 @@ test('reader crash stays indeterminate; explicit retry and regrant cannot refund
   const { path } = await seed(t);
   const [p] = await runTicks(path);
   await owner(path, 'grant', p.task_id);
-  await assert.rejects(runTicks(path, 1, ['--import', readCrash]), error => error.code === 23);
+  await assert.rejects(runTicks(path, 1, ['--import', pathToFileURL(readCrash).href]), error => error.code === 23);
   assert.equal((await runTicks(path))[0].state, 'indeterminate');
   assert.equal(await owner(path, 'read-diary', p.day), null);
   await owner(path, 'retry', p.task_id);
@@ -181,7 +181,7 @@ test('reopen after a durable scheduled receipt seals the missing daily diary wit
   const [p] = await runTicks(path);
   await owner(path, 'grant', p.task_id);
   const fixture = fileURLToPath(new URL('../fixtures/sandbox-after-receipt-crash.mjs', import.meta.url));
-  await assert.rejects(runTicks(path, 1, ['--import', fixture]), error => error.code === 24);
+  await assert.rejects(runTicks(path, 1, ['--import', pathToFileURL(fixture).href]), error => error.code === 24);
   assert.equal(await owner(path, 'read-diary', p.day), null);
   const pre = await rows(path);
   assert.equal(operation(pre, 'receipt').length, 1);

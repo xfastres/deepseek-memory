@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CharacterCore } from '../src/index.js';
 import { add, candidate, control, repository, turn } from '../fixtures/synthetic.js';
 const child = promisify(execFile);
@@ -106,7 +106,7 @@ test('real ENOENT produces failure, no invented receipt; restart and regrant per
 test('process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay',async t=>{
   const {path,api,source}=await setup(t); const p=await api.schedule();assert.equal(p.source,source);await api.control(p.id,'grant');
   const fixture=fileURLToPath(new URL('../fixtures/sandbox-reader-crash.mjs',import.meta.url));
-  await assert.rejects(child(process.execPath,['--import',fixture,runner,path,'A','run',p.id]), e=>e.code===23);
+  await assert.rejects(child(process.execPath,['--import',pathToFileURL(fixture).href,runner,path,'A','run',p.id]), e=>e.code===23);
   assert.equal((await api.list())[0].status,'indeterminate');
   await assert.rejects(api.run(p.id),/indeterminate/); await assert.rejects(api.control(p.id,'grant'),/indeterminate/);
   assert.equal((await api.writeDiary(today())).receipts.length,0);
