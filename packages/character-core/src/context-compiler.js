@@ -17,12 +17,14 @@ export function sanitizeMemoryText(text, max = 120) {
     .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replace(/[\r\n]/gu, ' ');
 }
 
-const tokens = text => {
+const singleHan = /^\p{Script=Han}$/u;
+const tokens = (text, includeHanSingles = false) => {
   const words = new Set();
   for (const run of text.normalize('NFKC').toLowerCase().match(/[\p{Script=Han}]+|[a-z0-9]+/gu) ?? []) {
     if (/[a-z0-9]/u.test(run)) words.add(run);
     else {
       const chars = Array.from(run);
+      if (chars.length === 1 || includeHanSingles) for (const char of chars) words.add(char);
       for (let i = 1; i < chars.length; i++) words.add(chars[i - 1] + chars[i]);
     }
   }
@@ -36,10 +38,13 @@ export function recallEpisodes(projection, query, options = {}) {
   requireThat(typeof query === 'string' && Buffer.byteLength(query) <= 65_536, 'invalid recall query');
   const needle = tokens(query), omit = new Set(exclude), hits = [];
   if (!needle.size) return hits;
+  // An explicit single-character query (e.g. 猫) searches characters inside
+  // continuous text; multi-character queries keep the existing bigram ranking.
+  const includeHanSingles = [...needle].some(word => singleHan.test(word));
   for (const row of projection.episodes.values()) {
     if (omit.has(row.event_id) || !projection.active.has(row.event_id) || !canSee(row, view)) continue;
     const p = row.payload;
-    const words = tokens([p.title, p.summary, ...p.tags].join(' '));
+    const words = tokens([p.title, p.summary, ...p.tags].join(' '), includeHanSingles);
     const lex = [...needle].filter(term => words.has(term)).length / needle.size;
     if (lex === 0) continue;
     const delta = Math.max(0, Date.parse(view.now) - Date.parse(row.occurred_at)) / 86_400_000;

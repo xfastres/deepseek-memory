@@ -1,0 +1,43 @@
+TAP version 13
+# Subtest: a single Han character recalls the visible Chinese experience through a cold reopen
+not ok 1 - a single Han character recalls the visible Chinese experience through a cold reopen
+  ---
+  duration_ms: 38.479026
+  type: 'test'
+  location: 'ai-brain-audit-han-baseline/packages/character-core/test/han-recall.test.js:6:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+    + []
+    - [
+    -   'ev-9533595fb61574af4a0c1c7e'
+    - ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'ev-9533595fb61574af4a0c1c7e'
+  actual:
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://ai-brain-audit-han-baseline/packages/character-core/test/han-recall.test.js:19:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: multi-character Chinese recall keeps the bigram match rather than accepting any shared character
+ok 2 - multi-character Chinese recall keeps the bigram match rather than accepting any shared character
+  ---
+  duration_ms: 13.743902
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 151.155063

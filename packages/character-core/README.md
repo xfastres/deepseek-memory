@@ -2,9 +2,9 @@
 
 ## S3 headless role kernel
 
-From the repository root, use Windows Node v24.14.1 or the compatible Node version packaged with the target host. Pass a new directory containing synthetic data only.
+From the repository root, use Node v24.14.1 or newer. The Linux validation used Node v24.22.3. This standalone entry point uses synthetic data only and does not install or connect to a DSH host.
 
-    node --test packages/character-core/test/*.test.js
+    (cd packages/character-core && node --test)
     node packages/character-core/bin/character-cli.mjs <synthetic-data-directory>
     node packages/character-core/bench/storage.mjs
 
@@ -18,7 +18,7 @@ See the [storage ADR](../../docs/adr/ADR-001-character-core-storage-and-m1-archi
 
 ## Opt-in S3 activity sandbox (synthetic, trusted local operator)
 
-Open a synthetic store with `{enableSandboxActivities: true}`, then use `core.sandboxActivities(workspaceId)`. `schedule()` picks a supported interest in a currently visible episode; it never executes it. The CLI below exposes the same bounded worker. Only a granted single-use read from the shipped astronomy/SQLite bundle can run. No free-form path, network request, provider or background timer.
+Open a synthetic store with `{enableSandboxActivities: true}`, then use `core.sandboxActivities(workspaceId)`. `schedule()` picks a supported interest in a currently visible episode; it never executes it. The CLI below exposes the same bounded worker. Only a granted single-use read from the shipped astronomy/SQLite bundle can run. No free-form path, network request or provider is configured by these commands.
 
     node packages/character-core/bin/sandbox-activity.mjs <synthetic-dir> <workspace> schedule
     node packages/character-core/bin/sandbox-activity.mjs <synthetic-dir> <workspace> grant <task-id>
@@ -27,9 +27,15 @@ Open a synthetic store with `{enableSandboxActivities: true}`, then use `core.sa
 
 `revoke`, `pause`, `resume`, `cancel`, `retry`, `list`, and `read-diary` are also available. Missing input/denied work never becomes a completed receipt. A crashed read may be indeterminate and requires explicit retry **and** regrant. Diary dates use UTC. See the [S3 activity evidence](../../docs/status/AI-BRAIN-S3-ACTIVITY.md) for scope and limitations.
 
-## PR #12 SQLite compatibility sandbox
+An explicitly started Linux timer can tick this same store while the chat CLI is closed:
 
-**Status: partial V1, not production-ready.** This package is an independent, single-owner, synthetic-data sandbox. Do not point it at real DSH memory, use private production data, or deploy it as a service. The DSH integration / shared egress guard and real-model acceptance gates are still open.
+    node packages/character-core/bin/sandbox-scheduler.mjs --synthetic <existing-synthetic-dir> <workspace> --ticks=12 --interval-ms=5000
+
+It never grants permission, reads at most once per workspace per UTC day, and does not create a daemon or restart itself. A successful scheduled receipt automatically appears in that day's diary. The flag is operator opt-in, not a data classifier. Follow the [complete Linux synthetic walkthrough](../../docs/status/AI-BRAIN-S3-LINUX-SCHEDULER.md) to create the fixture, grant a single task, and inspect its receipt.
+
+## Historical SQLite compatibility sandbox (not the S3 role authority)
+
+**Status: historical experiment, not a second active role store or a production deployment.** This entry point uses a different synthetic SQLite database and is not a migration path between SQLite and S3. Do not point it at real DSH memory, use private production data, or deploy it as a service. The DSH integration / shared egress guard and real-model acceptance gates are still open.
 
 ## Run (Node 22.16 tested on Linux; Node with node:sqlite required)
 
@@ -38,7 +44,7 @@ From the repository root:
     node --test packages/character-core/brain.test.mjs
     node packages/character-core/cli.mjs
 
-The default database is ~/.ai-brain-sandbox/brain.sqlite. Set AI_BRAIN_DB to an absolute path to a new sandbox database to isolate runs. Never commit a database or WAL file.
+The historical entry point has a default path of ~/.ai-brain-sandbox/brain.sqlite. For an isolated check, explicitly set AI_BRAIN_DB to a new synthetic database path; do not use an existing role store. Never commit a database or WAL file.
 
 Enter these lines in the CLI (use fictional information only):
 
@@ -81,6 +87,6 @@ No cloud route, API key, or paid service is configured. The /model command requi
 - No real model behavior/identity switching or model calibration. Opinions/preferences/interests/relationship notes are candidate fields only; stable personality consolidation is disabled. Diary uses a deterministic template and labeled prior subjective reflections, not a generative diary. No model-based task selection, actual offline cognition, or consciousness claims.
 - Existing DSH L1 Git ledger and host packages unchanged. No duplicate user-fact database introduced: sandbox interactions are source events, not formal L1 facts. L0 ingestion, L1 change/UNDO roots/watermarks, shared inferenceGuard, DSH client UI, actual first-send/retry/fallback/compaction/extraction paths and full old-package regression are not implemented/verified.
 - Model outbound guard is only for this standalone adapter. The check cannot retract an already initiated request; concurrent revocation and provider forwarding are remaining risks. No provider-wide persisted budget; no real model is authorized. The fixed byte limits are not token/cost accounting.
-- Linux Node 22 SQLite evidence is not Windows/Electron/DSH or production durability evidence. No release or main merge authorized.
+- Linux Node 22 SQLite evidence is not Windows/Electron/DSH or production durability evidence. These older probe results are not release or merge acceptance evidence.
 
 See [V1 execution record](../../docs/status/AI-BRAIN-V1-EXECUTION.md) for the acceptance matrix and review handoff.

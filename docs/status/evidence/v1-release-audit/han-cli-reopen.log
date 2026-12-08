@@ -1,0 +1,12 @@
+Synthetic data only. Enter text, /recall QUERY, /withdraw EVENT_ID, /state, or /quit.
+Synthetic reply. Use /recall to see indexed experiences.
+Synthetic data only. Enter text, /recall QUERY, /withdraw EVENT_ID, /state, or /quit.
+[
+  {
+    "id": "ev-4bd79030dc07b10f97ac7c11",
+    "title": "Synthetic conversation",
+    "summary": "我们记录了一只灰猫在窗边休息",
+    "lex": 1,
+    "score": 0.7599999922453708
+  }
+]

@@ -1,0 +1,2553 @@
+TAP version 13
+# Subtest: nothing is auto-accepted until the user switches it on
+ok 1 - nothing is auto-accepted until the user switches it on
+  ---
+  duration_ms: 3.233006
+  type: 'test'
+  ...
+# Subtest: the master switch stops auto-accept even when the second switch is on
+ok 2 - the master switch stops auto-accept even when the second switch is on
+  ---
+  duration_ms: 0.355089
+  type: 'test'
+  ...
+# Subtest: the user allow-list is the ceiling: a type they excluded stays for review
+ok 3 - the user allow-list is the ceiling: a type they excluded stays for review
+  ---
+  duration_ms: 0.319877
+  type: 'test'
+  ...
+# Subtest: confidence, evidence and conflicts still gate auto-accept
+ok 4 - confidence, evidence and conflicts still gate auto-accept
+  ---
+  duration_ms: 0.395058
+  type: 'test'
+  ...
+# Subtest: an auto-accepted candidate is written once, through the single writer
+ok 5 - an auto-accepted candidate is written once, through the single writer
+  ---
+  duration_ms: 0.636378
+  type: 'test'
+  ...
+# Subtest: a failing write surfaces instead of claiming success
+ok 6 - a failing write surfaces instead of claiming success
+  ---
+  duration_ms: 0.920641
+  type: 'test'
+  ...
+# Subtest: the policy decision maps to an honest candidate status
+ok 7 - the policy decision maps to an honest candidate status
+  ---
+  duration_ms: 0.303072
+  type: 'test'
+  ...
+# Subtest: a memory waiting for review is not auto-accepted again
+ok 8 - a memory waiting for review is not auto-accepted again
+  ---
+  duration_ms: 0.626353
+  type: 'test'
+  ...
+# Subtest: key order does not change the hash
+ok 9 - key order does not change the hash
+  ---
+  duration_ms: 2.28949
+  type: 'test'
+  ...
+# Subtest: source ref order does not change the hash
+ok 10 - source ref order does not change the hash
+  ---
+  duration_ms: 1.207078
+  type: 'test'
+  ...
+# Subtest: exact duplicate refs collapse to one
+ok 11 - exact duplicate refs collapse to one
+  ---
+  duration_ms: 0.31532
+  type: 'test'
+  ...
+# Subtest: the same event with a different quote is a conflict
+ok 12 - the same event with a different quote is a conflict
+  ---
+  duration_ms: 0.652242
+  type: 'test'
+  ...
+# Subtest: a missing field is not the same as null
+ok 13 - a missing field is not the same as null
+  ---
+  duration_ms: 0.500746
+  type: 'test'
+  ...
+# Subtest: unicode normalization is not applied before hashing
+ok 14 - unicode normalization is not applied before hashing
+  ---
+  duration_ms: 0.311764
+  type: 'test'
+  ...
+# Subtest: an unpaired surrogate is refused before hashing
+ok 15 - an unpaired surrogate is refused before hashing
+  ---
+  duration_ms: 0.374267
+  type: 'test'
+  ...
+# Subtest: negative zero and non-integers are refused
+ok 16 - negative zero and non-integers are refused
+  ---
+  duration_ms: 0.316542
+  type: 'test'
+  ...
+# Subtest: empty content is refused
+ok 17 - empty content is refused
+  ---
+  duration_ms: 0.320817
+  type: 'test'
+  ...
+# Subtest: the classifier only ever answers ADD, NO_CHANGE or CONFLICT
+ok 18 - the classifier only ever answers ADD, NO_CHANGE or CONFLICT
+  ---
+  duration_ms: 3.0543
+  type: 'test'
+  ...
+# Subtest: an identical claim is NO_CHANGE, not an update
+ok 19 - an identical claim is NO_CHANGE, not an update
+  ---
+  duration_ms: 0.34228
+  type: 'test'
+  ...
+# Subtest: containment and strong overlap are CONFLICT, never a silent overwrite
+ok 20 - containment and strong overlap are CONFLICT, never a silent overwrite
+  ---
+  duration_ms: 0.271274
+  type: 'test'
+  ...
+# Subtest: a different memory type is a different claim, not a conflict
+ok 21 - a different memory type is a different claim, not a conflict
+  ---
+  duration_ms: 0.46981
+  type: 'test'
+  ...
+# Subtest: inactive memories never take part in classification
+ok 22 - inactive memories never take part in classification
+  ---
+  duration_ms: 1.120749
+  type: 'test'
+  ...
+# Subtest: an empty claim is NO_CHANGE with an honest reason
+ok 23 - an empty claim is NO_CHANGE with an honest reason
+  ---
+  duration_ms: 0.70507
+  type: 'test'
+  ...
+# Subtest: classifying a queue keeps the original rows and adds the answer
+ok 24 - classifying a queue keeps the original rows and adds the answer
+  ---
+  duration_ms: 0.277574
+  type: 'test'
+  ...
+# Subtest: memories are filtered by query, type and status without inventing fields
+ok 25 - memories are filtered by query, type and status without inventing fields
+  ---
+  duration_ms: 27.610277
+  type: 'test'
+  ...
+# Subtest: the type filter only offers types that exist in the data
+ok 26 - the type filter only offers types that exist in the data
+  ---
+  duration_ms: 6.119285
+  type: 'test'
+  ...
+# Subtest: a returned record is not presented as model-confirmed
+ok 27 - a returned record is not presented as model-confirmed
+  ---
+  duration_ms: 7.525349
+  type: 'test'
+  ...
+# Subtest: legacy records show "not provided" instead of fake zeros
+ok 28 - legacy records show "not provided" instead of fake zeros
+  ---
+  duration_ms: 7.052004
+  type: 'test'
+  ...
+# Subtest: complete records render pools, reasons, chosen and excluded entries
+ok 29 - complete records render pools, reasons, chosen and excluded entries
+  ---
+  duration_ms: 21.109394
+  type: 'test'
+  ...
+# Subtest: the trace view normalises rows and keeps missing numbers missing
+ok 30 - the trace view normalises rows and keeps missing numbers missing
+  ---
+  duration_ms: 27.647582
+  type: 'test'
+  ...
+# Subtest: the console theme and trace layout are part of the stylesheet
+ok 31 - the console theme and trace layout are part of the stylesheet
+  ---
+  duration_ms: 21.863422
+  type: 'test'
+  ...
+# Subtest: a failed audit read stays retryable instead of throwing
+ok 32 - a failed audit read stays retryable instead of throwing
+  ---
+  duration_ms: 4.757466
+  type: 'test'
+  ...
+# Subtest: a blank candidate is blocked early and gets its own message
+ok 33 - a blank candidate is blocked early and gets its own message
+  ---
+  duration_ms: 5.445181
+  type: 'test'
+  ...
+# Subtest: the memory editor rejects blank content with an accurate message
+ok 34 - the memory editor rejects blank content with an accurate message
+  ---
+  duration_ms: 8.885816
+  type: 'test'
+  ...
+# Subtest: a memory exposes exactly the evidence references it really carries
+ok 35 - a memory exposes exactly the evidence references it really carries
+  ---
+  duration_ms: 5.0081
+  type: 'test'
+  ...
+# Subtest: an event seq is located only inside the turn that owns it
+ok 36 - an event seq is located only inside the turn that owns it
+  ---
+  duration_ms: 3.98075
+  type: 'test'
+  ...
+# Subtest: the evidence view rebuilds a real turn from session events
+ok 37 - the evidence view rebuilds a real turn from session events
+  ---
+  duration_ms: 5.098655
+  type: 'test'
+  ...
+# Subtest: ledger rows carry their evidence and offer an action only when they have one
+ok 38 - ledger rows carry their evidence and offer an action only when they have one
+  ---
+  duration_ms: 4.219975
+  type: 'test'
+  ...
+# Subtest: only the message produced by the evidence event is highlighted
+ok 39 - only the message produced by the evidence event is highlighted
+  ---
+  duration_ms: 3.922242
+  type: 'test'
+  ...
+# Subtest: ledger edits and retractions go through the Host writer with base change ids
+ok 40 - ledger edits and retractions go through the Host writer with base change ids
+  ---
+  duration_ms: 3.405192
+  type: 'test'
+  ...
+# Subtest: ledger rows keep the change id and version the writer needs
+ok 41 - ledger rows keep the change id and version the writer needs
+  ---
+  duration_ms: 3.043163
+  type: 'test'
+  ...
+# Subtest: the host candidate contract is read and written without inventing fields
+ok 42 - the host candidate contract is read and written without inventing fields
+  ---
+  duration_ms: 3.419694
+  type: 'test'
+  ...
+# Subtest: host queue reviews name the candidate and never invent a target
+ok 43 - host queue reviews name the candidate and never invent a target
+  ---
+  duration_ms: 2.846169
+  type: 'test'
+  ...
+# Subtest: the local store is labelled as unledgered and stays migratable
+ok 44 - the local store is labelled as unledgered and stays migratable
+  ---
+  duration_ms: 2.741283
+  type: 'test'
+  ...
+# Subtest: the history timeline keeps versions ordered and diffs them honestly
+ok 45 - the history timeline keeps versions ordered and diffs them honestly
+  ---
+  duration_ms: 3.556057
+  type: 'test'
+  ...
+# Subtest: the Git trail keeps commit facts and tolerates missing ones
+ok 46 - the Git trail keeps commit facts and tolerates missing ones
+  ---
+  duration_ms: 3.367727
+  type: 'test'
+  ...
+# Subtest: a candidate origin is named in words, or left absent
+ok 47 - a candidate origin is named in words, or left absent
+  ---
+  duration_ms: 2.923325
+  type: 'test'
+  ...
+# Subtest: a formal memory describes its origin on the row, without inventing one
+ok 48 - a formal memory describes its origin on the row, without inventing one
+  ---
+  duration_ms: 4.816655
+  type: 'test'
+  ...
+# Subtest: a classified candidate says whether it is new, identical or conflicting
+ok 49 - a classified candidate says whether it is new, identical or conflicting
+  ---
+  duration_ms: 2.722214
+  type: 'test'
+  ...
+# Subtest: the policy decision is named honestly, including "off"
+ok 50 - the policy decision is named honestly, including "off"
+  ---
+  duration_ms: 2.938848
+  type: 'test'
+  ...
+# Subtest: an objection goes to the runtime routes, never through the writer
+ok 51 - an objection goes to the runtime routes, never through the writer
+  ---
+  duration_ms: 4.00127
+  type: 'test'
+  ...
+# Subtest: the objection words exist in both dictionaries
+ok 52 - the objection words exist in both dictionaries
+  ---
+  duration_ms: 3.479492
+  type: 'test'
+  ...
+# Subtest: correction kinds are named, and an unknown kind is not translated
+ok 53 - correction kinds are named, and an unknown kind is not translated
+  ---
+  duration_ms: 3.684428
+  type: 'test'
+  ...
+# Subtest: the settings switches travel as booleans and nothing else
+ok 54 - the settings switches travel as booleans and nothing else
+  ---
+  duration_ms: 3.757117
+  type: 'test'
+  ...
+# Subtest: candidate statuses are named, and the queue action follows the Host flag
+ok 55 - candidate statuses are named, and the queue action follows the Host flag
+  ---
+  duration_ms: 3.858637
+  type: 'test'
+  ...
+# Subtest: proposal rows carry the ledger version the user must confirm against
+ok 56 - proposal rows carry the ledger version the user must confirm against
+  ---
+  duration_ms: 3.735164
+  type: 'test'
+  ...
+# Subtest: proposal decisions send the proposal id, the action, and only a real base change id
+ok 57 - proposal decisions send the proposal id, the action, and only a real base change id
+  ---
+  duration_ms: 3.74582
+  type: 'test'
+  ...
+# Subtest: a new wording asks the Host to clear the review objection it answers
+ok 58 - a new wording asks the Host to clear the review objection it answers
+  ---
+  duration_ms: 3.769314
+  type: 'test'
+  ...
+# Subtest: the ledger row keeps the tags and entities the ledger stored
+ok 59 - the ledger row keeps the tags and entities the ledger stored
+  ---
+  duration_ms: 4.167408
+  type: 'test'
+  ...
+# Subtest: a tag or entity can be found by typing it
+ok 60 - a tag or entity can be found by typing it
+  ---
+  duration_ms: 6.291426
+  type: 'test'
+  ...
+# Subtest: a change row keeps its before and after states without inventing them
+ok 61 - a change row keeps its before and after states without inventing them
+  ---
+  duration_ms: 4.105565
+  type: 'test'
+  ...
+# Subtest: the page styles cover focus, status, loading, overflow and responsive rules
+ok 62 - the page styles cover focus, status, loading, overflow and responsive rules
+  ---
+  duration_ms: 72.773039
+  type: 'test'
+  ...
+# Subtest: the loading state renders a skeleton and never fabricates memory rows
+ok 63 - the loading state renders a skeleton and never fabricates memory rows
+  ---
+  duration_ms: 9.659898
+  type: 'test'
+  ...
+# Subtest: the header marks one primary action and disables the refresh while loading
+ok 64 - the header marks one primary action and disables the refresh while loading
+  ---
+  duration_ms: 8.075629
+  type: 'test'
+  ...
+# Subtest: the status line pairs its text with a decorative dot and a machine-readable state
+ok 65 - the status line pairs its text with a decorative dot and a machine-readable state
+  ---
+  duration_ms: 7.369638
+  type: 'test'
+  ...
+# Subtest: the plugin hard-depends only on layout services and registers its own panel
+ok 66 - the plugin hard-depends only on layout services and registers its own panel
+  ---
+  duration_ms: 76.743362
+  type: 'test'
+  ...
+# Subtest: tool activity is grouped separately from the readable conversation
+ok 67 - tool activity is grouped separately from the readable conversation
+  ---
+  duration_ms: 8.393082
+  type: 'test'
+  ...
+# Subtest: message formatting renders markdown safely
+ok 68 - message formatting renders markdown safely
+  ---
+  duration_ms: 11.084831
+  type: 'test'
+  ...
+# Subtest: only a completed turn can create a local candidate
+ok 69 - only a completed turn can create a local candidate
+  ---
+  duration_ms: 4.998776
+  type: 'test'
+  ...
+# Subtest: accepting an ADD creates version 1 and removes the candidate
+ok 70 - accepting an ADD creates version 1 and removes the candidate
+  ---
+  duration_ms: 5.047829
+  type: 'test'
+  ...
+# Subtest: accepting an UPDATE supersedes the old version and keeps the memory id
+ok 71 - accepting an UPDATE supersedes the old version and keeps the memory id
+  ---
+  duration_ms: 3.951626
+  type: 'test'
+  ...
+# Subtest: rejecting removes the candidate and leaves formal memory untouched
+ok 72 - rejecting removes the candidate and leaves formal memory untouched
+  ---
+  duration_ms: 4.18241
+  type: 'test'
+  ...
+# Subtest: merging into a chosen memory updates that memory even when the text differs
+ok 73 - merging into a chosen memory updates that memory even when the text differs
+  ---
+  duration_ms: 4.107849
+  type: 'test'
+  ...
+# Subtest: a stale base version is refused instead of overwriting a newer memory
+ok 74 - a stale base version is refused instead of overwriting a newer memory
+  ---
+  duration_ms: 4.348257
+  type: 'test'
+  ...
+# Subtest: the review view decides accept availability and base version from the chosen target
+ok 75 - the review view decides accept availability and base version from the chosen target
+  ---
+  duration_ms: 4.74631
+  type: 'test'
+  ...
+# Subtest: session history loading stops at the oldest page and tolerates a read-only reference
+ok 76 - session history loading stops at the oldest page and tolerates a read-only reference
+  ---
+  duration_ms: 6.397028
+  type: 'test'
+  ...
+# Subtest: memory export and import round-trips without duplicating records
+ok 77 - memory export and import round-trips without duplicating records
+  ---
+  duration_ms: 3.134598
+  type: 'test'
+  ...
+# Subtest: a merge draft keeps the original text and skips duplication
+ok 78 - a merge draft keeps the original text and skips duplication
+  ---
+  duration_ms: 3.028351
+  type: 'test'
+  ...
+# Subtest: merging concatenates by default and keeps the original version in history
+ok 79 - merging concatenates by default and keeps the original version in history
+  ---
+  duration_ms: 3.356991
+  type: 'test'
+  ...
+# Subtest: a formal memory can be edited after acceptance and keeps the old version
+ok 80 - a formal memory can be edited after acceptance and keeps the old version
+  ---
+  duration_ms: 4.282318
+  type: 'test'
+  ...
+# Subtest: the host client reads state and normalises a partial answer
+ok 81 - the host client reads state and normalises a partial answer
+  ---
+  duration_ms: 5.43068
+  type: 'test'
+  ...
+# Subtest: the host client learns the write token from state and presents it on every write
+ok 82 - the host client learns the write token from state and presents it on every write
+  ---
+  duration_ms: 5.703596
+  type: 'test'
+  ...
+# Subtest: the host client names every way the Host can be unreachable
+ok 83 - the host client names every way the Host can be unreachable
+  ---
+  duration_ms: 5.561535
+  type: 'test'
+  ...
+# Subtest: the host line explains all three connection states
+ok 84 - the host line explains all three connection states
+  ---
+  duration_ms: 4.350159
+  type: 'test'
+  ...
+# Subtest: migrate sends the local store to the relative route and returns the summary
+ok 85 - migrate sends the local store to the relative route and returns the summary
+  ---
+  duration_ms: 4.388407
+  type: 'test'
+  ...
+# Subtest: migrate refuses a missing store instead of sending an empty document
+ok 86 - migrate refuses a missing store instead of sending an empty document
+  ---
+  duration_ms: 4.340264
+  type: 'test'
+  ...
+# Subtest: the migration summary counts every outcome and names the skip reasons
+ok 87 - the migration summary counts every outcome and names the skip reasons
+  ---
+  duration_ms: 4.375698
+  type: 'test'
+  ...
+# Subtest: the ledger view marks status without rewriting the memory text
+ok 88 - the ledger view marks status without rewriting the memory text
+  ---
+  duration_ms: 3.858027
+  type: 'test'
+  ...
+# Subtest: the ledger view tolerates junk and bounds its length
+ok 89 - the ledger view tolerates junk and bounds its length
+  ---
+  duration_ms: 4.496157
+  type: 'test'
+  ...
+# Subtest: omitting constraints keeps the previous behaviour exactly
+ok 90 - omitting constraints keeps the previous behaviour exactly
+  ---
+  duration_ms: 11.040926
+  type: 'test'
+  ...
+# Subtest: a constraint is chosen even when the query shares no words with it
+ok 91 - a constraint is chosen even when the query shares no words with it
+  ---
+  duration_ms: 0.794874
+  type: 'test'
+  ...
+# Subtest: an invalid or retracted or expired constraint never enters the result
+ok 92 - an invalid or retracted or expired constraint never enters the result
+  ---
+  duration_ms: 0.535328
+  type: 'test'
+  ...
+# Subtest: the constraint pool stops at its own budget instead of borrowing
+ok 93 - the constraint pool stops at its own budget instead of borrowing
+  ---
+  duration_ms: 0.975683
+  type: 'test'
+  ...
+# Subtest: the constraint item count is capped independently of the ordinary limit
+ok 94 - the constraint item count is capped independently of the ordinary limit
+  ---
+  duration_ms: 4.715834
+  type: 'test'
+  ...
+# Subtest: a digest longer than the per-item cap is refused, never truncated
+ok 95 - a digest longer than the per-item cap is refused, never truncated
+  ---
+  duration_ms: 5.333575
+  type: 'test'
+  ...
+# Subtest: an empty digest is refused rather than injected as nothing
+ok 96 - an empty digest is refused rather than injected as nothing
+  ---
+  duration_ms: 0.351975
+  type: 'test'
+  ...
+# Subtest: both pools obey the total budget together
+ok 97 - both pools obey the total budget together
+  ---
+  duration_ms: 3.490159
+  type: 'test'
+  ...
+# Subtest: constraint usage is subtracted before the ordinary pool spends
+ok 98 - constraint usage is subtracted before the ordinary pool spends
+  ---
+  duration_ms: 8.04333
+  type: 'test'
+  ...
+# Subtest: a long ordinary memory is still clipped, not dropped
+ok 99 - a long ordinary memory is still clipped, not dropped
+  ---
+  duration_ms: 11.559689
+  type: 'test'
+  ...
+# Subtest: the default constraint pool is what the constants say
+ok 100 - the default constraint pool is what the constants say
+  ---
+  duration_ms: 3.812999
+  type: 'test'
+  ...
+# Subtest: the fingerprint ignores formatting noise only
+ok 101 - the fingerprint ignores formatting noise only
+  ---
+  duration_ms: 1.936735
+  type: 'test'
+  ...
+# Subtest: the same content always produces the same full fingerprint
+ok 102 - the same content always produces the same full fingerprint
+  ---
+  duration_ms: 2.028327
+  type: 'test'
+  ...
+# Subtest: a missing configuration file means the documented defaults
+ok 103 - a missing configuration file means the documented defaults
+  ---
+  duration_ms: 68.982737
+  type: 'test'
+  ...
+# Subtest: a corrupt configuration file is reported, not thrown
+ok 104 - a corrupt configuration file is reported, not thrown
+  ---
+  duration_ms: 19.506306
+  type: 'test'
+  ...
+# Subtest: out-of-range values fall back with a named reason each
+ok 105 - out-of-range values fall back with a named reason each
+  ---
+  duration_ms: 0.291004
+  type: 'test'
+  ...
+# Subtest: a usable configuration is parsed without fallbacks
+ok 106 - a usable configuration is parsed without fallbacks
+  ---
+  duration_ms: 2.946078
+  type: 'test'
+  ...
+# Subtest: a malformed item is dropped with a reason instead of breaking the file
+ok 107 - a malformed item is dropped with a reason instead of breaking the file
+  ---
+  duration_ms: 0.270913
+  type: 'test'
+  ...
+# Subtest: a verifiable constraint is usable
+ok 108 - a verifiable constraint is usable
+  ---
+  duration_ms: 4.083843
+  type: 'test'
+  ...
+# Subtest: every rejection has a name
+ok 109 - every rejection has a name
+  ---
+  duration_ms: 2.153288
+  type: 'test'
+  ...
+# Subtest: a condensed summary keeps every sentence that carries a rule
+ok 110 - a condensed summary keeps every sentence that carries a rule
+  ---
+  duration_ms: 1.850186
+  type: 'test'
+  ...
+# Subtest: a sentence with no protective marker is the one that gets dropped
+ok 111 - a sentence with no protective marker is the one that gets dropped
+  ---
+  duration_ms: 0.390942
+  type: 'test'
+  ...
+# Subtest: a protected sentence that cannot fit is refused, never truncated
+ok 112 - a protected sentence that cannot fit is refused, never truncated
+  ---
+  duration_ms: 0.227448
+  type: 'test'
+  ...
+# Subtest: an empty memory cannot be condensed into a summary
+ok 113 - an empty memory cannot be condensed into a summary
+  ---
+  duration_ms: 0.205927
+  type: 'test'
+  ...
+# Subtest: protective marking is visible for each rule kind
+ok 114 - protective marking is visible for each rule kind
+  ---
+  duration_ms: 0.124886
+  type: 'test'
+  ...
+# Subtest: a condensed summary is itself a valid short digest
+ok 115 - a condensed summary is itself a valid short digest
+  ---
+  duration_ms: 0.282851
+  type: 'test'
+  ...
+# Subtest: only a correction aimed at a memory counts as one
+ok 116 - only a correction aimed at a memory counts as one
+  ---
+  duration_ms: 4.779629
+  type: 'test'
+  ...
+# Subtest: an unambiguous lexical target becomes an objection
+ok 117 - an unambiguous lexical target becomes an objection
+  ---
+  duration_ms: 1.005338
+  type: 'test'
+  ...
+# Subtest: an ambiguous or missing target is never guessed
+ok 118 - an ambiguous or missing target is never guessed
+  ---
+  duration_ms: 0.755485
+  type: 'test'
+  ...
+# Subtest: an already objected memory is not objected to twice
+ok 119 - an already objected memory is not objected to twice
+  ---
+  duration_ms: 0.351804
+  type: 'test'
+  ...
+# Subtest: recording the objection suppresses the memory at once
+ok 120 - recording the objection suppresses the memory at once
+  ---
+  duration_ms: 28.066627
+  type: 'test'
+  ...
+# Subtest: a natural-language review objection says no replacement exists
+ok 121 - a natural-language review objection says no replacement exists
+  ---
+  duration_ms: 25.914411
+  type: 'test'
+  ...
+# Subtest: a storage failure is reported, never claimed as done
+ok 122 - a storage failure is reported, never claimed as done
+  ---
+  duration_ms: 0.629017
+  type: 'test'
+  ...
+# Subtest: a duplicate objection is the same outcome as success
+ok 123 - a duplicate objection is the same outcome as success
+  ---
+  duration_ms: 0.347948
+  type: 'test'
+  ...
+# Subtest: the correction vocabulary is the one §10.1 names
+ok 124 - the correction vocabulary is the one §10.1 names
+  ---
+  duration_ms: 6.353954
+  type: 'test'
+  ...
+# Subtest: an unknown kind is not accepted as a correction
+ok 125 - an unknown kind is not accepted as a correction
+  ---
+  duration_ms: 0.284453
+  type: 'test'
+  ...
+# Subtest: review-only kinds are the ones that ask for a re-check, not a stop
+ok 126 - review-only kinds are the ones that ask for a re-check, not a stop
+  ---
+  duration_ms: 0.29542
+  type: 'test'
+  ...
+# Subtest: the diagnostic HTTP probe reports the constraint, log and flush stages
+ok 127 - the diagnostic HTTP probe reports the constraint, log and flush stages
+  ---
+  duration_ms: 4.737816
+  type: 'test'
+  ...
+# Subtest: the diagnostic snapshot omits memory bodies and legacy candidate samples
+ok 128 - the diagnostic snapshot omits memory bodies and legacy candidate samples
+  ---
+  duration_ms: 0.547745
+  type: 'test'
+  ...
+# Subtest: the route table stays exact-match and distinct
+ok 129 - the route table stays exact-match and distinct
+  ---
+  duration_ms: 0.185096
+  type: 'test'
+  ...
+# Subtest: a name the ledger already holds is inherited by the sentence that mentions it
+ok 130 - a name the ledger already holds is inherited by the sentence that mentions it
+  ---
+  duration_ms: 2.651659
+  type: 'test'
+  ...
+# Subtest: nothing is invented and nothing short is matched
+ok 131 - nothing is invented and nothing short is matched
+  ---
+  duration_ms: 0.215752
+  type: 'test'
+  ...
+# Subtest: only active memories contribute, and duplicates collapse
+ok 132 - only active memories contribute, and duplicates collapse
+  ---
+  duration_ms: 0.146969
+  type: 'test'
+  ...
+# Subtest: the inherited list stays bounded
+ok 133 - the inherited list stays bounded
+  ---
+  duration_ms: 7.038584
+  type: 'test'
+  ...
+# Subtest: the evaluation set is well formed
+ok 134 - the evaluation set is well formed
+  ---
+  duration_ms: 1.253387
+  type: 'test'
+  ...
+# Subtest: the harness arithmetic is count-based and honest about empty denominators
+ok 135 - the harness arithmetic is count-based and honest about empty denominators
+  ---
+  duration_ms: 1.688926
+  type: 'test'
+  ...
+# Subtest: the extractor makes no false positives and misses only the documented English gap
+ok 136 - the extractor makes no false positives and misses only the documented English gap
+  ---
+  duration_ms: 4.312824
+  type: 'test'
+  ...
+# Subtest: sentences split on terminal punctuation and keep the words
+ok 137 - sentences split on terminal punctuation and keep the words
+  ---
+  duration_ms: 2.624159
+  type: 'test'
+  ...
+# Subtest: a plain preference becomes a candidate with its evidence
+ok 138 - a plain preference becomes a candidate with its evidence
+  ---
+  duration_ms: 1.860131
+  type: 'test'
+  ...
+# Subtest: an explicit memory instruction outranks a passing preference
+ok 139 - an explicit memory instruction outranks a passing preference
+  ---
+  duration_ms: 0.720113
+  type: 'test'
+  ...
+# Subtest: a question never becomes a candidate
+ok 140 - a question never becomes a candidate
+  ---
+  duration_ms: 0.21485
+  type: 'test'
+  ...
+# Subtest: a hypothetical never becomes a candidate
+ok 141 - a hypothetical never becomes a candidate
+  ---
+  duration_ms: 0.211565
+  type: 'test'
+  ...
+# Subtest: uncertainty lowers confidence without inventing certainty
+ok 142 - uncertainty lowers confidence without inventing certainty
+  ---
+  duration_ms: 0.305385
+  type: 'test'
+  ...
+# Subtest: an emphatic instruction gains confidence but stays bounded
+ok 143 - an emphatic instruction gains confidence but stays bounded
+  ---
+  duration_ms: 0.2951
+  type: 'test'
+  ...
+# Subtest: a repeated sentence is reported once
+ok 144 - a repeated sentence is reported once
+  ---
+  duration_ms: 0.236352
+  type: 'test'
+  ...
+# Subtest: a turn never yields more than the cap
+ok 145 - a turn never yields more than the cap
+  ---
+  duration_ms: 0.427757
+  type: 'test'
+  ...
+# Subtest: chat that says nothing durable yields nothing
+ok 146 - chat that says nothing durable yields nothing
+  ---
+  duration_ms: 0.326296
+  type: 'test'
+  ...
+# Subtest: an over-long sentence is refused rather than truncated
+ok 147 - an over-long sentence is refused rather than truncated
+  ---
+  duration_ms: 0.253888
+  type: 'test'
+  ...
+# Subtest: a negative style preference is a preference, found by the eval set
+ok 148 - a negative style preference is a preference, found by the eval set
+  ---
+  duration_ms: 0.173108
+  type: 'test'
+  ...
+# Subtest: English sentences are extracted with the same rules and shape
+ok 149 - English sentences are extracted with the same rules and shape
+  ---
+  duration_ms: 2.406084
+  type: 'test'
+  ...
+# Subtest: English questions, hypotheticals and uncertainty do not become memories
+ok 150 - English questions, hypotheticals and uncertainty do not become memories
+  ---
+  duration_ms: 0.396341
+  type: 'test'
+  ...
+# Subtest: the matcher is case-insensitive because the rebuilt regex keeps its flags
+ok 151 - the matcher is case-insensitive because the rebuilt regex keeps its flags
+  ---
+  duration_ms: 0.621005
+  type: 'test'
+  ...
+# Subtest: a loopback browser-ish request gets JSON over a real socket
+ok 152 - a loopback browser-ish request gets JSON over a real socket
+  ---
+  duration_ms: 22.723327
+  type: 'test'
+  ...
+# Subtest: a foreign Host header is refused over a real socket
+ok 153 - a foreign Host header is refused over a real socket
+  ---
+  duration_ms: 4.878536
+  type: 'test'
+  ...
+# Subtest: a cross-site request is refused, and an unknown path stays 404
+ok 154 - a cross-site request is refused, and an unknown path stays 404
+  ---
+  duration_ms: 5.144683
+  type: 'test'
+  ...
+# Subtest: wrong methods are rejected with JSON rather than a crash
+ok 155 - wrong methods are rejected with JSON rather than a crash
+  ---
+  duration_ms: 4.3105
+  type: 'test'
+  ...
+# Subtest: the memory routes answer over a real socket, with the fence intact
+ok 156 - the memory routes answer over a real socket, with the fence intact
+  ---
+  duration_ms: 138.994228
+  type: 'test'
+  ...
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: boom
+# [dsh-memory] registration failed: invalid definition
+# [dsh-memory] registration failed: invalid definition
+# [dsh-memory] registration failed: invalid definition
+# [dsh-memory] registration failed: invalid definition
+# Subtest: the Host half exposes the ping probe plus the memory routes
+ok 157 - the Host half exposes the ping probe plus the memory routes
+  ---
+  duration_ms: 1.773312
+  type: 'test'
+  ...
+# Subtest: building the route list touches no disk
+ok 158 - building the route list touches no disk
+  ---
+  duration_ms: 0.419695
+  type: 'test'
+  ...
+# Subtest: a loopback request with a loopback Host header gets a JSON answer
+ok 159 - a loopback request with a loopback Host header gets a JSON answer
+  ---
+  duration_ms: 2.507836
+  type: 'test'
+  ...
+# Subtest: a same-origin browser Origin passes
+ok 160 - a same-origin browser Origin passes
+  ---
+  duration_ms: 0.250063
+  type: 'test'
+  ...
+# Subtest: non-loopback sockets, hosts, cross-site and foreign origins are refused
+ok 161 - non-loopback sockets, hosts, cross-site and foreign origins are refused
+  ---
+  duration_ms: 0.312435
+  type: 'test'
+  ...
+# Subtest: the fence only accepts get and head
+ok 162 - the fence only accepts get and head
+  ---
+  duration_ms: 0.30176
+  type: 'test'
+  ...
+# Subtest: the request fence recognises loopback shapes only
+ok 163 - the request fence recognises loopback shapes only
+  ---
+  duration_ms: 0.163533
+  type: 'test'
+  ...
+# Subtest: the runtime probe answers sqlite and trigram fts5 in one cached call
+ok 164 - the runtime probe answers sqlite and trigram fts5 in one cached call
+  ---
+  duration_ms: 0.136964
+  type: 'test'
+  ...
+# Subtest: the ping tool is a well-formed read-only tool definition
+ok 165 - the ping tool is a well-formed read-only tool definition
+  ---
+  duration_ms: 0.494246
+  type: 'test'
+  ...
+# Subtest: apply registers every route and the four flat tools through the documented service access
+ok 166 - apply registers every route and the four flat tools through the documented service access
+  ---
+  duration_ms: 3.358302
+  type: 'test'
+  ...
+# Subtest: apply also works when services arrive as context properties
+ok 167 - apply also works when services arrive as context properties
+  ---
+  duration_ms: 0.599993
+  type: 'test'
+  ...
+# Subtest: apply never throws and registers the route once a web server exists
+ok 168 - apply never throws and registers the route once a web server exists
+  ---
+  duration_ms: 5.172876
+  type: 'test'
+  ...
+# Subtest: one broken registration does not disable the others
+ok 169 - one broken registration does not disable the others
+  ---
+  duration_ms: 0.683057
+  type: 'test'
+  ...
+# Subtest: the ping tool schema stays inside the documented schema node shape
+ok 170 - the ping tool schema stays inside the documented schema node shape
+  ---
+  duration_ms: 0.098567
+  type: 'test'
+  ...
+# Subtest: startup registers an empty, uninterpolated prompt context and disposes it on unload
+ok 171 - startup registers an empty, uninterpolated prompt context and disposes it on unload
+  ---
+  duration_ms: 0.5238
+  type: 'test'
+  ...
+# Subtest: state answers an empty ledger and refuses untrusted callers
+ok 172 - state answers an empty ledger and refuses untrusted callers
+  ---
+  duration_ms: 147.36716
+  type: 'test'
+  ...
+# Subtest: the write fence still refuses cross-site callers, and requires the session write token
+ok 173 - the write fence still refuses cross-site callers, and requires the session write token
+  ---
+  duration_ms: 324.387153
+  type: 'test'
+  ...
+# Subtest: trace switch shares the app write token and rejects non-boolean control values
+ok 174 - trace switch shares the app write token and rejects non-boolean control values
+  ---
+  duration_ms: 6.280023
+  type: 'test'
+  ...
+# Subtest: candidate and objection routes reject credential-bearing bodies before persistence
+ok 175 - candidate and objection routes reject credential-bearing bodies before persistence
+  ---
+  duration_ms: 264.798548
+  type: 'test'
+  ...
+# Subtest: a mutation needs JSON and evidence
+ok 176 - a mutation needs JSON and evidence
+  ---
+  duration_ms: 3.725898
+  type: 'test'
+  ...
+# Subtest: adding with an explicit source ref commits and shows up in state
+ok 177 - adding with an explicit source ref commits and shows up in state
+  ---
+  duration_ms: 294.98476
+  type: 'test'
+  ...
+# Subtest: a turn is turned into a real event seq through sessionQuery
+ok 178 - a turn is turned into a real event seq through sessionQuery
+  ---
+  duration_ms: 248.475706
+  type: 'test'
+  ...
+# Subtest: a stale edit is refused with 409 and an unknown memory with 404
+ok 179 - a stale edit is refused with 409 and an unknown memory with 404
+  ---
+  duration_ms: 374.295871
+  type: 'test'
+  ...
+# Subtest: migration imports what it can prove and reports what it cannot
+ok 180 - migration imports what it can prove and reports what it cannot
+  ---
+  duration_ms: 241.182413
+  type: 'test'
+  ...
+# Subtest: a candidate is queued, then accepted into the ledger with its own evidence
+ok 181 - a candidate is queued, then accepted into the ledger with its own evidence
+  ---
+  duration_ms: 197.466116
+  type: 'test'
+  ...
+# Subtest: review refuses what it cannot do instead of guessing
+ok 182 - review refuses what it cannot do instead of guessing
+  ---
+  duration_ms: 71.835217
+  type: 'test'
+  ...
+# Subtest: an unreadable session is a refusal, not an internal error
+ok 183 - an unreadable session is a refusal, not an internal error
+  ---
+  duration_ms: 66.080933
+  type: 'test'
+  ...
+# Subtest: invalid bodies, wrong methods and retraction behave
+ok 184 - invalid bodies, wrong methods and retraction behave
+  ---
+  duration_ms: 340.344616
+  type: 'test'
+  ...
+# Subtest: history returns the version timeline oldest first and refuses the rest
+ok 185 - history returns the version timeline oldest first and refuses the rest
+  ---
+  duration_ms: 288.975246
+  type: 'test'
+  ...
+# Subtest: changes lists recent ledger commits newest first and validates its limit
+ok 186 - changes lists recent ledger commits newest first and validates its limit
+  ---
+  duration_ms: 302.853714
+  type: 'test'
+  ...
+# Subtest: the queue says whether a candidate is new, identical or conflicting
+ok 187 - the queue says whether a candidate is new, identical or conflicting
+  ---
+  duration_ms: 158.749069
+  type: 'test'
+  ...
+# Subtest: an extracted instruction is stored and accepted as a constraint
+ok 188 - an extracted instruction is stored and accepted as a constraint
+  ---
+  duration_ms: 150.459774
+  type: 'test'
+  ...
+# Subtest: a candidate the ledger cannot store is refused at the queue, not later
+ok 189 - a candidate the ledger cannot store is refused at the queue, not later
+  ---
+  duration_ms: 54.97605
+  type: 'test'
+  ...
+# Subtest: an objection suppresses a memory without touching the ledger
+ok 190 - an objection suppresses a memory without touching the ledger
+  ---
+  duration_ms: 190.154729
+  type: 'test'
+  ...
+# Subtest: the objection routes speak the correction vocabulary
+ok 191 - the objection routes speak the correction vocabulary
+  ---
+  duration_ms: 197.692004
+  type: 'test'
+  ...
+# Subtest: the settings route reports, changes and validates the automatic-memory switches
+ok 192 - the settings route reports, changes and validates the automatic-memory switches
+  ---
+  duration_ms: 4.00267
+  type: 'test'
+  ...
+# Subtest: the candidate policy follows the switches the user saved
+ok 193 - the candidate policy follows the switches the user saved
+  ---
+  duration_ms: 62.765652
+  type: 'test'
+  ...
+# Subtest: the queue carries the §7.2 status and whether it still needs a decision
+ok 194 - the queue carries the §7.2 status and whether it still needs a decision
+  ---
+  duration_ms: 139.843055
+  type: 'test'
+  ...
+# Subtest: a proposal is listed, and only the user can accept it
+ok 195 - a proposal is listed, and only the user can accept it
+  ---
+  duration_ms: 246.830953
+  type: 'test'
+  ...
+# Subtest: a rejected proposal touches nothing, and retract proposals go through the writer
+ok 196 - a rejected proposal touches nothing, and retract proposals go through the writer
+  ---
+  duration_ms: 354.486474
+  type: 'test'
+  ...
+# Subtest: every advertised route name has a handler, so a name can never be a promise
+ok 197 - every advertised route name has a handler, so a name can never be a promise
+  ---
+  duration_ms: 0.873602
+  type: 'test'
+  ...
+# Subtest: a write whose evidence cannot be found in the log is refused, not stored
+ok 198 - a write whose evidence cannot be found in the log is refused, not stored
+  ---
+  duration_ms: 160.726695
+  type: 'test'
+  ...
+# Subtest: objections tell the reader which memories are waiting for a review
+ok 199 - objections tell the reader which memories are waiting for a review
+  ---
+  duration_ms: 166.952316
+  type: 'test'
+  ...
+# Subtest: a verdict objection is not treated as a narrowing request
+ok 200 - a verdict objection is not treated as a narrowing request
+  ---
+  duration_ms: 131.859886
+  type: 'test'
+  ...
+# Subtest: a corrected wording ends the objection it answers, in the same write
+ok 201 - a corrected wording ends the objection it answers, in the same write
+  ---
+  duration_ms: 457.356648
+  type: 'test'
+  ...
+# Subtest: the add route carries tags and entities, and refuses a malformed list
+ok 202 - the add route carries tags and entities, and refuses a malformed list
+  ---
+  duration_ms: 123.952396
+  type: 'test'
+  ...
+# Subtest: an accepted candidate writes the entities it inherited
+ok 203 - an accepted candidate writes the entities it inherited
+  ---
+  duration_ms: 134.399003
+  type: 'test'
+  ...
+# Subtest: the changes route answers with before and after for each change
+ok 204 - the changes route answers with before and after for each change
+  ---
+  duration_ms: 303.811299
+  type: 'test'
+  ...
+# Subtest: the dedupe key covers session, turn, snapshot, memory set and final text
+ok 205 - the dedupe key covers session, turn, snapshot, memory set and final text
+  ---
+  duration_ms: 1.418053
+  type: 'test'
+  ...
+# Subtest: the key ignores memory order but the record keeps a sorted set
+ok 206 - the key ignores memory order but the record keeps a sorted set
+  ---
+  duration_ms: 1.399635
+  type: 'test'
+  ...
+# Subtest: the text digest is the SHA-256 of exactly the returned text
+ok 207 - the text digest is the SHA-256 of exactly the returned text
+  ---
+  duration_ms: 0.289531
+  type: 'test'
+  ...
+# Subtest: two calls in one step produce one logical record but keep both counts
+ok 208 - two calls in one step produce one logical record but keep both counts
+  ---
+  duration_ms: 0.225716
+  type: 'test'
+  ...
+# Subtest: a different turn or snapshot is never merged silently
+ok 209 - a different turn or snapshot is never merged silently
+  ---
+  duration_ms: 0.280948
+  type: 'test'
+  ...
+# Subtest: the merge scope is declared, not implied by a hash
+ok 210 - the merge scope is declared, not implied by a hash
+  ---
+  duration_ms: 0.230934
+  type: 'test'
+  ...
+# Subtest: confirmed stays null without a host receipt
+ok 211 - confirmed stays null without a host receipt
+  ---
+  duration_ms: 0.378503
+  type: 'test'
+  ...
+# Subtest: an empty text is counted as a call but never recorded as an injection
+ok 212 - an empty text is counted as a call but never recorded as an injection
+  ---
+  duration_ms: 0.124345
+  type: 'test'
+  ...
+# Subtest: missing identifiers degrade instead of throwing
+ok 213 - missing identifiers degrade instead of throwing
+  ---
+  duration_ms: 0.234239
+  type: 'test'
+  ...
+# Subtest: records carry first and last timestamps for repeated calls
+ok 214 - records carry first and last timestamps for repeated calls
+  ---
+  duration_ms: 0.329521
+  type: 'test'
+  ...
+# Subtest: message text is read from every content shape without guessing
+ok 215 - message text is read from every content shape without guessing
+  ---
+  duration_ms: 1.515678
+  type: 'test'
+  ...
+# Subtest: only user messages become the query, and the query is bounded
+ok 216 - only user messages become the query, and the query is bounded
+  ---
+  duration_ms: 0.22125
+  type: 'test'
+  ...
+# Subtest: pinned memories survive an empty query and stay budget exempt
+ok 217 - pinned memories survive an empty query and stay budget exempt
+  ---
+  duration_ms: 7.164171
+  type: 'test'
+  ...
+# Subtest: a query steers selection but never resurrects an ineligible memory
+ok 218 - a query steers selection but never resurrects an ineligible memory
+  ---
+  duration_ms: 1.253778
+  type: 'test'
+  ...
+# Subtest: the snapshot is replaced on refresh, not merged
+ok 219 - the snapshot is replaced on refresh, not merged
+  ---
+  duration_ms: 0.905169
+  type: 'test'
+  ...
+# Subtest: an observed scope drives its own query
+ok 220 - an observed scope drives its own query
+  ---
+  duration_ms: 2.900521
+  type: 'test'
+  ...
+# Subtest: an unknown scope falls back to the latest observation and says so
+ok 221 - an unknown scope falls back to the latest observation and says so
+  ---
+  duration_ms: 0.518943
+  type: 'test'
+  ...
+# Subtest: with no observation at all the provider still offers pinned memories
+ok 222 - with no observation at all the provider still offers pinned memories
+  ---
+  duration_ms: 0.417992
+  type: 'test'
+  ...
+# Subtest: an empty store contributes no text at all
+ok 223 - an empty store contributes no text at all
+  ---
+  duration_ms: 0.256221
+  type: 'test'
+  ...
+# Subtest: observation never throws, even with a hostile payload
+ok 224 - observation never throws, even with a hostile payload
+  ---
+  duration_ms: 0.311414
+  type: 'test'
+  ...
+# Subtest: a service without state is refused at construction
+ok 225 - a service without state is refused at construction
+  ---
+  duration_ms: 0.417402
+  type: 'test'
+  ...
+# Subtest: with two sessions seen, an unknown scope drops the query instead of guessing
+ok 226 - with two sessions seen, an unknown scope drops the query instead of guessing
+  ---
+  duration_ms: 0.506394
+  type: 'test'
+  ...
+# Subtest: a scope carrying the session id matches that session, not the latest
+ok 227 - a scope carrying the session id matches that session, not the latest
+  ---
+  duration_ms: 0.7056
+  type: 'test'
+  ...
+# Subtest: the probe records what the step scope looked like, once
+ok 228 - the probe records what the step scope looked like, once
+  ---
+  duration_ms: 0.553474
+  type: 'test'
+  ...
+# Subtest: scopeShape never throws on hostile objects
+ok 229 - scopeShape never throws on hostile objects
+  ---
+  duration_ms: 0.236142
+  type: 'test'
+  ...
+# Subtest: an objected memory never reaches the prompt, and its siblings still do
+ok 230 - an objected memory never reaches the prompt, and its siblings still do
+  ---
+  duration_ms: 0.630739
+  type: 'test'
+  ...
+# Subtest: a service without a suppressed list keeps the old behaviour
+ok 231 - a service without a suppressed list keeps the old behaviour
+  ---
+  duration_ms: 14.813891
+  type: 'test'
+  ...
+# Subtest: a failing suppressed lookup keeps the previous filter instead of failing open
+ok 232 - a failing suppressed lookup keeps the previous filter instead of failing open
+  ---
+  duration_ms: 2.174039
+  type: 'test'
+  ...
+# Subtest: the constraint digest reaches the prompt and the cost is measured on the final text
+ok 233 - the constraint digest reaches the prompt and the cost is measured on the final text
+  ---
+  duration_ms: 9.767089
+  type: 'test'
+  ...
+# Subtest: the formatted header and numbering are inside the budget
+ok 234 - the formatted header and numbering are inside the budget
+  ---
+  duration_ms: 0.948573
+  type: 'test'
+  ...
+# Subtest: only core entries that survive the formatted prompt budget reserve handles
+ok 235 - only core entries that survive the formatted prompt budget reserve handles
+  ---
+  duration_ms: 10.690764
+  type: 'test'
+  ...
+# Subtest: two provider calls in one step keep one logical record and both counts
+ok 236 - two provider calls in one step keep one logical record and both counts
+  ---
+  duration_ms: 1.41638
+  type: 'test'
+  ...
+# Subtest: an empty store contributes no text and no record, but still counts the call
+ok 237 - an empty store contributes no text and no record, but still counts the call
+  ---
+  duration_ms: 0.356962
+  type: 'test'
+  ...
+# Subtest: confirmed stays null: the provider cannot prove delivery
+ok 238 - confirmed stays null: the provider cannot prove delivery
+  ---
+  duration_ms: 0.621255
+  type: 'test'
+  ...
+# Subtest: a new turn or a new snapshot produces a new identity
+ok 239 - a new turn or a new snapshot produces a new identity
+  ---
+  duration_ms: 0.94651
+  type: 'test'
+  ...
+# Subtest: queued records are handed out once and can be marked flushed
+ok 240 - queued records are handed out once and can be marked flushed
+  ---
+  duration_ms: 0.585342
+  type: 'test'
+  ...
+# Subtest: a new record carries the pool split and the per-entry decision
+ok 241 - a new record carries the pool split and the per-entry decision
+  ---
+  duration_ms: 1.068772
+  type: 'test'
+  ...
+# Subtest: the read-only route returns what was actually persisted
+ok 242 - the read-only route returns what was actually persisted
+  ---
+  duration_ms: 44.455098
+  type: 'test'
+  ...
+# Subtest: the route honours a limit and refuses a bad one
+ok 243 - the route honours a limit and refuses a bad one
+  ---
+  duration_ms: 26.073707
+  type: 'test'
+  ...
+# Subtest: the route refuses a write and an untrusted caller, and works with no query string
+ok 244 - the route refuses a write and an untrusted caller, and works with no query string
+  ---
+  duration_ms: 1.767322
+  type: 'test'
+  ...
+# Subtest: legacy records without the new fields are still readable
+ok 245 - legacy records without the new fields are still readable
+  ---
+  duration_ms: 9.348355
+  type: 'test'
+  ...
+# Subtest: standalone operations release the root, while open and close delimit an engine lease
+ok 246 - standalone operations release the root, while open and close delimit an engine lease
+  ---
+  duration_ms: 490.276336
+  type: 'test'
+  ...
+# Subtest: a fresh service creates the repository and reads an empty state
+ok 247 - a fresh service creates the repository and reads an empty state
+  ---
+  duration_ms: 94.048087
+  type: 'test'
+  ...
+# Subtest: adding a memory commits it and reports it as version one
+ok 248 - adding a memory commits it and reports it as version one
+  ---
+  duration_ms: 273.040221
+  type: 'test'
+  ...
+# Subtest: an update needs the current change id and produces version two
+ok 249 - an update needs the current change id and produces version two
+  ---
+  duration_ms: 457.278153
+  type: 'test'
+  ...
+# Subtest: a stale change id is refused instead of overwriting
+ok 250 - a stale change id is refused instead of overwriting
+  ---
+  duration_ms: 384.195754
+  type: 'test'
+  ...
+# Subtest: updating a missing memory maps to a 404
+ok 251 - updating a missing memory maps to a 404
+  ---
+  duration_ms: 78.29412
+  type: 'test'
+  ...
+# Subtest: a replayed idempotency key never writes twice
+ok 252 - a replayed idempotency key never writes twice
+  ---
+  duration_ms: 220.32017
+  type: 'test'
+  ...
+# Subtest: a memory without evidence is refused by the schema
+ok 253 - a memory without evidence is refused by the schema
+  ---
+  duration_ms: 65.893238
+  type: 'test'
+  ...
+# Subtest: retracting keeps the record but marks it withdrawn
+ok 254 - retracting keeps the record but marks it withdrawn
+  ---
+  duration_ms: 326.260572
+  type: 'test'
+  ...
+# Subtest: a formal memory says how it came to be
+ok 255 - a formal memory says how it came to be
+  ---
+  duration_ms: 213.58811
+  type: 'test'
+  ...
+# Subtest: the state row carries what retrieval needs to be safe
+ok 256 - the state row carries what retrieval needs to be safe
+  ---
+  duration_ms: 151.878087
+  type: 'test'
+  ...
+# Subtest: tags and entities reach the ledger instead of being dropped
+ok 257 - tags and entities reach the ledger instead of being dropped
+  ---
+  duration_ms: 387.492569
+  type: 'test'
+  ...
+# Subtest: the change list shows what each change did to the record
+ok 258 - the change list shows what each change did to the record
+  ---
+  duration_ms: 372.862111
+  type: 'test'
+  ...
+# Subtest: a change whose record cannot be read shows null, not a guess
+ok 259 - a change whose record cannot be read shows null, not a guess
+  ---
+  duration_ms: 158.401887
+  type: 'test'
+  ...
+# Subtest: each history version keeps the refs it was written with
+ok 260 - each history version keeps the refs it was written with
+  ---
+  duration_ms: 264.65401
+  type: 'test'
+  ...
+# Subtest: every ledger type passes through unchanged
+ok 261 - every ledger type passes through unchanged
+  ---
+  duration_ms: 1.24908
+  type: 'test'
+  ...
+# Subtest: a rule kind is mapped to the ledger type with the same meaning
+ok 262 - a rule kind is mapped to the ledger type with the same meaning
+  ---
+  duration_ms: 0.970286
+  type: 'test'
+  ...
+# Subtest: an unsupported or missing kind is refused instead of guessed
+ok 263 - an unsupported or missing kind is refused instead of guessed
+  ---
+  duration_ms: 0.182892
+  type: 'test'
+  ...
+# Subtest: model calls pass through unchanged and committed receipts use the engine retry key
+ok 264 - model calls pass through unchanged and committed receipts use the engine retry key
+  ---
+  duration_ms: 2.71921
+  type: 'test'
+  ...
+# Subtest: a private duplicate, an unchanged write, errors and a failed lookup leave no receipt
+ok 265 - a private duplicate, an unchanged write, errors and a failed lookup leave no receipt
+  ---
+  duration_ms: 1.10138
+  type: 'test'
+  ...
+# Subtest: trusted writes and undo return structured success or throw a mapped WriteGateError
+ok 266 - trusted writes and undo return structured success or throw a mapped WriteGateError
+  ---
+  duration_ms: 1.528126
+  type: 'test'
+  ...
+# Subtest: only active memories are planned, and each keeps a stable replay key
+ok 267 - only active memories are planned, and each keeps a stable replay key
+  ---
+  duration_ms: 2.37632
+  type: 'test'
+  ...
+# Subtest: unprovable evidence is reported instead of imported with a guess
+ok 268 - unprovable evidence is reported instead of imported with a guess
+  ---
+  duration_ms: 0.720553
+  type: 'test'
+  ...
+# Subtest: a memory already in the ledger is not duplicated
+ok 269 - a memory already in the ledger is not duplicated
+  ---
+  duration_ms: 0.285455
+  type: 'test'
+  ...
+# Subtest: a resolver that throws degrades to a reported skip
+ok 270 - a resolver that throws degrades to a reported skip
+  ---
+  duration_ms: 0.472755
+  type: 'test'
+  ...
+# Subtest: candidates are deferred with a count, not silently dropped
+ok 271 - candidates are deferred with a count, not silently dropped
+  ---
+  duration_ms: 0.250332
+  type: 'test'
+  ...
+# Subtest: migration writes real ledger commits and re-running replays instead of duplicating
+ok 272 - migration writes real ledger commits and re-running replays instead of duplicating
+  ---
+  duration_ms: 966.076873
+  type: 'test'
+  ...
+# Subtest: the legacy store reader tolerates missing, malformed and non-array values
+ok 273 - the legacy store reader tolerates missing, malformed and non-array values
+  ---
+  duration_ms: 0.555837
+  type: 'test'
+  ...
+# Subtest: a review objection never invents a replacement sentence
+ok 274 - a review objection never invents a replacement sentence
+  ---
+  duration_ms: 1.164515
+  type: 'test'
+  ...
+# Subtest: an objection that is a verdict is not a narrowing request at all
+ok 275 - an objection that is a verdict is not a narrowing request at all
+  ---
+  duration_ms: 0.22144
+  type: 'test'
+  ...
+# Subtest: a memory that cannot support a narrowing is named, not guessed at
+ok 276 - a memory that cannot support a narrowing is named, not guessed at
+  ---
+  duration_ms: 0.240378
+  type: 'test'
+  ...
+# Subtest: two memories on one topic become one persona line with sources
+ok 277 - two memories on one topic become one persona line with sources
+  ---
+  duration_ms: 2.753511
+  type: 'test'
+  ...
+# Subtest: one memory is not a pattern
+ok 278 - one memory is not a pattern
+  ---
+  duration_ms: 0.216112
+  type: 'test'
+  ...
+# Subtest: only the ledger types that describe the user count
+ok 279 - only the ledger types that describe the user count
+  ---
+  duration_ms: 0.173989
+  type: 'test'
+  ...
+# Subtest: an instruction stored as a constraint is part of the persona
+ok 280 - an instruction stored as a constraint is part of the persona
+  ---
+  duration_ms: 0.276531
+  type: 'test'
+  ...
+# Subtest: the rule kind instruction never appears in a ledger memory
+ok 281 - the rule kind instruction never appears in a ledger memory
+  ---
+  duration_ms: 0.149893
+  type: 'test'
+  ...
+# Subtest: retracted memories never reach the persona
+ok 282 - retracted memories never reach the persona
+  ---
+  duration_ms: 0.147499
+  type: 'test'
+  ...
+# Subtest: memories with no entity do not merge into one vague line
+ok 283 - memories with no entity do not merge into one vague line
+  ---
+  duration_ms: 0.142502
+  type: 'test'
+  ...
+# Subtest: a long headline is clipped instead of injected whole
+ok 284 - a long headline is clipped instead of injected whole
+  ---
+  duration_ms: 0.246587
+  type: 'test'
+  ...
+# Subtest: the persona version follows the ledger head
+ok 285 - the persona version follows the ledger head
+  ---
+  duration_ms: 0.203663
+  type: 'test'
+  ...
+# Subtest: hostile input yields an empty persona rather than an exception
+ok 286 - hostile input yields an empty persona rather than an exception
+  ---
+  duration_ms: 0.323041
+  type: 'test'
+  ...
+# Subtest: Phase 1 gate 1: dual-session adversarial replay, immutable handles and compensating undo
+ok 287 - Phase 1 gate 1: dual-session adversarial replay, immutable handles and compensating undo
+  ---
+  duration_ms: 1547.689431
+  type: 'test'
+  ...
+# Subtest: Phase 1 gate 2: private Git round-trip, full secret scan and local-only transport
+ok 288 - Phase 1 gate 2: private Git round-trip, full secret scan and local-only transport
+  ---
+  duration_ms: 1004.735681
+  type: 'test'
+  ...
+# Subtest: the policy answers only the five decisions §7.1 defines
+ok 289 - the policy answers only the five decisions §7.1 defines
+  ---
+  duration_ms: 2.152536
+  type: 'test'
+  ...
+# Subtest: missing evidence and an unknown type are rejected, not written
+ok 290 - missing evidence and an unknown type are rejected, not written
+  ---
+  duration_ms: 0.33571
+  type: 'test'
+  ...
+# Subtest: a duplicate or a conflict never reaches the writer
+ok 291 - a duplicate or a conflict never reaches the writer
+  ---
+  duration_ms: 0.233227
+  type: 'test'
+  ...
+# Subtest: sensitivity, low confidence and review-only types need the user
+ok 292 - sensitivity, low confidence and review-only types need the user
+  ---
+  duration_ms: 0.258355
+  type: 'test'
+  ...
+# Subtest: auto-accept is eligible but stays off until it is enabled
+ok 293 - auto-accept is eligible but stays off until it is enabled
+  ---
+  duration_ms: 0.215801
+  type: 'test'
+  ...
+# Subtest: the queue is annotated without changing its rows
+ok 294 - the queue is annotated without changing its rows
+  ---
+  duration_ms: 0.410782
+  type: 'test'
+  ...
+# Subtest: the user allow-list narrows which types may be auto-accepted
+ok 295 - the user allow-list narrows which types may be auto-accepted
+  ---
+  duration_ms: 0.304383
+  type: 'test'
+  ...
+# Subtest: the preparation script refuses anything that could be production data
+ok 296 - the preparation script refuses anything that could be production data
+  ---
+  duration_ms: 1.526704
+  type: 'test'
+  ...
+# Subtest: the preparation script produces a usable constraint whose digest matches the source
+ok 297 - the preparation script produces a usable constraint whose digest matches the source
+  ---
+  duration_ms: 455.852075
+  type: 'test'
+  ...
+# Subtest: running the script twice changes nothing
+ok 298 - running the script twice changes nothing
+  ---
+  duration_ms: 555.835374
+  type: 'test'
+  ...
+# Subtest: the fixture is marked as test data, not as a real memory
+ok 299 - the fixture is marked as test data, not as a real memory
+  ---
+  duration_ms: 302.500078
+  type: 'test'
+  ...
+# Subtest: a proposal is stored open, with evidence, and is not a memory
+ok 300 - a proposal is stored open, with evidence, and is not a memory
+  ---
+  duration_ms: 25.905012
+  type: 'test'
+  ...
+# Subtest: a proposal without evidence, content or target is refused
+ok 301 - a proposal without evidence, content or target is refused
+  ---
+  duration_ms: 30.149058
+  type: 'test'
+  ...
+# Subtest: an identical open proposal is not doubled, a resolved one may be proposed again
+ok 302 - an identical open proposal is not doubled, a resolved one may be proposed again
+  ---
+  duration_ms: 27.052817
+  type: 'test'
+  ...
+# Subtest: an unknown proposal status is refused
+ok 303 - an unknown proposal status is refused
+  ---
+  duration_ms: 10.263082
+  type: 'test'
+  ...
+# Subtest: every realistic query puts its memory in the top three
+ok 304 - every realistic query puts its memory in the top three
+  ---
+  duration_ms: 32.51326
+  type: 'test'
+  ...
+# Subtest: most realistic queries put their memory first
+ok 305 - most realistic queries put their memory first
+  ---
+  duration_ms: 3.494946
+  type: 'test'
+  ...
+# Subtest: a query matching nothing keeps the block small instead of dumping the store
+ok 306 - a query matching nothing keeps the block small instead of dumping the store
+  ---
+  duration_ms: 0.723267
+  type: 'test'
+  ...
+# Subtest: an empty query still respects the limit
+ok 307 - an empty query still respects the limit
+  ---
+  duration_ms: 0.500827
+  type: 'test'
+  ...
+# Subtest: grams splits latin words and CJK bigrams without a segmenter
+ok 308 - grams splits latin words and CJK bigrams without a segmenter
+  ---
+  duration_ms: 1.822394
+  type: 'test'
+  ...
+# Subtest: a Chinese phrase recalls the memory that contains it
+ok 309 - a Chinese phrase recalls the memory that contains it
+  ---
+  duration_ms: 8.234836
+  type: 'test'
+  ...
+# Subtest: a pinned memory always enters, even without a lexical match
+ok 310 - a pinned memory always enters, even without a lexical match
+  ---
+  duration_ms: 0.422749
+  type: 'test'
+  ...
+# Subtest: ineligible memories are excluded with a reason instead of silently dropped
+ok 311 - ineligible memories are excluded with a reason instead of silently dropped
+  ---
+  duration_ms: 0.483771
+  type: 'test'
+  ...
+# Subtest: the same workspace scope and global scope are both eligible
+ok 312 - the same workspace scope and global scope are both eligible
+  ---
+  duration_ms: 1.948863
+  type: 'test'
+  ...
+# Subtest: higher scores come first and the order is deterministic
+ok 313 - higher scores come first and the order is deterministic
+  ---
+  duration_ms: 1.456399
+  type: 'test'
+  ...
+# Subtest: the budget and the limit both truncate, and pinned memories bypass the budget
+ok 314 - the budget and the limit both truncate, and pinned memories bypass the budget
+  ---
+  duration_ms: 10.447942
+  type: 'test'
+  ...
+# Subtest: privacy is opt-in and never implied
+ok 315 - privacy is opt-in and never implied
+  ---
+  duration_ms: 0.630629
+  type: 'test'
+  ...
+# Subtest: an empty query keeps recency and importance signal, not lexical
+ok 316 - an empty query keeps recency and importance signal, not lexical
+  ---
+  duration_ms: 0.89977
+  type: 'test'
+  ...
+# Subtest: the injected block is numbered, labelled and empty when nothing is chosen
+ok 317 - the injected block is numbered, labelled and empty when nothing is chosen
+  ---
+  duration_ms: 1.247037
+  type: 'test'
+  ...
+# Subtest: eligibility answers one reason per exclusion
+ok 318 - eligibility answers one reason per exclusion
+  ---
+  duration_ms: 0.596669
+  type: 'test'
+  ...
+# Subtest: scoring keeps the parts so the number can be shown as a reason
+ok 319 - scoring keeps the parts so the number can be shown as a reason
+  ---
+  duration_ms: 0.377092
+  type: 'test'
+  ...
+# Subtest: placeholder content never reaches a prompt
+ok 320 - placeholder content never reaches a prompt
+  ---
+  duration_ms: 0.353797
+  type: 'test'
+  ...
+# Subtest: eligibility names the quality problem instead of silently dropping it
+ok 321 - eligibility names the quality problem instead of silently dropping it
+  ---
+  duration_ms: 0.520716
+  type: 'test'
+  ...
+# Subtest: a long memory is clipped and still injected instead of dropped
+ok 322 - a long memory is clipped and still injected instead of dropped
+  ---
+  duration_ms: 0.938087
+  type: 'test'
+  ...
+# Subtest: a short memory is never marked as clipped
+ok 323 - a short memory is never marked as clipped
+  ---
+  duration_ms: 0.447968
+  type: 'test'
+  ...
+# Subtest: clipContent says what it did
+ok 324 - clipContent says what it did
+  ---
+  duration_ms: 0.248019
+  type: 'test'
+  ...
+# Subtest: the plugin registers the step hook, engine tools and routes
+ok 325 - the plugin registers the step hook, engine tools and routes
+  ---
+  duration_ms: 111.911053
+  type: 'test'
+  ...
+# Subtest: with no active memory no context is contributed and no record is invented
+ok 326 - with no active memory no context is contributed and no record is invented
+  ---
+  duration_ms: 77.361722
+  type: 'test'
+  ...
+# Subtest: the diagnostic snapshot reports a missing configuration without crashing
+ok 327 - the diagnostic snapshot reports a missing configuration without crashing
+  ---
+  duration_ms: 78.257982
+  type: 'test'
+  ...
+# Subtest: a configured constraint for a non-existent memory is reported, not injected
+ok 328 - a configured constraint for a non-existent memory is reported, not injected
+  ---
+  duration_ms: 78.427915
+  type: 'test'
+  ...
+# Subtest: the read-only route answers from the real store with an empty list
+ok 329 - the read-only route answers from the real store with an empty list
+  ---
+  duration_ms: 69.703002
+  type: 'test'
+  ...
+# Subtest: concurrent injection writes do not lose updates
+ok 330 - concurrent injection writes do not lose updates
+  ---
+  duration_ms: 27.534844
+  type: 'test'
+  ...
+# Subtest: a legacy runtime file keeps working and keeps its shape
+ok 331 - a legacy runtime file keeps working and keeps its shape
+  ---
+  duration_ms: 4.132874
+  type: 'test'
+  ...
+# Subtest: a long multi-rule memory is refused at every practical cap instead of being cut
+ok 332 - a long multi-rule memory is refused at every practical cap instead of being cut
+  ---
+  duration_ms: 1.200538
+  type: 'test'
+  ...
+# Subtest: a manual digest is accepted when it matches the source fingerprint and rejected when it drifts
+ok 333 - a manual digest is accepted when it matches the source fingerprint and rejected when it drifts
+  ---
+  duration_ms: 4.783133
+  type: 'test'
+  ...
+# Subtest: the configured total budget wins over the built-in default
+ok 334 - the configured total budget wins over the built-in default
+  ---
+  duration_ms: 4.255307
+  type: 'test'
+  ...
+# Subtest: a candidate survives a new store instance
+ok 335 - a candidate survives a new store instance
+  ---
+  duration_ms: 25.179962
+  type: 'test'
+  ...
+# Subtest: an identical pending candidate is refused instead of doubled
+ok 336 - an identical pending candidate is refused instead of doubled
+  ---
+  duration_ms: 20.232049
+  type: 'test'
+  ...
+# Subtest: a candidate without evidence is refused
+ok 337 - a candidate without evidence is refused
+  ---
+  duration_ms: 4.696464
+  type: 'test'
+  ...
+# Subtest: reviewing a candidate records the outcome and the produced memory
+ok 338 - reviewing a candidate records the outcome and the produced memory
+  ---
+  duration_ms: 15.63939
+  type: 'test'
+  ...
+# Subtest: an accepted candidate no longer blocks an identical new one
+ok 339 - an accepted candidate no longer blocks an identical new one
+  ---
+  duration_ms: 20.169045
+  type: 'test'
+  ...
+# Subtest: injections are recorded with their reasons and returned newest last
+ok 340 - injections are recorded with their reasons and returned newest last
+  ---
+  duration_ms: 15.037694
+  type: 'test'
+  ...
+# Subtest: old injections are pruned, and the cap keeps the newest
+ok 341 - old injections are pruned, and the cap keeps the newest
+  ---
+  duration_ms: 5.813107
+  type: 'test'
+  ...
+# Subtest: a corrupt document is refused and left untouched
+ok 342 - a corrupt document is refused and left untouched
+  ---
+  duration_ms: 5.061868
+  type: 'test'
+  ...
+# Subtest: concurrent writes are serialized and all land
+ok 343 - concurrent writes are serialized and all land
+  ---
+  duration_ms: 12.102713
+  type: 'test'
+  ...
+# Subtest: the summary counts pending candidates without a full read by the caller
+ok 344 - the summary counts pending candidates without a full read by the caller
+  ---
+  duration_ms: 10.627898
+  type: 'test'
+  ...
+# Subtest: a candidate records where it came from and never invents one
+ok 345 - a candidate records where it came from and never invents one
+  ---
+  duration_ms: 18.308906
+  type: 'test'
+  ...
+# Subtest: an objection is recorded, suppresses its memory and can be reinstated
+ok 346 - an objection is recorded, suppresses its memory and can be reinstated
+  ---
+  duration_ms: 27.870104
+  type: 'test'
+  ...
+# Subtest: a runtime document without objections still loads
+ok 347 - a runtime document without objections still loads
+  ---
+  duration_ms: 3.158123
+  type: 'test'
+  ...
+# Subtest: an objection keeps its correction kind and refuses an unknown one
+ok 348 - an objection keeps its correction kind and refuses an unknown one
+  ---
+  duration_ms: 6.595041
+  type: 'test'
+  ...
+# Subtest: old runtime files are read as the §7.2 statuses and rewritten only on write
+ok 349 - old runtime files are read as the §7.2 statuses and rewritten only on write
+  ---
+  duration_ms: 4.533051
+  type: 'test'
+  ...
+# Subtest: a review objection is reported as waiting, a wrong objection is not
+ok 350 - a review objection is reported as waiting, a wrong objection is not
+  ---
+  duration_ms: 12.475368
+  type: 'test'
+  ...
+# Subtest: a candidate keeps the entity names it was given, and only strings
+ok 351 - a candidate keeps the entity names it was given, and only strings
+  ---
+  duration_ms: 12.430832
+  type: 'test'
+  ...
+# Subtest: three memories from one session become one scenario
+ok 352 - three memories from one session become one scenario
+  ---
+  duration_ms: 3.205544
+  type: 'test'
+  ...
+# Subtest: two memories from one session stay separate
+ok 353 - two memories from one session stay separate
+  ---
+  duration_ms: 0.311604
+  type: 'test'
+  ...
+# Subtest: a session spread beyond the window is not one episode
+ok 354 - a session spread beyond the window is not one episode
+  ---
+  duration_ms: 0.258214
+  type: 'test'
+  ...
+# Subtest: a shared entity links memories across sessions
+ok 355 - a shared entity links memories across sessions
+  ---
+  duration_ms: 0.345034
+  type: 'test'
+  ...
+# Subtest: inactive memories never join a scenario
+ok 356 - inactive memories never join a scenario
+  ---
+  duration_ms: 0.329481
+  type: 'test'
+  ...
+# Subtest: the same member set is not reported twice under two signals
+ok 357 - the same member set is not reported twice under two signals
+  ---
+  duration_ms: 0.316551
+  type: 'test'
+  ...
+# Subtest: a summary is only allowed while every member is still active
+ok 358 - a summary is only allowed while every member is still active
+  ---
+  duration_ms: 0.366826
+  type: 'test'
+  ...
+# Subtest: hostile input yields no scenarios rather than an exception
+ok 359 - hostile input yields no scenarios rather than an exception
+  ---
+  duration_ms: 0.230393
+  type: 'test'
+  ...
+# Subtest: two sessions with the same long prefix stay two scenarios
+ok 360 - two sessions with the same long prefix stay two scenarios
+  ---
+  duration_ms: 8.50794
+  type: 'test'
+  ...
+# Subtest: search returns matching active memories with their evidence
+ok 361 - search returns matching active memories with their evidence
+  ---
+  duration_ms: 7.820627
+  type: 'test'
+  ...
+# Subtest: search hides everything the injector would not use
+ok 362 - search hides everything the injector would not use
+  ---
+  duration_ms: 2.697988
+  type: 'test'
+  ...
+# Subtest: an objected memory is not searchable
+ok 363 - an objected memory is not searchable
+  ---
+  duration_ms: 0.481047
+  type: 'test'
+  ...
+# Subtest: search needs a query and never ranks on recency alone
+ok 364 - search needs a query and never ranks on recency alone
+  ---
+  duration_ms: 0.558131
+  type: 'test'
+  ...
+# Subtest: search ranks by the query, filters by type, and honours the limit
+ok 365 - search ranks by the query, filters by type, and honours the limit
+  ---
+  duration_ms: 3.486802
+  type: 'test'
+  ...
+# Subtest: a write without the session token is refused even on loopback
+ok 366 - a write without the session token is refused even on loopback
+  ---
+  duration_ms: 337.680132
+  type: 'test'
+  ...
+# Subtest: update and retract refuse a missing concurrency baseline
+ok 367 - update and retract refuse a missing concurrency baseline
+  ---
+  duration_ms: 221.310079
+  type: 'test'
+  ...
+# Subtest: without sessionQuery, formal writes fail closed as evidence-unavailable
+ok 368 - without sessionQuery, formal writes fail closed as evidence-unavailable
+  ---
+  duration_ms: 66.00828
+  type: 'test'
+  ...
+# Subtest: cue kinds normalize onto the shared correction vocabulary before persistence
+ok 369 - cue kinds normalize onto the shared correction vocabulary before persistence
+  ---
+  duration_ms: 12.649036
+  type: 'test'
+  ...
+# Subtest: a failing suppressed lookup keeps the previous filtered snapshot
+ok 370 - a failing suppressed lookup keeps the previous filtered snapshot
+  ---
+  duration_ms: 3.406783
+  type: 'test'
+  ...
+# Subtest: a first suppression failure with no prior snapshot injects nothing
+ok 371 - a first suppression failure with no prior snapshot injects nothing
+  ---
+  duration_ms: 0.257323
+  type: 'test'
+  ...
+# Subtest: a sustained suppression outage keeps the same filtered snapshot on every refresh
+ok 372 - a sustained suppression outage keeps the same filtered snapshot on every refresh
+  ---
+  duration_ms: 1.184494
+  type: 'test'
+  ...
+# Subtest: after a restart a still-broken suppression read injects nothing, and recovery restores the filter
+ok 373 - after a restart a still-broken suppression read injects nothing, and recovery restores the filter
+  ---
+  duration_ms: 0.818989
+  type: 'test'
+  ...
+# Subtest: recovery after an in-process outage returns to live filtering, not the stale snapshot
+ok 374 - recovery after an in-process outage returns to live filtering, not the stale snapshot
+  ---
+  duration_ms: 0.334178
+  type: 'test'
+  ...
+# Subtest: the first user message inside the requested turn is the evidence
+ok 375 - the first user message inside the requested turn is the evidence
+  ---
+  duration_ms: 1.04144
+  type: 'test'
+  ...
+# Subtest: a turn without a user message proves nothing
+ok 376 - a turn without a user message proves nothing
+  ---
+  duration_ms: 0.216412
+  type: 'test'
+  ...
+# Subtest: out-of-range and malformed turn ordinals are refused
+ok 377 - out-of-range and malformed turn ordinals are refused
+  ---
+  duration_ms: 0.157174
+  type: 'test'
+  ...
+# Subtest: records are ordered by seq, not by arrival order
+ok 378 - records are ordered by seq, not by arrival order
+  ---
+  duration_ms: 0.107951
+  type: 'test'
+  ...
+# Subtest: a user message before the first turn start is never evidence
+ok 379 - a user message before the first turn start is never evidence
+  ---
+  duration_ms: 0.194049
+  type: 'test'
+  ...
+# Subtest: a source ref carries the session, the seq and the event type
+ok 380 - a source ref carries the session, the seq and the event type
+  ---
+  duration_ms: 0.706422
+  type: 'test'
+  ...
+# Subtest: the quote digest is a stable sha256 of the exact text
+ok 381 - the quote digest is a stable sha256 of the exact text
+  ---
+  duration_ms: 0.454136
+  type: 'test'
+  ...
+# Subtest: the resolver reads the log through the service and returns a real ref
+ok 382 - the resolver reads the log through the service and returns a real ref
+  ---
+  duration_ms: 0.523279
+  type: 'test'
+  ...
+# Subtest: a confirmed ordinal resolves to the turn start the log agrees with
+ok 383 - a confirmed ordinal resolves to the turn start the log agrees with
+  ---
+  duration_ms: 0.355249
+  type: 'test'
+  ...
+# Subtest: non-contiguous turn numbers are corrected by reading, not guessed
+ok 384 - non-contiguous turn numbers are corrected by reading, not guessed
+  ---
+  duration_ms: 0.347137
+  type: 'test'
+  ...
+# Subtest: a turn whose user message is missing yields no ref instead of a wrong one
+ok 385 - a turn whose user message is missing yields no ref instead of a wrong one
+  ---
+  duration_ms: 0.258956
+  type: 'test'
+  ...
+# Subtest: verification reports missing, mismatched and unreadable evidence
+ok 386 - verification reports missing, mismatched and unreadable evidence
+  ---
+  duration_ms: 1.378903
+  type: 'test'
+  ...
+# Subtest: a resolver refuses to be built without a usable service
+ok 387 - a resolver refuses to be built without a usable service
+  ---
+  duration_ms: 1.584139
+  type: 'test'
+  ...
+# Subtest: a resolved ref carries the hash of the words it points at
+ok 388 - a resolved ref carries the hash of the words it points at
+  ---
+  duration_ms: 0.420156
+  type: 'test'
+  ...
+# Subtest: verification refuses a ref whose quote no longer matches
+ok 389 - verification refuses a ref whose quote no longer matches
+  ---
+  duration_ms: 0.367917
+  type: 'test'
+  ...
+# Subtest: the default settings are the safe ones
+ok 390 - the default settings are the safe ones
+  ---
+  duration_ms: 1.569588
+  type: 'test'
+  ...
+# Subtest: a missing settings file means the defaults, named as such
+ok 391 - a missing settings file means the defaults, named as such
+  ---
+  duration_ms: 7.205851
+  type: 'test'
+  ...
+# Subtest: a broken value falls back and names the field
+ok 392 - a broken value falls back and names the field
+  ---
+  duration_ms: 0.301349
+  type: 'test'
+  ...
+# Subtest: saving is atomic and reloads to the same settings
+ok 393 - saving is atomic and reloads to the same settings
+  ---
+  duration_ms: 11.088584
+  type: 'test'
+  ...
+# Subtest: the auto-accept choices are the ledger types that can be written unattended
+ok 394 - the auto-accept choices are the ledger types that can be written unattended
+  ---
+  duration_ms: 0.374177
+  type: 'test'
+  ...
+# Subtest: trace redacts nested secrets, credential-valued fields and keys before returning or appending
+ok 395 - trace redacts nested secrets, credential-valued fields and keys before returning or appending
+  ---
+  duration_ms: 13.453514
+  type: 'test'
+  ...
+# Subtest: locality permits literal HTTP(S) loopback and fails closed on ambiguity
+ok 396 - locality permits literal HTTP(S) loopback and fails closed on ambiguity
+  ---
+  duration_ms: 1.566523
+  type: 'test'
+  ...
+# Subtest: taint survives policy changes, inherited sessions and unproven clearing
+ok 397 - taint survives policy changes, inherited sessions and unproven clearing
+  ---
+  duration_ms: 4.464589
+  type: 'test'
+  ...
+# Subtest: guard readiness requires an installed outbound wrapper on the current llm service
+ok 398 - guard readiness requires an installed outbound wrapper on the current llm service
+  ---
+  duration_ms: 1.44338
+  type: 'test'
+  ...
+# Subtest: the transport guard rechecks prepared streams, middleware, retries and restores methods
+ok 399 - the transport guard rechecks prepared streams, middleware, retries and restores methods
+  ---
+  duration_ms: 6.337228
+  type: 'test'
+  ...
+# Subtest: an unresolved request waits for routing and checks sync and async resolved configurations
+ok 400 - an unresolved request waits for routing and checks sync and async resolved configurations
+  ---
+  duration_ms: 2.622185
+  type: 'test'
+  ...
+# Subtest: anonymous and unproven remote calls fail closed while compaction carries its owning session
+ok 401 - anonymous and unproven remote calls fail closed while compaction carries its owning session
+  ---
+  duration_ms: 1.969513
+  type: 'test'
+  ...
+# Subtest: the adapter proves a clean session at turn one only without inherited context
+ok 402 - the adapter proves a clean session at turn one only without inherited context
+  ---
+  duration_ms: 19.743091
+  type: 'test'
+  ...
+# Subtest: late services are guarded through injection and the pre-step fallback, then restored
+ok 403 - late services are guarded through injection and the pre-step fallback, then restored
+  ---
+  duration_ms: 4.200295
+  type: 'test'
+  ...
+# Subtest: implicit authority requires a non-idle agent and an in-flight turn through evidence resolution
+ok 404 - implicit authority requires a non-idle agent and an in-flight turn through evidence resolution
+  ---
+  duration_ms: 1.420435
+  type: 'test'
+  ...
+# Subtest: an explicit old turn and delayed evidence cannot revive ended authority
+ok 405 - an explicit old turn and delayed evidence cannot revive ended authority
+  ---
+  duration_ms: 0.542868
+  type: 'test'
+  ...
+# Subtest: trusted extraction requires clean identity, exact route snapshot and owner allowlist
+ok 406 - trusted extraction requires clean identity, exact route snapshot and owner allowlist
+  ---
+  duration_ms: 2.409578
+  type: 'test'
+  ...
+# Subtest: trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases
+ok 407 - trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases
+  ---
+  duration_ms: 2.137002
+  type: 'test'
+  ...
+# Subtest: the adapter revokes implicit tool authority on each turn-end signal
+ok 408 - the adapter revokes implicit tool authority on each turn-end signal
+  ---
+  duration_ms: 7.975598
+  type: 'test'
+  ...
+# Subtest: turn authority is bound to verified human text and locked across steps and sessions
+ok 409 - turn authority is bound to verified human text and locked across steps and sessions
+  ---
+  duration_ms: 3.240015
+  type: 'test'
+  ...
+# Subtest: inline documents and provenance mismatches cannot grant or inherit write authority
+ok 410 - inline documents and provenance mismatches cannot grant or inherit write authority
+  ---
+  duration_ms: 4.764005
+  type: 'test'
+  ...
+# Subtest: evidence skips synthetic user events, rejects them on verify, and hashes the human event
+ok 411 - evidence skips synthetic user events, rejects them on verify, and hashes the human event
+  ---
+  duration_ms: 1.152406
+  type: 'test'
+  ...
+# Subtest: inference policy persists and names invalid legacy values
+ok 412 - inference policy persists and names invalid legacy values
+  ---
+  duration_ms: 5.483586
+  type: 'test'
+  ...
+# Subtest: effective policy survives damaged and missing files and requires an explicit valid downgrade
+ok 413 - effective policy survives damaged and missing files and requires an explicit valid downgrade
+  ---
+  duration_ms: 7.714158
+  type: 'test'
+  ...
+# Subtest: repairing unrelated settings through HTTP keeps the effective local-only policy
+ok 414 - repairing unrelated settings through HTTP keeps the effective local-only policy
+  ---
+  duration_ms: 10.99543
+  type: 'test'
+  ...
+# Subtest: legacy unmarked PII is excluded by eligibility and v2 UI rows retain ledger fields
+ok 415 - legacy unmarked PII is excluded by eligibility and v2 UI rows retain ledger fields
+  ---
+  duration_ms: 1.00088
+  type: 'test'
+  ...
+# Subtest: trusted extraction admission requires current LLM wrapping and a session lifecycle hook
+ok 416 - trusted extraction admission requires current LLM wrapping and a session lifecycle hook
+  ---
+  duration_ms: 8.716551
+  type: 'test'
+  ...
+# Subtest: a synthetic host lifecycle event retires the session id for extraction and prompt eligibility
+ok 417 - a synthetic host lifecycle event retires the session id for extraction and prompt eligibility
+  ---
+  duration_ms: 1.065938
+  type: 'test'
+  ...
+# Subtest: a prepared extraction remains bound to the wrapped service that prepared it
+ok 418 - a prepared extraction remains bound to the wrapped service that prepared it
+  ---
+  duration_ms: 5.800368
+  type: 'test'
+  ...
+# Subtest: an admitted dispatch still checks session disposal across awaited host request middleware
+ok 419 - an admitted dispatch still checks session disposal across awaited host request middleware
+  ---
+  duration_ms: 3.570908
+  type: 'test'
+  ...
+1..419
+# tests 419
+# suites 0
+# pass 419
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6719.262158
