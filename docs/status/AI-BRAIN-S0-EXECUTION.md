@@ -167,3 +167,19 @@ git diff --check
 基线还观测到写 owner.json 的 ENOENT（普通竞争窗口）。候选使用 `node:sqlite` 的 BEGIN IMMEDIATE 本地排他写门闩，持有至 release 完成；owner.json 仍作为诊断/恢复记录。未知/异机 owner 和未能证实退出的 PID 一律拒绝自动回收。新增 `.ledger-lock.sqlite` 是锁文件，不存储角色、记忆或其他业务数据，复用既有 *.sqlite gitignore；首次账本初始化排除该文件。适配原 hardening 测试的死进程夹具、缺失 owner 预期与持久门闩文件预期。适配后的全量 hardening / ledger / engine / DSH 测试尚未运行。
 
 **新约束与限制：** 单机本地文件系统，所有 writer 必须使用同一加固协议；禁止混用旧版 writer、NFS 或运行时删除门闩文件。未知 owner 需要停机后离线恢复；PID 复用或权限不明宁可拒绝。宿主进程退出后仍存活的外部 Git 子进程、Windows/Electron SQLite 锁语义、实际文件系统 sharing violation 与正式 S3 兼容性尚需验证。本轮没有启动 Windows/DSH、没有真实模型/网络调用、没有完成跨进程 Prompt 撤回/真实出站守卫 P0，没有 M2 生产准入。仅为 S0 安全修复候选，不标记 P0 或 S0 已验收；不实施 S0-5，不修改 main 或 PR #12，不扩大授权。
+
+### S3 存储层隔离兼容性实跑
+
+独立临时目录（无主仓库工作树、无实际 DSH 数据），组合以下原版文件，未合并 PR：
+- PR #12 `6e9696cf1d4132a7dc452ea4c2f1d5127825e74d` 的 character-core/src/store.js：`19b82176241bea97333fdf82f6998e46a44c4e03`；rules.js：`84b709cc81170bfb1c4c4c48fff524994d5a3464`。
+- PR #13 `4be5326bb43fc74ccff5268cd20ffab037301950` 的 lock.js：`00bca4a8aa2a18f933474ed1ed565f17995314aa`；atomic-file.js：`eab574a669d5e8c574264ef5e4492280ff006d2b`。
+- 独立探针 [store-check.test.mjs](evidence/store-check.test.mjs)：`cf5f8802d0610499530d14e8d1e47f413bf99cb8`。
+
+复验：在新临时目录根创建 type=module 的 package.json，保持上述两个 packages/.../src 目录层级与四个精确文件，将探针复制到该临时根，再运行 `node --test store-check.test.mjs`。
+
+Linux Node v22.16.0 实际最终输出：tests 3，pass 3，fail 0，exit 0。
+1. 两个 OS 子进程各追加 100 条合成 journal 记录；冷重开后身份完全相同，连续 seq、200 个唯一 idempotency key 与 event ID 均可读回，哈希链由原 store 解析校验。
+2. 子进程实际持锁写半行后退出 23；过期且进程死亡后原 S3 store 恢复正确 EOF，续写的 prev_hash 正确；完整损坏行明确拒绝，原损坏字节保留。
+3. 原 S3 store 归档/导入检查分别返回 identical、older-backup，禁止归档目录被初始化为另一活跃角色。
+
+范围限定：直接执行 CharacterStore 底层 I/O，探针以合成记录和空内容校验回调隔离存储机制；不覆盖 CharacterCore 的业务事件合法性、情绪投影、权限、L1 撤回、自主活动、日记、DSH 或真实提供方。PR #12 声明 Node >=24.14.1，本次 Node22 结果只是兼容性辅助证据，不能替代目标运行时完整回归。没有移植旧 SQLite sandbox 或启用 M2。
