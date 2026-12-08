@@ -1,18 +1,26 @@
-// Installation and isolated CLI bootstrap only. This does not send a model request.
+// Isolated installed-host bootstrap and synthetic loopback requests only.
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { assertLoopbackNamespace, resolveLinuxHost } from './lib/linux-host-launch.mjs';
 
 const installation = process.argv[2];
-if (!installation || process.platform !== 'win32') throw new Error('Usage: node scripts/ai-brain-m2-pre.mjs <Windows DSH installation>');
-const root = resolve(installation);
+const linux = process.platform === 'linux';
+if (!installation || (!linux && process.platform !== 'win32')) throw new Error('Usage: node scripts/ai-brain-m2-pre.mjs <Windows DSH installation OR Linux absolute @deepseek-ai/dsh package directory> [absolute git path]');
+if (linux) {
+  assertLoopbackNamespace();
+  if (!process.argv[3]) throw new Error('Linux probe requires an explicit git executable path');
+}
+const linuxHost = linux ? resolveLinuxHost(installation) : null;
+const root = linuxHost?.root ?? resolve(installation);
 const runtime = join(root, 'resources', 'runtime', 'primary-runtime');
-const metadata = JSON.parse(readFileSync(join(runtime, 'runtime.json'), 'utf8'));
-const executable = join(root, 'DeepSeek Harness.exe');
-const entry = join(root, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js');
+const metadata = linux ? { desktopVersion: null, platform: process.platform, arch: process.arch } :
+  JSON.parse(readFileSync(join(runtime, 'runtime.json'), 'utf8'));
+const executable = linux ? process.execPath : join(root, 'DeepSeek Harness.exe');
+const entry = linuxHost?.entry ?? join(root, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js');
 const isolated = mkdtempSync(join(tmpdir(), 'ai-brain-m2-pre-'));
 const env = {};
 for (const key of ['SystemRoot', 'WINDIR', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP']) {
@@ -26,16 +34,18 @@ for (const [name, child] of Object.entries({
   env[name] = join(isolated, child);
   mkdirSync(env[name], { recursive: true });
 }
-env.PATH = join(env.SystemRoot ?? 'C:\\Windows', 'System32');
-env.ELECTRON_RUN_AS_NODE = '1';
+env.PATH = linux ? dirname(process.execPath) : join(env.SystemRoot ?? 'C:\\Windows', 'System32');
+if (linux) env.TMPDIR = isolated;
+else env.ELECTRON_RUN_AS_NODE = '1';
 env.DSH_TELEMETRY_DISABLED = '1';
 env.DSH_MEMORY_TRACE = '1';
 env.GIT_CONFIG_NOSYSTEM = '1';
-env.GIT_CONFIG_GLOBAL = 'NUL';
+env.GIT_CONFIG_GLOBAL = linux ? '/dev/null' : 'NUL';
 env.GIT_ALLOW_PROTOCOL = '';
 if (process.argv[3]) {
   const git = resolve(process.argv[3]);
-  if (basename(git).toLowerCase() !== 'git.exe' || !existsSync(git)) throw new Error('expected an explicit git.exe path');
+  if (basename(git).toLowerCase() !== (linux ? 'git' : 'git.exe') || !existsSync(git)) throw new Error('expected an explicit git executable path');
+  if (linux) env.PATH += delimiter + dirname(git);
   env.DSH_M2_PROBE_GIT = git;
 }
 const invoke = (file, args) => {
@@ -68,7 +78,7 @@ children.spawn = (command, args, options) => {
       'commit-tree', 'update-ref'].includes(args[0]) && options?.cwd && !options.shell) {
     const relative = path.relative(fs.realpathSync(process.env.DSH_MEMORY_DATA_DIR), fs.realpathSync(options.cwd));
     if (relative && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)) {
-      return spawn(git, ['-c', 'core.hooksPath=NUL', ...args], { ...options, shell: false });
+      return spawn(git, ['-c', 'core.hooksPath=' + (process.platform === 'win32' ? 'NUL' : '/dev/null'), ...args], { ...options, shell: false });
     }
   }
   return blocked();
@@ -85,19 +95,23 @@ const withMemory = canBoot ? await runProbe('web', true) : { error: 'probe prefl
 const headless = canBoot ? await runProbe('headless', false) : { error: 'probe preflight did not activate isolation' };
 console.log(JSON.stringify({
   installation: root, desktopVersion: metadata.desktopVersion, platform: metadata.platform, arch: metadata.arch,
-  isolated, bundledNode: invoke(join(runtime, 'dependencies', 'node', 'bin', 'node.exe'), ['--version']),
-  cliHelp: invoke(executable, ['--expose-internals', entry, '--help']),
-  cliVersion: invoke(executable, ['--expose-internals', entry, '--version']),
+  cliPackageVersion: linuxHost?.version ?? null,
+  isolated, bundledNode: invoke(linux ? executable : join(runtime, 'dependencies', 'node', 'bin', 'node.exe'), ['--version']),
+  cliHelp: invoke(executable, ['--require', preload, '--expose-internals', entry, '--help']),
+  cliVersion: invoke(executable, ['--require', preload, '--expose-internals', entry, '--version']),
   preflight,
   webBoot,
   withMemory,
   headless,
   ...Object.fromEntries(['tui', 'web'].map(profile => {
-    const result = invoke(executable, ['--expose-internals', entry, '--profile', profile, '--dump-default-config']);
+    const result = invoke(executable, ['--require', preload, '--expose-internals', entry, '--profile', profile, '--dump-default-config']);
     return [profile + 'Config', { ...result, stdout: undefined,
       configBytes: Buffer.byteLength(result.stdout ?? ''), firstConfigLine: result.stdout?.split('\n')[0] }];
   })),
 }, null, 2));
+if (linux && (!canBoot || [webBoot, withMemory, headless].some(result => result.error || result.timedOut || !result.requests?.length))) {
+  process.exitCode = 1; // Failure to exercise a real transport is not a passing probe.
+}
 
 async function runProbe(profile, mountMemory) {
   const requests = [];
