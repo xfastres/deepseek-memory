@@ -63,10 +63,15 @@ function createIdentity(options) {
   return validateIdentity(root);
 }
 
+// The role store writes in-process only. Its diagnostic expiry may be short:
+// both lock implementations still reject a live owner. In particular, never
+// change the shared ledger's longer/default policy for Git child processes.
+const CHARACTER_OWNER_TTL_MS = 1_000;
+
 class CharacterRepoLock extends RepoLock {
   #ownerProof;
-  constructor(root, { onRetry = () => {}, ...options } = {}) {
-    super(root, options);
+  constructor(root, { onRetry = () => {}, ttlMs = CHARACTER_OWNER_TTL_MS, ...options } = {}) {
+    super(root, { ...options, ttlMs });
     this.onRetry = onRetry;
   }
 

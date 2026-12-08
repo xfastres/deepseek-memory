@@ -3,7 +3,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { CharacterCore } from '../src/index.js';
 import { fixed, add } from './synthetic.js';
-import { RepoLock } from '../../provider-git-ledger/src/lock.js';
+import { CharacterStore } from '../src/store.js';
 
 const [mode, directory, prefix, count] = process.argv.slice(2);
 if (mode === 'write') {
@@ -11,10 +11,13 @@ if (mode === 'write') {
   for (let i = 0; i < Number(count); i++) await add(core, prefix + '-' + i);
   await core.close();
 } else if (mode === 'torn') {
-  const lock = new RepoLock(directory);
-  await lock.acquire();
-  await appendFile(join(directory, 'journal.jsonl'), Buffer.from('{"unfinished"'));
-  process.exit(23);
+  const lock = prefix === undefined ? {} : { ttlMs: Number(prefix) };
+  const store = new CharacterStore(directory, { lock });
+  await store.initialize({ bornAt: fixed }, () => {});
+  await store.withStore(async () => {
+    await appendFile(join(directory, 'journal.jsonl'), Buffer.from('{"unfinished"'));
+    process.exit(23);
+  });
 } else if (mode === 'after-journal') {
   const journal = join(directory, 'journal.jsonl');
   const open = fs.open;

@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: a default role writer crash recovers within the cold-open budget
+not ok 1 - a default role writer crash recovers within the cold-open budget
+  ---
+  duration_ms: 4638.102173
+  type: 'test'
+  location: 'ai-brain-r2-s3-hardened/packages/character-core/test/store.test.js:62:1'
+  failureType: 'testCodeFailure'
+  error: 'memory repository is locked by another writer'
+  code: 'ERR_TEST_FAILURE'
+  name: 'LedgerLockError'
+  stack: |-
+    CharacterRepoLock.acquire (file://ai-brain-r2-s3-hardened/packages/provider-git-ledger/src/lock.js:155:17)
+    async #locked (file://ai-brain-r2-s3-hardened/packages/character-core/src/store.js:220:21)
+    async CharacterCore.open (file://ai-brain-r2-s3-hardened/packages/character-core/src/index.js:49:5)
+    async TestContext.<anonymous> (file://ai-brain-r2-s3-hardened/packages/character-core/test/store.test.js:74:20)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4740.653058

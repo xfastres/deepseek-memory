@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFile, cp, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CharacterCore } from '../src/index.js';
+import { CharacterStore } from '../src/store.js';
 import { add, at, candidate, repository, turn, view } from '../fixtures/synthetic.js';
 
 function worker(...args) {
@@ -58,12 +60,53 @@ test('separate OS writers commit 200 durable rows to one hash chain with no loss
   assert.deepEqual(await reopened.state(view), before);
 });
 
+test('a default role writer crash recovers within the cold-open budget', { timeout: 10_000 }, async t => {
+  const path = await mkdtemp(join(tmpdir(), 'character-cold-open-'));
+  t.after(() => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const seed = await CharacterCore.open(path, { bornAt: '2026-01-01T00:00:00.000Z' });
+  const identity = await seed.identity();
+  await add(seed, 'survives');
+  await seed.close();
+  const journal = join(path, 'journal.jsonl');
+  const intact = await readFile(journal);
+  const crashed = await worker('torn', path);
+  assert.equal(crashed.exit, 23, crashed.errors);
+  assert.ok((await readFile(journal)).length > intact.length);
+  const reopened = await CharacterCore.open(path, { lock: { timeoutMs: 4500 } });
+  try {
+    assert.deepEqual(await reopened.identity(), identity);
+    assert.deepEqual(await readFile(journal), intact);
+    await add(reopened, 'after-restart');
+    assert.equal((await reopened.state(view)).substantive_idx, 2);
+  } finally {
+    await reopened.close();
+  }
+});
+
+test('diagnostic age alone cannot supersede a live role lock holder', async t => {
+  const path = await mkdtemp(join(tmpdir(), 'character-live-owner-'));
+  t.after(() => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const store = new CharacterStore(path);
+  await store.initialize({ bornAt: '2026-01-01T00:00:00.000Z' }, () => {});
+  try {
+    await store.withStore(async () => {
+      await assert.rejects(CharacterCore.open(path, {
+        lock: { timeoutMs: 100, now: () => Date.now() + 60_000, pollMs: 5 },
+      }), /locked by another writer/);
+    });
+  } finally {
+    await store.close();
+  }
+  const after = await CharacterCore.open(path);
+  await after.close();
+});
+
 test('a crashed holder leaves a torn EOF, and a complete damaged line preserves the incident bytes', async t => {
   const { path, core } = await repository(t, { lock: { ttlMs: 75, timeoutMs: 6000 } });
   const journal = join(path, 'journal.jsonl');
   await add(core, 'survives');
   const good = await readFile(journal);
-  const killed = await worker('torn', path);
+  const killed = await worker('torn', path, '75');
   assert.equal(killed.exit, 23, killed.errors);
   assert.ok((await readFile(journal)).length > good.length);
   const reopened = await CharacterCore.open(path, { lock: { ttlMs: 75, timeoutMs: 6000 } });

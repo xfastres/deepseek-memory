@@ -1,0 +1,280 @@
+TAP version 13
+# Subtest: identity, shared experience and state survive disk reopen
+ok 1 - identity, shared experience and state survive disk reopen
+  ---
+  duration_ms: 19.278515
+  type: 'test'
+  ...
+# Subtest: unknown classification fails before record
+ok 2 - unknown classification fails before record
+  ---
+  duration_ms: 1.349958
+  type: 'test'
+  ...
+# Subtest: private/local_only never enter fixture context; workspaces isolated
+ok 3 - private/local_only never enter fixture context; workspaces isolated
+  ---
+  duration_ms: 9.827104
+  type: 'test'
+  ...
+# Subtest: host rejects derived scope/sensitivity downgrade
+ok 4 - host rejects derived scope/sensitivity downgrade
+  ---
+  duration_ms: 1.459051
+  type: 'test'
+  ...
+# Subtest: retraction propagates through replies and diary; correction is searchable
+ok 5 - retraction propagates through replies and diary; correction is searchable
+  ---
+  duration_ms: 53.54023
+  type: 'test'
+  ...
+# Subtest: idempotency conflict is rejected; duplicate same input not repeated
+ok 6 - idempotency conflict is rejected; duplicate same input not repeated
+  ---
+  duration_ms: 1.637019
+  type: 'test'
+  ...
+# Subtest: real sandbox file read, permission, budget, receipt and restart
+ok 7 - real sandbox file read, permission, budget, receipt and restart
+  ---
+  duration_ms: 4.705039
+  type: 'test'
+  ...
+# Subtest: pause and cancel pending work without fake result
+ok 8 - pause and cancel pending work without fake result
+  ---
+  duration_ms: 1.970261
+  type: 'test'
+  ...
+# Subtest: quiet day, timezone and idempotent diary
+ok 9 - quiet day, timezone and idempotent diary
+  ---
+  duration_ms: 8.387281
+  type: 'test'
+  ...
+# Subtest: actual process exit during transaction rolls back
+ok 10 - actual process exit during transaction rolls back
+  ---
+  duration_ms: 171.134566
+  type: 'test'
+  ...
+# Subtest: real loopback receiver sees only authorized normal scope; adapter identity unchanged
+ok 11 - real loopback receiver sees only authorized normal scope; adapter identity unchanged
+  ---
+  duration_ms: 81.102621
+  type: 'test'
+  ...
+# Subtest: standalone worker runs without chat process and persists receipt and diary
+ok 12 - standalone worker runs without chat process and persists receipt and diary
+  ---
+  duration_ms: 163.906792
+  type: 'test'
+  ...
+# Subtest: multiple worker processes commit each planned topic at most once
+ok 13 - multiple worker processes commit each planned topic at most once
+  ---
+  duration_ms: 183.220239
+  type: 'test'
+  ...
+# Subtest: retraction with multiple roots removes all dependent outputs; diary redacts stale body
+ok 14 - retraction with multiple roots removes all dependent outputs; diary redacts stale body
+  ---
+  duration_ms: 5.130869
+  type: 'test'
+  ...
+# Subtest: sources, classification, verbatim spans, secret and PII checks come before control mutations
+ok 15 - sources, classification, verbatim spans, secret and PII checks come before control mutations
+  ---
+  duration_ms: 75.746674
+  type: 'test'
+  ...
+# Subtest: workspace omission is global-only and derivatives cannot expand scope or lower sensitivity
+ok 16 - workspace omission is global-only and derivatives cannot expand scope or lower sensitivity
+  ---
+  duration_ms: 83.872763
+  type: 'test'
+  ...
+# Subtest: Type A keeps a corrected autobiography, Type B excludes complete journal ancestry
+ok 17 - Type A keeps a corrected autobiography, Type B excludes complete journal ancestry
+  ---
+  duration_ms: 98.151675
+  type: 'test'
+  ...
+# Subtest: L1 handles canonical multi-ID ops, per-root UNDO, remaining privacy and synchronous three-surface closure
+ok 18 - L1 handles canonical multi-ID ops, per-root UNDO, remaining privacy and synchronous three-surface closure
+  ---
+  duration_ms: 341.860991
+  type: 'test'
+  ...
+# Subtest: private resolver, chapter and open-loop branches leave identical exported bytes and new context
+ok 19 - private resolver, chapter and open-loop branches leave identical exported bytes and new context
+  ---
+  duration_ms: 86.356664
+  type: 'test'
+  ...
+# Subtest: P0 and serialized XML budgets survive long names, 8000 ASCII and pseudo-role delimiters
+ok 20 - P0 and serialized XML budgets survive long names, 8000 ASCII and pseudo-role delimiters
+  ---
+  duration_ms: 20.398257
+  type: 'test'
+  ...
+# Subtest: discrete appraisal, multiple resolves, cross-domain weighting and 180-day continuity
+ok 21 - discrete appraisal, multiple resolves, cross-domain weighting and 180-day continuity
+  ---
+  duration_ms: 145.749547
+  type: 'test'
+  ...
+# Subtest: 24 absence variants and a missing cause type produce zero new negative events
+ok 22 - 24 absence variants and a missing cause type produce zero new negative events
+  ---
+  duration_ms: 53.574512
+  type: 'test'
+  ...
+# Subtest: cache expiry follows effective .12 and .05 crossings including 94h to 95h and expired open loops
+ok 23 - cache expiry follows effective .12 and .05 crossings including 94h to 95h and expired open loops
+  ---
+  duration_ms: 112.840895
+  type: 'test'
+  ...
+# Subtest: registered opinion resists social pressure and only a grounded current challenge revises it
+ok 24 - registered opinion resists social pressure and only a grounded current challenge revises it
+  ---
+  duration_ms: 53.582894
+  type: 'test'
+  ...
+# Subtest: major review freezes injected personality and binds a single review ID and evidence set
+ok 25 - major review freezes injected personality and binds a single review ID and evidence set
+  ---
+  duration_ms: 236.077799
+  type: 'test'
+  ...
+# Subtest: interest clock advances only on distinct substantive topics and preserves the earned floor
+ok 26 - interest clock advances only on distinct substantive topics and preserves the earned floor
+  ---
+  duration_ms: 54.625206
+  type: 'test'
+  ...
+# Subtest: 100 deterministic noisy appraisal streams leave stable traits unchanged by default
+ok 27 - 100 deterministic noisy appraisal streams leave stable traits unchanged by default
+  ---
+  duration_ms: 261.760967
+  type: 'test'
+  ...
+# Subtest: three relationship layers keep tension expiry apart from origin and agreed boundaries
+ok 28 - three relationship layers keep tension expiry apart from origin and agreed boundaries
+  ---
+  duration_ms: 14.415468
+  type: 'test'
+  ...
+# Subtest: two FakeProviders exercise offline chat, classification, batching and crash boundary replay
+ok 29 - two FakeProviders exercise offline chat, classification, batching and crash boundary replay
+  ---
+  duration_ms: 493.321849
+  type: 'test'
+  ...
+# Subtest: actual loopback transport sees only gated synthetic spans and XML; response is a fixture
+ok 30 - actual loopback transport sees only gated synthetic spans and XML; response is a fixture
+  ---
+  duration_ms: 104.742108
+  type: 'test'
+  ...
+# Subtest: Provider response cannot self-approve changes, attach memory IDs or commit ungrounded quotes
+ok 31 - Provider response cannot self-approve changes, attach memory IDs or commit ungrounded quotes
+  ---
+  duration_ms: 62.641874
+  type: 'test'
+  ...
+# Subtest: S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+ok 32 - S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+  ---
+  duration_ms: 411.402166
+  type: 'test'
+  ...
+# Subtest: closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+ok 33 - closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+  ---
+  duration_ms: 81.296782
+  type: 'test'
+  ...
+# Subtest: two independent workers publish one receipt from one permission
+ok 34 - two independent workers publish one receipt from one permission
+  ---
+  duration_ms: 263.207345
+  type: 'test'
+  ...
+# Subtest: real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+ok 35 - real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+  ---
+  duration_ms: 197.805358
+  type: 'test'
+  ...
+# Subtest: process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay
+ok 36 - process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay
+  ---
+  duration_ms: 138.379575
+  type: 'test'
+  ...
+# Subtest: unavailable terminal control never resurrects a prior grant; unrelated diary origins survive
+ok 37 - unavailable terminal control never resurrects a prior grant; unrelated diary origins survive
+  ---
+  duration_ms: 44.858056
+  type: 'test'
+  ...
+# Subtest: a new L1 watermark after RETRACT and UNDO restores the source but not a prior single-use grant
+ok 38 - a new L1 watermark after RETRACT and UNDO restores the source but not a prior single-use grant
+  ---
+  duration_ms: 37.904409
+  type: 'test'
+  ...
+# Subtest: host-only records cannot enter through ordinary candidate APIs or leave through remote surfaces
+ok 39 - host-only records cannot enter through ordinary candidate APIs or leave through remote surfaces
+  ---
+  duration_ms: 18.519985
+  type: 'test'
+  ...
+# Subtest: one birth, append-only formal rename, same-input idempotency and divergent lineage refusal
+ok 40 - one birth, append-only formal rename, same-input idempotency and divergent lineage refusal
+  ---
+  duration_ms: 222.79295
+  type: 'test'
+  ...
+# Subtest: separate OS writers commit 200 durable rows to one hash chain with no loss
+ok 41 - separate OS writers commit 200 durable rows to one hash chain with no loss
+  ---
+  duration_ms: 838.155476
+  type: 'test'
+  ...
+# Subtest: a default role writer crash recovers within the cold-open budget
+ok 42 - a default role writer crash recovers within the cold-open budget
+  ---
+  duration_ms: 113.014301
+  type: 'test'
+  ...
+# Subtest: diagnostic age alone cannot supersede a live role lock holder
+ok 43 - diagnostic age alone cannot supersede a live role lock holder
+  ---
+  duration_ms: 110.517809
+  type: 'test'
+  ...
+# Subtest: a crashed holder leaves a torn EOF, and a complete damaged line preserves the incident bytes
+ok 44 - a crashed holder leaves a torn EOF, and a complete damaged line preserves the incident bytes
+  ---
+  duration_ms: 93.335189
+  type: 'test'
+  ...
+# Subtest: checkpoint validates all seven provenance fields, the payload hash and L1 health
+ok 45 - checkpoint validates all seven provenance fields, the payload hash and L1 health
+  ---
+  duration_ms: 29.71169
+  type: 'test'
+  ...
+1..45
+# tests 45
+# suites 0
+# pass 45
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1603.62041
