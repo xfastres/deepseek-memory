@@ -15,7 +15,7 @@ import { createMemoryApp, WRITE_TOKEN_HEADER } from '../host/http-app.js';
 import { eligibility } from '../host/retrieval.js';
 import { toApiError, toUiMemory } from '../host/ledger-service.js';
 
-const LOCAL = { provider: 'ollama', baseURL: 'http://[::1]:11434/v1' };
+const LOCAL = { provider: 'ollama', model: 'llama3', baseURL: 'http://[::1]:11434/v1' };
 const REMOTE = { provider: 'openai', model: 'gpt-4o', baseURL: 'https://api.example.test/v1' };
 const UNKNOWN = { provider: 'mystery' };
 const BLOCK = { code: 'REMOTE_TAINT_BLOCKED', status: 403 };
@@ -208,8 +208,15 @@ test('an unresolved request waits for routing and checks sync and async resolved
     current: () => ({}),
     modelOf: (_snapshot, _provider, model) => ({ id: model, baseUrl: LOCAL.baseURL }),
   };
+  const remoteAdapter = {
+    current: () => ({}),
+    modelOf: (_snapshot, _provider, model) => ({ id: model, baseUrl: REMOTE.baseURL }),
+  };
   const llm = {
-    adapters: new Map([['ollama', { adapter: localAdapter, provider: { id: 'ollama' } }]]),
+    adapters: new Map([
+      ['ollama', { adapter: localAdapter, provider: { id: 'ollama' } }],
+      ['openai', { adapter: remoteAdapter, provider: { id: 'openai' } }],
+    ]),
     resolveCallConfig, stream: options => outbound.push(options),
   };
   const guard = createInferenceGuard({ getPolicy: () => 'local-only' });
@@ -257,7 +264,14 @@ test('an unresolved request waits for routing and checks sync and async resolved
 test('anonymous and unproven remote calls fail closed while compaction carries its owning session', async () => {
   let policy = 'local-only';
   const calls = [];
-  const llm = { stream(options) { calls.push(options); return 'sent'; } };
+  const remoteAdapter = {
+    current: () => ({}),
+    modelOf: (_snapshot, _provider, model) => ({ id: model, baseUrl: REMOTE.baseURL }),
+  };
+  const llm = {
+    adapters: new Map([['openai', { adapter: remoteAdapter, provider: { id: 'openai' } }]]),
+    stream(options) { calls.push(options); return 'sent'; },
+  };
   const run = async () => {
     await Promise.resolve();
     return llm.stream({ ...REMOTE, messages: [human('Summarize this history.')] });
@@ -302,7 +316,14 @@ test('the adapter proves a clean session at turn one only without inherited cont
   const dir = await mkdtemp(join(tmpdir(), 'dsh-clean-session-'));
   const effects = [];
   const listeners = new Map();
-  const llm = { stream: () => 'sent' };
+  const remoteAdapter = {
+    current: () => ({}),
+    modelOf: (_snapshot, _provider, model) => ({ id: model, baseUrl: REMOTE.baseURL }),
+  };
+  const llm = {
+    adapters: new Map([['openai', { adapter: remoteAdapter, provider: { id: 'openai' } }]]),
+    stream: () => 'sent',
+  };
   const ctx = {
     llm,
     effect: start => effects.push(start()),
@@ -363,7 +384,14 @@ test('late services are guarded through injection and the pre-step fallback, the
   try {
     await writeSettings(dir, { inferencePolicy: 'local-only', enabled: false });
     apply(ctx, { dataDir: dir });
-    ctx.llm = { stream };
+    const remoteAdapter = {
+      current: () => ({}),
+      modelOf: (_snapshot, _provider, model) => ({ id: model, baseUrl: REMOTE.baseURL }),
+    };
+    ctx.llm = {
+      adapters: new Map([['openai', { adapter: remoteAdapter, provider: { id: 'openai' } }]]),
+      stream,
+    };
     injections.get('llm')(ctx);
     const guarded = ctx.llm.stream;
     assert.notEqual(guarded, stream);
