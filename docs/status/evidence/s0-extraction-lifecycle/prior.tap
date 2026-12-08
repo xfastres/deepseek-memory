@@ -1,0 +1,136 @@
+TAP version 13
+# Subtest: trace redacts nested secrets, credential-valued fields and keys before returning or appending
+ok 1 - trace redacts nested secrets, credential-valued fields and keys before returning or appending
+  ---
+  duration_ms: 12.774783
+  type: 'test'
+  ...
+# Subtest: locality permits literal HTTP(S) loopback and fails closed on ambiguity
+ok 2 - locality permits literal HTTP(S) loopback and fails closed on ambiguity
+  ---
+  duration_ms: 1.611797
+  type: 'test'
+  ...
+# Subtest: taint survives policy changes, inherited sessions and unproven clearing
+ok 3 - taint survives policy changes, inherited sessions and unproven clearing
+  ---
+  duration_ms: 3.436704
+  type: 'test'
+  ...
+# Subtest: guard readiness requires an installed outbound wrapper on the current llm service
+ok 4 - guard readiness requires an installed outbound wrapper on the current llm service
+  ---
+  duration_ms: 0.899665
+  type: 'test'
+  ...
+# Subtest: the transport guard rechecks prepared streams, middleware, retries and restores methods
+ok 5 - the transport guard rechecks prepared streams, middleware, retries and restores methods
+  ---
+  duration_ms: 6.518884
+  type: 'test'
+  ...
+# Subtest: an unresolved request waits for routing and checks sync and async resolved configurations
+ok 6 - an unresolved request waits for routing and checks sync and async resolved configurations
+  ---
+  duration_ms: 3.387265
+  type: 'test'
+  ...
+# Subtest: anonymous and unproven remote calls fail closed while compaction carries its owning session
+ok 7 - anonymous and unproven remote calls fail closed while compaction carries its owning session
+  ---
+  duration_ms: 2.030727
+  type: 'test'
+  ...
+# Subtest: the adapter proves a clean session at turn one only without inherited context
+ok 8 - the adapter proves a clean session at turn one only without inherited context
+  ---
+  duration_ms: 17.200326
+  type: 'test'
+  ...
+# Subtest: late services are guarded through injection and the pre-step fallback, then restored
+ok 9 - late services are guarded through injection and the pre-step fallback, then restored
+  ---
+  duration_ms: 3.516604
+  type: 'test'
+  ...
+# Subtest: implicit authority requires a non-idle agent and an in-flight turn through evidence resolution
+ok 10 - implicit authority requires a non-idle agent and an in-flight turn through evidence resolution
+  ---
+  duration_ms: 1.327248
+  type: 'test'
+  ...
+# Subtest: an explicit old turn and delayed evidence cannot revive ended authority
+ok 11 - an explicit old turn and delayed evidence cannot revive ended authority
+  ---
+  duration_ms: 0.550859
+  type: 'test'
+  ...
+# Subtest: trusted extraction requires clean identity, exact route snapshot and owner allowlist
+ok 12 - trusted extraction requires clean identity, exact route snapshot and owner allowlist
+  ---
+  duration_ms: 1.781161
+  type: 'test'
+  ...
+# Subtest: trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases
+ok 13 - trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases
+  ---
+  duration_ms: 2.899104
+  type: 'test'
+  ...
+# Subtest: the adapter revokes implicit tool authority on each turn-end signal
+ok 14 - the adapter revokes implicit tool authority on each turn-end signal
+  ---
+  duration_ms: 5.108281
+  type: 'test'
+  ...
+# Subtest: turn authority is bound to verified human text and locked across steps and sessions
+ok 15 - turn authority is bound to verified human text and locked across steps and sessions
+  ---
+  duration_ms: 5.286129
+  type: 'test'
+  ...
+# Subtest: inline documents and provenance mismatches cannot grant or inherit write authority
+ok 16 - inline documents and provenance mismatches cannot grant or inherit write authority
+  ---
+  duration_ms: 5.26041
+  type: 'test'
+  ...
+# Subtest: evidence skips synthetic user events, rejects them on verify, and hashes the human event
+ok 17 - evidence skips synthetic user events, rejects them on verify, and hashes the human event
+  ---
+  duration_ms: 0.984022
+  type: 'test'
+  ...
+# Subtest: inference policy persists and names invalid legacy values
+ok 18 - inference policy persists and names invalid legacy values
+  ---
+  duration_ms: 3.027318
+  type: 'test'
+  ...
+# Subtest: effective policy survives damaged and missing files and requires an explicit valid downgrade
+ok 19 - effective policy survives damaged and missing files and requires an explicit valid downgrade
+  ---
+  duration_ms: 3.37452
+  type: 'test'
+  ...
+# Subtest: repairing unrelated settings through HTTP keeps the effective local-only policy
+ok 20 - repairing unrelated settings through HTTP keeps the effective local-only policy
+  ---
+  duration_ms: 4.245472
+  type: 'test'
+  ...
+# Subtest: legacy unmarked PII is excluded by eligibility and v2 UI rows retain ledger fields
+ok 21 - legacy unmarked PII is excluded by eligibility and v2 UI rows retain ledger fields
+  ---
+  duration_ms: 0.808998
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 220.137118

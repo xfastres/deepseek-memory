@@ -105,7 +105,7 @@ export async function readJsonBody(req) {
 
 function requiresJson(req) {
   const contentType = (req.headers && req.headers['content-type']) || '';
-  return contentType.toLowerCase().startsWith('application/json');
+  return typeof contentType === 'string' && contentType.split(';', 1)[0].trim().toLowerCase() === 'application/json';
 }
 
 async function readWriteBody(req) {
@@ -169,6 +169,7 @@ export function createMemoryApp(options = {}) {
   }
 
   function runtimeFail(res, error) {
+    if (error instanceof EngineError) { fail(res, error); return; }
     if (error && typeof error.code === 'string') {
       const status = error.code === 'missing' ? 404
         : error.code === 'duplicate' ? 409
@@ -474,7 +475,7 @@ export function createMemoryApp(options = {}) {
       if (!authorizeWrite(req, res)) return;
       if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
       try {
-        const body = await readJsonBody(req);
+        const body = await readWriteBody(req);
         let ref = body.sourceRef;
         if (ref === undefined && typeof body.sessionId === 'string' && Number.isInteger(body.turn)) {
           const resolved = await resolveSafe(body.sessionId, body.turn);
@@ -590,7 +591,7 @@ export function createMemoryApp(options = {}) {
       if (!authorizeWrite(req, res)) return;
       if (!requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
       try {
-        const body = await readJsonBody(req);
+        const body = await readWriteBody(req);
         const memoryId = typeof body.memoryId === 'string' ? body.memoryId.trim() : '';
         if (memoryId === '') { writeJson(res, 400, { ok: false, error: 'missing-id' }); return; }
         const state = await service.state();
@@ -649,7 +650,7 @@ export function createMemoryApp(options = {}) {
         if (typeof next.autoAccept !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'autoAccept' }); return; }
         if (!Array.isArray(next.autoAcceptTypes)) { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'autoAcceptTypes' }); return; }
         if (!INFERENCE_POLICIES.includes(next.inferencePolicy)) { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'inferencePolicy' }); return; }
-        const written = writeSettings(dataDir, next);
+        const written = await writeSettings(dataDir, next);
         settings();
         writeJson(res, 200, { ok: true, ...written, choices: SETTINGS_CHOICES });
       } catch (error) {
@@ -786,7 +787,7 @@ export function createMemoryApp(options = {}) {
     return { candidates: { imported: imported.length, skipped } };
   }
 
-  return { routes, service, writer, runtime, evidence, writeToken, close: () => service.close(), settings };
+  return { routes, service, writer, runtime, evidence, writeToken, authorizeWrite, requiresJson, close: () => service.close(), settings };
 }
 
 /** Turn the handler table into the exact WebRoute list the web server wants. */

@@ -142,6 +142,7 @@ function errorResult(error) {
   if (error instanceof EngineError) return error.toResult();
   if (error instanceof SchemaError) return new EngineError('INVALID_ARGS').toResult();
   const code = error?.details?.code;
+  if (code === 'VISIBILITY_CHANGED') return new EngineError(code).toResult();
   if (code === 'STALE_BASE' || code === 'TARGET_INACTIVE') return new EngineError('STALE_TARGET').toResult();
   if (code === 'SCOPE_ESCALATION') return new EngineError('SCOPE_FORBIDDEN').toResult();
   if (['SENSITIVITY_DOWNGRADE_FORBIDDEN', 'UNDO_SUPERSEDED_BY_LATER_CHANGE', 'TARGET_CHANGE_NOT_FOUND', 'SCOPE_MISMATCH'].includes(code)) {
@@ -348,6 +349,16 @@ export class MemoryEngine {
     if (this.#state !== 'open') fail(this.#state === 'closing' || this.#state === 'closed' ? 'ENGINE_CLOSED' : 'ENGINE_NOT_OPEN');
   }
 
+  async sync() {
+    this.#requireOpen();
+    return await this.#enqueue(async () => {
+      this.#requireOpen();
+      const previous = this.#head;
+      const head = await this.#syncHead();
+      return { head, changed: head !== previous };
+    });
+  }
+
   async #syncHead(invisibleAddCommit) {
     const head = await this.#ledger.readHead();
     if (head !== this.#head) {
@@ -402,7 +413,7 @@ export class MemoryEngine {
 
   createTurnContext({ ownerId, workspaceId = null, sessionId, turnId, requestId, deadline, signal,
     inferencePolicy = 'active-model', modelLocality = 'unknown', sourceKind, synthetic = false,
-    userText = '', sourceRefs, turnRef, writeOrigin = 'user-explicit', allowedOps = [], allowedReasonKinds } = {}) {
+    userText = '', sourceRefs, turnRef, writeOrigin = 'user-explicit', allowedOps = [], allowedReasonKinds, isActive } = {}) {
     this.#requireOpen();
     if (ownerId !== this.ownerId || !workspaceKey(workspaceId) || ![sessionId, turnId, requestId].every(id => cleanId(id))
         || !sourceKinds.includes(sourceKind) || typeof synthetic !== 'boolean' || typeof userText !== 'string'
@@ -411,11 +422,12 @@ export class MemoryEngine {
         || !Array.isArray(allowedOps) || !Array.from(allowedOps).every(op => WRITE_OPS.includes(op))
         || (allowedReasonKinds !== undefined && (!Array.isArray(allowedReasonKinds)
           || !Array.from(allowedReasonKinds).every(kind => ['correction', 'evolution'].includes(kind))))
-        || (signal !== undefined && !(signal instanceof AbortSignal))) fail('NO_TURN_CONTEXT');
+        || (signal !== undefined && !(signal instanceof AbortSignal))
+        || (isActive !== undefined && typeof isActive !== 'function')) fail('NO_TURN_CONTEXT');
     const refs = Object.freeze(normalizeRefs(sourceRefs, sessionId));
     const data = Object.freeze({ ownerId, workspaceId, sessionId, turnId, requestId, deadline: deadlineTime(deadline), signal,
       inferencePolicy, modelLocality, sourceKind, synthetic, userText, sourceRefs: refs, turnRef: authorizeRef(turnRef, refs, sessionId),
-      writeOrigin, allowedOps: Object.freeze([...allowedOps]),
+      writeOrigin, isActive, allowedOps: Object.freeze([...allowedOps]),
       allowedReasonKinds: allowedReasonKinds && Object.freeze([...allowedReasonKinds]) });
     const context = Object.freeze({ ...data });
     this.#turns.set(context, data);
@@ -437,7 +449,11 @@ export class MemoryEngine {
 
   #verify(context, trusted = false, write = false) {
     const data = (trusted ? this.#ui : this.#turns).get(context);
-    if (!data || data.signal?.aborted || (data.deadline !== undefined && this.#now().getTime() >= data.deadline)
+    let active = true;
+    if (typeof data?.isActive === 'function') {
+      try { active = data.isActive() === true; } catch { active = false; }
+    }
+    if (!data || !active || data.signal?.aborted || (data.deadline !== undefined && this.#now().getTime() >= data.deadline)
         || (write && !trusted && (data.sourceKind !== 'user' || data.synthetic || data.sourceRefs.length === 0 || !data.turnRef))) {
       fail(trusted ? 'NO_UI_CONTEXT' : 'NO_TURN_CONTEXT');
     }
@@ -480,6 +496,11 @@ export class MemoryEngine {
       const context = this.#verify(turnContext, false, write);
       if (write) rejectSecret(input);
       const args = validateToolArgs(name, input, context);
+      if (!write) await this.#enqueue(async () => {
+        this.#requireOpen();
+        this.#verify(turnContext);
+        await this.#syncHead();
+      });
       if (write) {
         this.#prepareWrite(args, context);
         const key = replayKey(options, context);
@@ -487,21 +508,34 @@ export class MemoryEngine {
       }
       if (args.limit !== undefined) args.limit = Math.min(args.limit, this.#handleCapacity);
       const epoch = this.#epoch;
-      const barrier = () => {
+      const barrier = async () => {
+        this.#requireOpen();
+        this.#verify(turnContext);
+        // Refresh under the same queue as mutations, never publish an older
+        // projection over a newer in-process commit.
+        await this.#enqueue(async () => {
+          this.#requireOpen();
+          this.#verify(turnContext);
+          await this.#syncHead();
+        });
         this.#requireOpen();
         this.#verify(turnContext);
         if (epoch !== this.#epoch) fail('VISIBILITY_CHANGED');
         return this.#now().getTime();
       };
       const registerMemory = record => this.#register(context, record);
-      if (name === 'memory_search') return searchMemories(args, context, barrier(), this.#records.values(), registerMemory);
+      if (name === 'memory_search') {
+        const result = searchMemories(args, context, this.#now().getTime(), this.#records.values(), registerMemory);
+        await barrier();
+        return result;
+      }
       try {
         if (name === 'knowledge_search') return await searchKnowledge(args, context, { ...this.#spis, barrier,
           register: entry => this.#handles.register(context, { ...entry, visibilityEpoch: epoch }) });
         return await readKnowledge(args, context, { ...this.#spis, barrier, registerMemory,
           resolve: ref => this.#handles.resolve(context, ref), getMemory: id => this.#records.get(id), records: () => this.#records.values() });
       } finally {
-        barrier();
+        await barrier();
       }
     } catch (error) {
       return errorResult(error);
@@ -687,6 +721,12 @@ export class MemoryEngine {
     const turnRef = trusted ? undefined : context.turnRef;
     rejectSecret([sourceRefs, turnRef]);
     verify();
+    const diskHead = await this.#ledger.readHead();
+    verify();
+    if (diskHead !== this.#head) {
+      await this.#syncHead();
+      fail('VISIBILITY_CHANGED');
+    }
     const authority = this.#ledger.issueAuthority({
       kind, actor, userConfirmed: !auto, changeType: proposal.change_type, targetMemoryIds: targetIds,
       targetChangeId: proposal.target_change_id, allowDeclassify: trusted && context.allowDeclassify,
@@ -697,7 +737,7 @@ export class MemoryEngine {
     try {
       signal?.throwIfAborted();
       result = await this.#ledger.apply({ ...proposal, owner_id: context.ownerId, actor, user_confirmed: !auto,
-        source_kind: sourceKind, source_refs: sourceRefs }, { authority, signal });
+        source_kind: sourceKind, source_refs: sourceRefs }, { authority, signal, expectedHead: diskHead });
     } catch (error) {
       const receipt = await this.#ledger.findCommittedReceipt(proposal.idempotency_key);
       if (!receipt) {

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createMemoryApp } from '../host/http-app.js';
-import { API_PREFIX, APP_ROUTE_NAMES } from '../index.js';
+import { API_PREFIX, APP_ROUTE_NAMES, createRoutes } from '../index.js';
+import { TRACE_MARKER } from '../host/trace.js';
 
 const BROWSER = { 'sec-fetch-site': 'same-origin', origin: 'http://127.0.0.1:51840' };
 const JSON_HEADERS = { 'content-type': 'application/json' };
@@ -129,6 +130,63 @@ test('the write fence still refuses cross-site callers, and requires the session
 
     const state = await call(app, '/api/dsh-memory/state');
     assert.equal(state.json.memories.length, 1, 'only the accepted write landed');
+  });
+});
+
+test('trace switch shares the app write token and rejects non-boolean control values', async () => {
+  await withApp(async (dir, makeApp) => {
+    const app = makeApp();
+    let appCalls = 0;
+    const route = createRoutes({ dataDir: dir, getApp: () => { appCalls += 1; return app; } })
+      .find(entry => entry.path === '/api/dsh-memory/trace/switch');
+    assert.ok(route);
+    const invoke = async options => {
+      const res = makeResponse();
+      await route.handler(makeRequest(options), res);
+      return { status: res.captured.status, json: res.captured.body === '' ? null : JSON.parse(res.captured.body) };
+    };
+    assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, 'sec-fetch-site': 'cross-site', ...JSON_HEADERS }, body: { enabled: true } })).status, 403);
+    assert.equal(appCalls, 0, 'untrusted origins cannot trigger lazy app initialization');
+    assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS }, body: { enabled: true } })).status, 401);
+    assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, 'x-dsh-memory-token': app.writeToken, 'content-type': 'text/plain' }, body: 'true' })).status, 415);
+    assert.equal((await invoke({ method: 'POST', headers: { ...BROWSER, 'x-dsh-memory-token': app.writeToken, 'content-type': 'application/json-invalid' }, body: { enabled: true } })).status, 415);
+    const invalid = await invoke({ method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS, 'x-dsh-memory-token': app.writeToken }, body: { enabled: 'true' } });
+    assert.equal(invalid.status, 400);
+    await assert.rejects(readFile(join(dir, TRACE_MARKER), 'utf8'), { code: 'ENOENT' }, 'invalid input has no filesystem side effect');
+    const enabled = await invoke({ method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS, 'x-dsh-memory-token': app.writeToken }, body: { enabled: true } });
+    assert.equal(enabled.status, 200);
+    assert.equal(enabled.json.enabled, true);
+    assert.ok((await readFile(join(dir, TRACE_MARKER), 'utf8')).length > 0);
+    const disabled = await invoke({ method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS, 'x-dsh-memory-token': app.writeToken }, body: { enabled: false } });
+    assert.equal(disabled.status, 200);
+    assert.equal(disabled.json.enabled, false);
+    await assert.rejects(readFile(join(dir, TRACE_MARKER), 'utf8'), { code: 'ENOENT' });
+  });
+});
+
+test('candidate and objection routes reject credential-bearing bodies before persistence', async () => {
+  await withApp(async (_dir, makeApp) => {
+    const app = makeApp();
+    const secret = 'sk-proj-ABCDEFGHIJKLMNOPQRST';
+    const candidate = await call(app, '/api/dsh-memory/candidate', {
+      method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
+      body: { text: secret, type: 'fact', sourceRef: { session_id: 's1', event_seq: 2 } },
+    });
+    assert.equal(candidate.status, 422);
+    assert.equal(candidate.json.error, 'SECRET_DETECTED');
+    assert.equal((await call(app, '/api/dsh-memory/candidates')).json.candidates.length, 0);
+
+    const memoryId = (await addMemory(app, 'A non-sensitive test memory')).id;
+    assert.equal(typeof memoryId, 'string');
+    const objection = await call(app, '/api/dsh-memory/objections', {
+      method: 'POST', headers: { ...BROWSER, ...JSON_HEADERS },
+      body: { memoryId, kind: 'outdated', reason: secret },
+    });
+    assert.equal(objection.status, 422);
+    assert.equal(objection.json.error, 'SECRET_DETECTED');
+    const after = (await call(app, '/api/dsh-memory/objections')).json;
+    assert.equal(after.suppressed.includes(memoryId), false);
+    assert.equal(after.review_pending.includes(memoryId), false);
   });
 });
 

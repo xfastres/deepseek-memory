@@ -28,7 +28,7 @@ import {
 import { CONTEXT_NAME, createInjectionRuntime } from './host/injection.js';
 import { loadConfig, resolveConstraints } from './host/constraints.js';
 import { ENGINE_TOOL_SCHEMAS, detectPII, redactSecrets, scanSecrets } from '../memory-engine/src/index.js';
-import { createInferenceGuard, modelTargetOf, sessionIdOf, sessionStartInfo } from './host/inference-guard.js';
+import { createInferenceGuard, modelTargetOf, sessionIdOf, sessionStartInfo, OutboundBoundaryError } from './host/inference-guard.js';
 import { createTurnContextRegistry } from './host/turn-context.js';
 import { isHumanMessage, syntheticFlags } from './host/session-evidence.js';
 import { toUiMemory } from './host/ledger-service.js';
@@ -36,6 +36,30 @@ import { createEffectiveSettingsReader } from './host/settings.js';
 import { createTrace, envValue, traceEnabled, TRACE_FILE, TRACE_MARKER } from './host/trace.js';
 
 export { API_PREFIX, isTrustedWrite, writeJson };
+
+export const HOST_SECURITY_SERVICE = 'dshMemorySecurity';
+
+const hostSecurityContexts = new WeakMap();
+const liveSecurityContexts = new WeakSet();
+
+/**
+ * Return the one host-owned guard/turn registry for this plugin context.
+ * Available to dsh-memory's own context and to sibling plugins that explicitly
+ * declare Cordis dependency `inject: ['dshMemorySecurity']`; never exposed
+ * globally or through uninjected/root contexts, and invalidated on dispose.
+ */
+export function getHostSecurityContext(ctx) {
+  if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return null;
+  const own = hostSecurityContexts.get(ctx);
+  if (own && liveSecurityContexts.has(own)) return own;
+  if (!ctx.fiber?.runtime) return null;
+  try {
+    const injected = ctx[HOST_SECURITY_SERVICE];
+    return injected && liveSecurityContexts.has(injected) ? injected : null;
+  } catch {
+    return null;
+  }
+}
 
 export const ROUTE_PREFIX = API_PREFIX;
 export const PING_PATH = `${API_PREFIX}/ping`;
@@ -215,12 +239,16 @@ export function createRoutes({ dataDir = resolveDataDir(), lookup = () => undefi
     handler: async (req, res) => {
       if (req.method !== 'POST') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
       if (!isTrustedWrite(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }
-      // The token lives on the memory app; without it a cross-origin page could
-      // toggle diagnostics. The environment case is fixed and refuses this.
+      const app = getApp();
+      if (!app.authorizeWrite(req, res)) return;
+      if (!app.requiresJson(req)) { writeJson(res, 415, { ok: false, error: 'json-required' }); return; }
+      // The trace marker is a formal write: it shares the memory app's loopback
+      // token and rejects ambiguous control values before touching disk.
       let want;
       try {
         const body = await readJsonBody(req);
-        want = body !== null && typeof body === 'object' && body.enabled === true;
+        if (typeof body.enabled !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-enabled' }); return; }
+        want = body.enabled;
       } catch {
         writeJson(res, 400, { ok: false, error: 'bad-request' });
         return;
@@ -431,11 +459,104 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
   const settings = createEffectiveSettingsReader(dataDir);
   settings();
   const trace = createTrace({ dir: dataDir, now });
-  const inferenceGuard = createInferenceGuard({ getPolicy: () => settings().inferencePolicy, trace });
+  const turnBySignal = new WeakMap();
+  const compiledBySignal = new WeakMap();
+  const compiledBySession = new Map();
+  const activeSignalsBySession = new Map();
+  const promptScopes = new WeakMap();
+
+  function trackTurnSignal(sessionId, turn, signal, agent) {
+    if (!(signal instanceof AbortSignal) || signal.aborted) return;
+    turnBySignal.set(signal, { sessionId, turn, agent: agent ?? null });
+    let signals = activeSignalsBySession.get(sessionId);
+    if (!signals) {
+      signals = new Set();
+      activeSignalsBySession.set(sessionId, signals);
+    }
+    signals.add(signal);
+  }
+
+  function clearSessionSignals(sessionId, turn) {
+    const signals = activeSignalsBySession.get(sessionId);
+    if (!signals) return;
+    for (const signal of [...signals]) {
+      const bound = turnBySignal.get(signal);
+      if (turn === undefined || !bound || bound.turn === turn) {
+        turnBySignal.delete(signal);
+        compiledBySignal.delete(signal);
+        signals.delete(signal);
+      }
+    }
+    if (signals.size === 0) activeSignalsBySession.delete(sessionId);
+  }
+
+  async function verifyCompiledBeforeSend({ sessionIds, signal }) {
+    if (closed || !app) return;
+    const ids = [...new Set((Array.isArray(sessionIds) ? sessionIds : [])
+      .filter(id => typeof id === 'string' && id.length > 0))];
+    const compiled = signal instanceof AbortSignal ? compiledBySignal.get(signal) : undefined;
+    if (!compiled) {
+      // A session with compiled prompt context may not silently fall back to an unbound request.
+      const hasCompiledSession = ids.some(id => compiledBySession.has(id));
+      if (hasCompiledSession || (ids.length === 0 && compiledBySession.size > 0)) {
+        throw new OutboundBoundaryError();
+      }
+      return;
+    }
+    if (signal.aborted || compiled.signal?.aborted || ids.length > 1
+        || (ids.length === 1 && ids[0] !== compiled.sessionId)) {
+      throw new OutboundBoundaryError();
+    }
+    if (compiled.memoryIds.size === 0) return;
+
+    await app.service.open();
+    const fence = await app.service.acquireVisibilityFence();
+    try {
+      if (signal.aborted || compiled.signal?.aborted) throw new OutboundBoundaryError();
+      const ui = app.service.createUiContext({ workspaceId: compiled.workspaceId ?? null });
+      const activeRows = app.service.engine.trustedList(ui).memories ?? [];
+      const liveSuppressed = await app.runtime.suppressedIds();
+      const activeIds = new Set(
+        activeRows
+          .filter(memory => promptSafe(memory) && !liveSuppressed.includes(memory.memory_id))
+          .map(memory => memory.memory_id),
+      );
+      const retractedIds = [...compiled.memoryIds].filter(id => !activeIds.has(id));
+      if (retractedIds.length > 0) {
+        trace.emit('outbound:retracted-before-send', {
+          sessionId: compiled.sessionId,
+          turn: compiled.turn,
+          retractedIds,
+        });
+        const err = new Error('Compiled memory was retracted before model dispatch.');
+        err.name = 'MemoryRetractedError';
+        err.code = 'MEMORY_RETRACTED_BEFORE_SEND';
+        err.status = 409;
+        err.retractedIds = retractedIds;
+        throw err;
+      }
+      // The caller releases this only after the adapter has begun transport and yielded its first result.
+      return fence.release;
+    } catch (error) {
+      await fence.release();
+      throw error;
+    }
+  }
+
+  const inferenceGuard = createInferenceGuard({
+    getPolicy: () => settings().inferencePolicy,
+    trace,
+    beforeSend: verifyCompiledBeforeSend,
+  });
   const turnContextRegistry = createTurnContextRegistry({
     getService: () => getApp().service, getSettings: settings, getEvidence: () => getApp().evidence, inferenceGuard,
   });
-  const promptScopes = new WeakMap();
+  const sharedSecurity = Object.freeze({ inferenceGuard, turnContextRegistry });
+  liveSecurityContexts.add(sharedSecurity);
+  hostSecurityContexts.set(ctx, sharedSecurity);
+  if (typeof ctx.provide === 'function') {
+    attempt(() => keep(ctx, ctx.provide(HOST_SECURITY_SERVICE, sharedSecurity)));
+  }
   let suppressed = [];
   const injection = createInjectionRuntime({
     now,
@@ -529,6 +650,9 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
 
   keep(ctx, async () => {
     closed = true;
+    liveSecurityContexts.delete(sharedSecurity);
+    if (hostSecurityContexts.get(ctx) === sharedSecurity) hostSecurityContexts.delete(ctx);
+    activeSignalsBySession.clear();
     await refreshQueue;
     await flushing;
     await app?.close();
@@ -565,12 +689,28 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
           if (!app || policy.enabled !== true || closed || (!guarded && policy.inferencePolicy === 'local-only')) return '';
           const scope = context?.scope;
           const bound = scope && typeof scope === 'object' ? promptScopes.get(scope) : undefined;
-          const sessionId = sessionIdOf(context) ?? sessionIdOf(scope) ?? bound?.sessionId;
-          const target = modelTargetOf(context) ?? modelTargetOf(scope);
+          const signal = context?.signal instanceof AbortSignal ? context.signal : undefined;
+          const sigBound = signal && !signal.aborted ? turnBySignal.get(signal) : undefined;
+          const sessionId = sessionIdOf(context) ?? sessionIdOf(scope) ?? sigBound?.sessionId ?? bound?.sessionId;
+          const rawTarget = modelTargetOf(context) ?? modelTargetOf(scope);
+          const target = inferenceGuard.resolveTarget(ctx, rawTarget);
           if (!sessionId || !inferenceGuard.canInjectForSession(sessionId, target).allowed) return '';
+          const positiveTurn = value => Number.isSafeInteger(value) && value > 0;
+          const explicitTurn = positiveTurn(context?.turn) ? context.turn : positiveTurn(scope?.turn) ? scope.turn : undefined;
+          const signalTurn = sigBound
+            && sigBound.sessionId === sessionId
+            && (!sigBound.agent || !(context?.agent ?? scope) || sigBound.agent === (context?.agent ?? scope))
+            ? sigBound.turn
+            : undefined;
+          const scopeTurn = bound?.sessionId === sessionId && positiveTurn(bound.turn) ? bound.turn : undefined;
+          const turn = explicitTurn ?? signalTurn ?? scopeTurn;
+          // Explicit turn numbers and scope hints do not replace the host's live AbortSignal.
+          if (!positiveTurn(turn) || !signal || !sigBound || sigBound.sessionId !== sessionId || sigBound.turn !== turn) return '';
           const exec = {
-            sessionId, turn: context?.turn ?? scope?.turn ?? (bound?.sessionId === sessionId ? bound.turn : undefined),
-            workspaceId: context?.workspaceId ?? scope?.workspaceId, modelTarget: target,
+            sessionId, turn,
+            workspaceId: context?.workspaceId ?? scope?.workspaceId,
+            modelTarget: target,
+            ...(signal ? { signal } : {}),
           };
           const observation = turnContextRegistry.promptObservation(exec);
           if (injection.snapshot.degraded || !injection.snapshot.at) return '';
@@ -584,9 +724,19 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
             observation, memories, available,
             handleFor: memory => app.service.preloadSessionHandles(turnContext, [memory])[0],
           });
+          const chosenIds = built.chosen.map(entry => entry.memory?.id).filter(Boolean);
+          const compiled = {
+            sessionId,
+            turn,
+            workspaceId: observation.workspaceId ?? null,
+            memoryIds: new Set(chosenIds),
+            signal,
+          };
+          compiledBySignal.set(signal, compiled);
+          compiledBySession.set(sessionId, compiled);
           if (built.text) inferenceGuard.markTainted(sessionId, 'prompt-injection');
           contextState.chars += built.text.length;
-          trace.emit('inject', { sessionId, chars: built.text.length, chosen: built.chosen.length });
+          trace.emit('inject', { sessionId, turn, chars: built.text.length, chosen: built.chosen.length, memoryIds: chosenIds });
           return built.text;
         } catch (error) {
           const code = error?.code ?? 'PROVIDER_FAILED';
@@ -653,7 +803,11 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
   }
 
   if (typeof ctx.on === 'function') {
-    const endTurn = (payload, turn) => turnContextRegistry.endTurn(sessionIdOf(payload), turn);
+    const endTurn = (payload, turn) => {
+      const id = sessionIdOf(payload);
+      clearSessionSignals(id, turn);
+      turnContextRegistry.endTurn(id, turn);
+    };
     const lifecycle = {
       'agent/turn-stopping': payload => endTurn(payload, payload?.turn),
       'agent/status': payload => {
@@ -662,7 +816,9 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
       'agent/disposed': payload => endTurn(payload),
       'session/event': (session, event) => {
         if (event?.type === 'turn/end') {
-          turnContextRegistry.endTurn(sessionIdOf(session) ?? session?.id, event.data?.turn);
+          const id = sessionIdOf(session) ?? session?.id;
+          clearSessionSignals(id, event.data?.turn);
+          turnContextRegistry.endTurn(id, event.data?.turn);
         }
       },
     };
@@ -671,12 +827,18 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
     attempt(() => keep(ctx, ctx.on('agent/pre-step', async function (payload, next) {
       const guarded = servicesGuarded();
       const observed = turnContextRegistry.observe(payload);
+      let resolvedTarget;
       if (observed) {
         if (!inferenceGuard.hasSession(observed.sessionId) && isCleanFirstStep(payload)) {
           inferenceGuard.registerSessionStart(observed.sessionId, { inheritedEventCount: 0 });
         }
-        const target = modelTargetOf(payload);
-        if (target !== undefined) inferenceGuard.setSessionModel(observed.sessionId, target);
+        const rawTarget = modelTargetOf(payload);
+        resolvedTarget = inferenceGuard.resolveTarget(ctx, rawTarget);
+        if (resolvedTarget !== undefined) inferenceGuard.setSessionModel(observed.sessionId, resolvedTarget);
+        if (payload?.signal instanceof AbortSignal) {
+          trackTurnSignal(observed.sessionId, observed.turn, payload.signal, payload.agent);
+          inferenceGuard.associateSignal(payload.signal, observed.sessionId);
+        }
         if (this && this !== ctx && typeof this === 'object') {
           const prior = promptScopes.get(this);
           promptScopes.set(this, prior === undefined || prior?.sessionId === observed.sessionId ? observed : null);
@@ -689,8 +851,17 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
       trace.emit('pre-step:enter', { sessionId: observed?.sessionId ?? null, turn: observed?.turn ?? null, step: payload?.step });
       const policy = settings();
       if (policy.enabled === true && (guarded || policy.inferencePolicy !== 'local-only')
-          && observed && inferenceGuard.canInjectForSession(observed.sessionId).allowed
-          && !injection.snapshot.at) await refresh();
+          && observed && inferenceGuard.canInjectForSession(observed.sessionId, resolvedTarget).allowed) {
+        try {
+          const currentApp = getApp();
+          await currentApp.service.open();
+          const synced = await currentApp.service.sync();
+          if (!injection.snapshot.at || synced.changed) await refresh();
+        } catch (error) {
+          contextState.error = redactSecrets(String(error?.message ?? error));
+          trace.emit('refresh:failed', { error: contextState.error });
+        }
+      }
       flushInjections();
       trace.emit('pre-step:exit', { providerRegistered: contextState.registered, skipped: contextState.skipped });
       return next();

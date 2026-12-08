@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, toNamespacedPath } from 'node:path';
@@ -99,6 +101,19 @@ test('engine open shares one promise and close drains queued commits', async t =
   assert.ok(engine.visibilityEpoch >= initEpoch + 2);
   assert.throws(() => engine.createUiContext(), { code: 'ENGINE_CLOSED' });
   assert.equal((await ledger.listMemories()).length, 2);
+});
+
+test('turn liveness is rechecked when a queued write reaches the engine commit path', async t => {
+  const f = await fixture(t);
+  await f.engine.open();
+  await f.ledger.open();
+  let active = true;
+  const context = f.turn({ isActive: () => active });
+  const pending = f.write({ op: 'save', content: 'Queued write must not outlive its user turn.' }, context);
+  active = false;
+  const result = await pending;
+  assert.equal(result.code, 'NO_TURN_CONTEXT');
+  assert.equal((await f.ledger.listMemories()).length, 0);
 });
 
 test('canonical roots have one engine owner until close, and a failed open releases its reservation', async t => {
@@ -652,6 +667,40 @@ test('memory search filters by scope, owner, type, status and the half-open vali
   assert.deepEqual((await search('Reference', turn(), { type: 'constraint' })).results, []);
 });
 
+test('a completed retraction from another OS process invalidates the next search and cached handle', async t => {
+  const { engine, root, turn, search, read } = await fixture(t);
+  await engine.open();
+  const phrase = 'Cross-process storage retraction fixture';
+  const saved = await engine.trustedWrite(engine.createUiContext({ workspaceId }), { op: 'save', content: phrase, type: 'fact' });
+  assert.equal(saved.status, 'saved');
+  const before = (await search(phrase, turn())).results[0];
+  assert.equal(before.summary, phrase);
+  assert.equal((await read(before.ref, turn())).content, phrase);
+  const oldEpoch = engine.visibilityEpoch;
+  const moduleUrl = new URL('../../provider-git-ledger/src/ledger.js', import.meta.url).href;
+  const worker = `
+    import { MemoryLedger } from ${JSON.stringify(moduleUrl)};
+    const [root, ownerId, id] = process.argv.slice(1);
+    const ledger = await new MemoryLedger({ root, ownerId }).open();
+    const current = await ledger.getMemory(id);
+    const receipt = await ledger.apply({
+      idempotency_key: 'external-process-retract', change_type: 'RETRACT',
+      owner_id: ownerId, target_memory_id: id, expected_base_change_id: current.last_change_id,
+      source_kind: 'user-explicit', source_refs: [{ session_id: 'synthetic-maintenance', event_seq: 1 }],
+    });
+    process.stdout.write(JSON.stringify({ pid: process.pid, commit: receipt.commit, status: receipt.status }));
+  `;
+  const { stdout } = await promisify(execFile)(process.execPath,
+    ['--input-type=module', '-e', worker, root, ownerId, saved.memoryId], { timeout: 15000, windowsHide: true });
+  const receipt = JSON.parse(stdout);
+  assert.notEqual(receipt.pid, process.pid);
+  assert.match(receipt.commit, /^[0-9a-f]{40}$/u);
+  assert.equal(receipt.status, 'committed');
+  assert.deepEqual((await search(phrase, turn())).results, []);
+  assert.deepEqual(await read(before.ref, turn()), { ok: false, code: 'STALE_REF' });
+  assert.ok(engine.visibilityEpoch > oldEpoch, 'external HEAD movement invalidates the old projection');
+});
+
 test('knowledge SPIs filter provenance, enforce revisions and budgets, and verify each history neighbor', async t => {
   const document = { ownerId, scope: 'workspace:team', sourceId: 'vault', path: 'docs/rules.md', chunkId: 'chunk-1',
     revision: 'rev-1', contentHash: 'hash-1', content: 'Line one\nLine two\nLine three\n' + 'α content '.repeat(120) };
@@ -677,6 +726,8 @@ test('knowledge SPIs filter provenance, enforce revisions and budgets, and verif
     docsSearch: async request => {
       spiCalls.push(request);
       return [document, { ...document, path: '/hidden.md' }, { ...document, path: 'docs/private.md', sensitivity: 'private' },
+        { ...document, path: 'docs/13800138000.md' },
+        { ...document, path: 'docs/sk-proj-ABCDEFGHIJKLMNOPQRST.md' },
         { ...document, path: 'docs/foreign.md', scope: 'workspace:other' }, { ...document, path: 'docs/person.md', ownerId: 'foreign' }];
     },
     historySearch: async request => {
@@ -757,6 +808,75 @@ test('the visibility barrier rejects SPI results that straddle a forget commit',
   try {
     await entered.promise;
     assert.equal((await write({ op: 'forget', target: saved.ref })).status, 'forgotten');
+  } finally {
+    released.resolve();
+  }
+  assert.deepEqual(await pending, { ok: false, code: 'VISIBILITY_CHANGED' });
+});
+
+test('external ledger HEAD movement invalidates a knowledge search while its SPI is in flight', async t => {
+  const entered = deferred();
+  const released = deferred();
+  const oldDoc = { ownerId, scope: 'global', sourceId: 'external-fixture', path: 'docs/external.md',
+    chunkId: 'external-1', revision: 'r1', contentHash: 'h1', content: 'external snapshot' };
+  const { engine, ledger, call, write } = await fixture(t, { docsSearch: async () => {
+    entered.resolve();
+    await released.promise;
+    return [oldDoc];
+  } });
+  await engine.open();
+  await ledger.open();
+  const saved = await engine.trustedWrite(engine.createUiContext({ workspaceId }), { op: 'save', content: 'External retraction invalidates SPI snapshot' });
+  const pending = call('knowledge_search', { query: 'external', source: 'docs' });
+  try {
+    await entered.promise;
+    const current = await ledger.getMemory(saved.memoryId);
+    await ledger.apply({
+      idempotency_key: 'external-retract-during-spi',
+      change_type: 'RETRACT',
+      owner_id: ownerId,
+      target_memory_id: saved.memoryId,
+      expected_base_change_id: current.last_change_id,
+      source_kind: 'user-explicit',
+      source_refs: [{ session_id: 'external-maintenance', event_seq: 2 }],
+    });
+  } finally {
+    released.resolve();
+  }
+  assert.deepEqual(await pending, { ok: false, code: 'VISIBILITY_CHANGED' });
+});
+
+test('external ledger HEAD movement invalidates a knowledge read before it returns', async t => {
+  const entered = deferred();
+  const released = deferred();
+  const oldDoc = { ownerId, scope: 'global', sourceId: 'external-reader', path: 'docs/read.md',
+    chunkId: 'read-1', revision: 'r1', contentHash: 'h1', content: 'read snapshot' };
+  const { engine, ledger, call, write, read } = await fixture(t, {
+    docsSearch: async () => [oldDoc],
+    docReader: async () => {
+      entered.resolve();
+      await released.promise;
+      return { item: oldDoc };
+    },
+  });
+  await engine.open();
+  await ledger.open();
+  const saved = await engine.trustedWrite(engine.createUiContext({ workspaceId }), { op: 'save', content: 'External retraction invalidates read snapshot' });
+  const search = await call('knowledge_search', { query: 'read', source: 'docs' });
+  const ref = search.results[0].ref;
+  const pending = read(ref);
+  try {
+    await entered.promise;
+    const current = await ledger.getMemory(saved.memoryId);
+    await ledger.apply({
+      idempotency_key: 'external-retract-during-read',
+      change_type: 'RETRACT',
+      owner_id: ownerId,
+      target_memory_id: saved.memoryId,
+      expected_base_change_id: current.last_change_id,
+      source_kind: 'user-explicit',
+      source_refs: [{ session_id: 'external-maintenance', event_seq: 3 }],
+    });
   } finally {
     released.resolve();
   }

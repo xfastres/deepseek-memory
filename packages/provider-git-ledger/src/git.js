@@ -62,13 +62,19 @@ export class GitRepo {
       const child = spawn(this.command, args, { cwd: this.root, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
       let stdout = '';
       let stderr = '';
+      let childError;
       const timer = setTimeout(() => child.kill(), this.timeoutMs);
       const onAbort = () => child.kill();
       signal?.addEventListener('abort', onAbort, { once: true });
       child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
       child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
       child.on('error', (error) => {
+        // A post-spawn error (for example, a failed kill) does not prove exit.
+        // Do not let the caller clear its writer fence until close is observed.
+        childError = error;
+        if (child.pid !== undefined) return;
         clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
         reject(new GitError(`git failed to launch: ${error.message}`, { args }));
       });
       child.on('close', (code) => {
@@ -85,7 +91,8 @@ export class GitRepo {
         } catch {
           // A handle already gone cannot hold anything open.
         }
-        if (code !== 0) reject(new GitError(`git ${args[0]} exited ${code}: ${stderr.trim()}`, { args, exitCode: code, stderr }));
+        if (childError) reject(new GitError(`git ${args[0]} child-process error: ${childError.message}`, { args, exitCode: code, stderr }));
+        else if (code !== 0) reject(new GitError(`git ${args[0]} exited ${code}: ${stderr.trim()}`, { args, exitCode: code, stderr }));
         else resolve(stdout);
       });
       if (input !== undefined) child.stdin.end(input);

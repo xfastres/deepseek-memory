@@ -1,0 +1,160 @@
+TAP version 13
+# Subtest: trace redacts nested secrets, credential-valued fields and keys before returning or appending
+ok 1 - trace redacts nested secrets, credential-valued fields and keys before returning or appending
+  ---
+  duration_ms: 11.802581
+  type: 'test'
+  ...
+# Subtest: locality permits literal HTTP(S) loopback and fails closed on ambiguity
+ok 2 - locality permits literal HTTP(S) loopback and fails closed on ambiguity
+  ---
+  duration_ms: 1.324057
+  type: 'test'
+  ...
+# Subtest: taint survives policy changes, inherited sessions and unproven clearing
+ok 3 - taint survives policy changes, inherited sessions and unproven clearing
+  ---
+  duration_ms: 2.98745
+  type: 'test'
+  ...
+# Subtest: guard readiness requires an installed outbound wrapper on the current llm service
+ok 4 - guard readiness requires an installed outbound wrapper on the current llm service
+  ---
+  duration_ms: 0.940784
+  type: 'test'
+  ...
+# Subtest: the transport guard rechecks prepared streams, middleware, retries and restores methods
+ok 5 - the transport guard rechecks prepared streams, middleware, retries and restores methods
+  ---
+  duration_ms: 4.447129
+  type: 'test'
+  ...
+# Subtest: an unresolved request waits for routing and checks sync and async resolved configurations
+ok 6 - an unresolved request waits for routing and checks sync and async resolved configurations
+  ---
+  duration_ms: 1.893347
+  type: 'test'
+  ...
+# Subtest: anonymous and unproven remote calls fail closed while compaction carries its owning session
+ok 7 - anonymous and unproven remote calls fail closed while compaction carries its owning session
+  ---
+  duration_ms: 1.426039
+  type: 'test'
+  ...
+# Subtest: the adapter proves a clean session at turn one only without inherited context
+ok 8 - the adapter proves a clean session at turn one only without inherited context
+  ---
+  duration_ms: 14.352398
+  type: 'test'
+  ...
+# Subtest: late services are guarded through injection and the pre-step fallback, then restored
+ok 9 - late services are guarded through injection and the pre-step fallback, then restored
+  ---
+  duration_ms: 3.38292
+  type: 'test'
+  ...
+# Subtest: implicit authority requires a non-idle agent and an in-flight turn through evidence resolution
+ok 10 - implicit authority requires a non-idle agent and an in-flight turn through evidence resolution
+  ---
+  duration_ms: 1.141665
+  type: 'test'
+  ...
+# Subtest: an explicit old turn and delayed evidence cannot revive ended authority
+ok 11 - an explicit old turn and delayed evidence cannot revive ended authority
+  ---
+  duration_ms: 0.574027
+  type: 'test'
+  ...
+# Subtest: trusted extraction requires clean identity, exact route snapshot and owner allowlist
+ok 12 - trusted extraction requires clean identity, exact route snapshot and owner allowlist
+  ---
+  duration_ms: 2.18388
+  type: 'test'
+  ...
+# Subtest: trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases
+ok 13 - trusted extraction rechecks the actual wrapped host call and rejects ambiguous route aliases
+  ---
+  duration_ms: 2.149499
+  type: 'test'
+  ...
+# Subtest: the adapter revokes implicit tool authority on each turn-end signal
+ok 14 - the adapter revokes implicit tool authority on each turn-end signal
+  ---
+  duration_ms: 4.00518
+  type: 'test'
+  ...
+# Subtest: turn authority is bound to verified human text and locked across steps and sessions
+ok 15 - turn authority is bound to verified human text and locked across steps and sessions
+  ---
+  duration_ms: 2.902593
+  type: 'test'
+  ...
+# Subtest: inline documents and provenance mismatches cannot grant or inherit write authority
+ok 16 - inline documents and provenance mismatches cannot grant or inherit write authority
+  ---
+  duration_ms: 6.524491
+  type: 'test'
+  ...
+# Subtest: evidence skips synthetic user events, rejects them on verify, and hashes the human event
+ok 17 - evidence skips synthetic user events, rejects them on verify, and hashes the human event
+  ---
+  duration_ms: 1.09836
+  type: 'test'
+  ...
+# Subtest: inference policy persists and names invalid legacy values
+ok 18 - inference policy persists and names invalid legacy values
+  ---
+  duration_ms: 3.823418
+  type: 'test'
+  ...
+# Subtest: effective policy survives damaged and missing files and requires an explicit valid downgrade
+ok 19 - effective policy survives damaged and missing files and requires an explicit valid downgrade
+  ---
+  duration_ms: 3.695087
+  type: 'test'
+  ...
+# Subtest: repairing unrelated settings through HTTP keeps the effective local-only policy
+ok 20 - repairing unrelated settings through HTTP keeps the effective local-only policy
+  ---
+  duration_ms: 4.742731
+  type: 'test'
+  ...
+# Subtest: legacy unmarked PII is excluded by eligibility and v2 UI rows retain ledger fields
+ok 21 - legacy unmarked PII is excluded by eligibility and v2 UI rows retain ledger fields
+  ---
+  duration_ms: 0.950438
+  type: 'test'
+  ...
+# Subtest: trusted extraction admission requires current LLM wrapping and a session lifecycle hook
+ok 22 - trusted extraction admission requires current LLM wrapping and a session lifecycle hook
+  ---
+  duration_ms: 8.270188
+  type: 'test'
+  ...
+# Subtest: a synthetic host lifecycle event retires the session id for extraction and prompt eligibility
+ok 23 - a synthetic host lifecycle event retires the session id for extraction and prompt eligibility
+  ---
+  duration_ms: 1.840678
+  type: 'test'
+  ...
+# Subtest: a prepared extraction remains bound to the wrapped service that prepared it
+ok 24 - a prepared extraction remains bound to the wrapped service that prepared it
+  ---
+  duration_ms: 5.256138
+  type: 'test'
+  ...
+# Subtest: an admitted dispatch still checks session disposal across awaited host request middleware
+ok 25 - an admitted dispatch still checks session disposal across awaited host request middleware
+  ---
+  duration_ms: 5.307734
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 258.885219

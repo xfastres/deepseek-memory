@@ -1,7 +1,7 @@
 import { sha256 } from '../../provider-git-ledger/src/schema.js';
 import { inScope, isEffectivelyPrivate, isValidAt, isVisible, bigramOverlap, normalizeLiteral } from './dedup.js';
 import { EngineError } from './errors.js';
-import { detectPII, redactSecrets } from './security.js';
+import { detectPII, redactSecrets, scanSecrets } from './security.js';
 import { isSafeRelativePath } from './tools.js';
 
 const unknown = () => { throw new EngineError('HANDLE_UNKNOWN'); };
@@ -55,7 +55,7 @@ function eligible(row, kind, context, now, scope = 'all') {
       || row.private === true || row.suppressed === true
       || (row.status !== undefined && row.status !== 'active' && !(kind === 'H' && row.status === 'completed'))
       || row.visible === false || row.authorized === false || !isValidAt(row, now)
-      || isEffectivelyPrivate(row) || detectPII([row.text, row.summary])) return false;
+      || isEffectivelyPrivate(row) || detectPII([row.text, row.summary, row.path]) || scanSecrets(row.path)) return false;
   if (kind === 'H') {
     const events = [row.eventType, row.event_type, row.kind, row.type];
     return row.completed !== false && useful(rowSession(row)) && ['user', 'assistant'].includes(roleOf(row))
@@ -117,7 +117,7 @@ export async function searchKnowledge(args, context, { historySearch, docsSearch
     const value = await callSpi(spi, spiArgs(context, { ...args, hops: 0 }));
     return [kind, Array.isArray(value) ? value : value?.results ?? []];
   }));
-  const now = barrier();
+  const now = await barrier();
   const results = [];
   const seen = new Set();
   for (const [kind, rows] of groups) {
@@ -194,7 +194,7 @@ export async function readKnowledge(args, context, { resolve, getMemory, records
   const budget = args.tokenBudget ?? 1024;
   const result = baseResult(args.ref, budget);
   if (entry.kind === 'M') {
-    const now = barrier();
+    const now = await barrier();
     const record = getMemory(entry.memoryId);
     if (!isVisible(record, context, now)) stale();
     if (record.last_change_id !== entry.changeId) throw new EngineError('STALE_REF', { currentHandle: registerMemory(record) });
@@ -212,11 +212,11 @@ export async function readKnowledge(args, context, { resolve, getMemory, records
   const response = await callSpi(reader, lookup);
   const row = response?.item ?? response?.entry ?? response;
   const location = row && identify(row, kind);
-  const assertCurrent = (now) => {
+  const assertCurrent = async (now) => {
     if (!location || !eligible(row, kind, context, now) || identity(kind, row, location) !== entry.memoryId
         || version(location) !== entry.changeId) stale();
   };
-  assertCurrent(barrier());
+  await assertCurrent(await barrier());
   const content = applyRange(safeText(bodyOf(row)), args.range);
   const bodyReserve = Math.min(cost(content) - 2, Math.floor((budget - cost(result)) / 3));
   const attachmentBudget = budget - bodyReserve;
@@ -224,8 +224,8 @@ export async function readKnowledge(args, context, { resolve, getMemory, records
   if (kind === 'D') {
     const links = relatedPaths ? await callSpi(relatedPaths, spiArgs(context, { ...location, scope: entry.scope }))
       : response?.relatedPaths ?? response?.related_paths ?? row.relatedPaths ?? row.related_paths ?? [];
-    const now = barrier();
-    assertCurrent(now);
+    const now = await barrier();
+    await assertCurrent(now);
     const ids = new Set(Array.isArray(links) ? links.filter(link => usableLink(link, location))
       .map(link => link.memoryId ?? link.memory_id) : []);
     const constraints = [...records()].filter(record => ids.has(record.memory_id)
@@ -234,8 +234,8 @@ export async function readKnowledge(args, context, { resolve, getMemory, records
       content: compact(record.content),
     })), attachmentBudget, 2);
   } else if (args.neighbors > 0) {
-    const now = barrier();
-    assertCurrent(now);
+    const now = await barrier();
+    await assertCurrent(now);
     const neighbors = Array.isArray(response?.neighbors) ? response.neighbors : [];
     const seen = new Set([entry.memoryId]);
     const authorized = [];

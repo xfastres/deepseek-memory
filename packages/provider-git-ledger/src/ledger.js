@@ -23,7 +23,7 @@ import { atomicWrite } from './atomic-file.js';
 import { dirname, join, resolve } from 'node:path';
 import { GitRepo, GitError, LedgerConflictError, recordIdFromPath } from './git.js';
 import { normalizeSourceRefs } from './canonical.js';
-import { LedgerLockError, RepoLock } from './lock.js';
+import { LedgerLockError, LOCK_DIR, LOCK_GATE_FILE, RepoLock } from './lock.js';
 import {
   CATEGORY_TO_TYPE,
   CHANGE_TYPES,
@@ -107,6 +107,7 @@ const acceptAllEvidence = async () => ({ verified: false, reason: 'no session ve
 
 export class MemoryLedger {
   #authorities = new WeakMap();
+  #pendingRelease;
 
   issueAuthority({ kind, actor = 'user', userConfirmed = true, changeType, targetMemoryIds, targetChangeId,
     allowDeclassify = false, allowScopeChange = false, turnRef, reason } = {}) {
@@ -163,7 +164,7 @@ export class MemoryLedger {
     }
 
     return this.withLock(async () => {
-      await this.git.init();
+      await this.lock.withGitMutation(() => this.git.init());
       const latest = await this.git.head();
       if (latest) await this.manifestAt(latest);
       else await this.bootstrap();
@@ -175,7 +176,11 @@ export class MemoryLedger {
     if ((await this.git.run(['diff', '--cached', '--name-only'])).trim()) {
       throw new LedgerConflictError('unborn memory repository has staged changes');
     }
-    if ((await this.git.run(['status', '--porcelain', '--untracked-files=all', '--', '.', ':(exclude).ledger-lock'])).trim()) {
+    // SQLite can create a rollback journal for the first BEGIN IMMEDIATE.
+    // Ignore only the writer gate's own paths, never unrelated untracked files.
+    const gatePaths = [LOCK_DIR, LOCK_GATE_FILE, LOCK_GATE_FILE + '-journal'];
+    if ((await this.git.run(['status', '--porcelain', '--untracked-files=all', '--', '.',
+      ...gatePaths.map(path => ':(top,literal,exclude)' + path)])).trim()) {
       throw new LedgerConflictError('unborn memory repository has working tree changes');
     }
     const manifest = { format_version: LEDGER_FORMAT_VERSION, schema_version: SCHEMA_VERSION,
@@ -192,10 +197,10 @@ export class MemoryLedger {
         written.push(path);
       }
       await this.lock.heartbeat();
-      commit = await this.git.commitPaths(written, 'ledger: initialize memory repository\n');
+      commit = await this.lock.withGitMutation(() => this.git.commitPaths(written, 'ledger: initialize memory repository\n'));
     } catch (error) {
       if (written.length && await this.lock.isOwnedByMe() && await this.git.head() === null) {
-        await this.git.restorePaths(written);
+        await this.lock.withGitMutation(() => this.git.restorePaths(written));
         for (const path of written) await rm(join(this.root, path), { force: true });
       }
       throw error;
@@ -220,11 +225,20 @@ export class MemoryLedger {
     return manifest;
   }
 
+  async #finishRelease() {
+    if (!this.#pendingRelease) return;
+    await this.#pendingRelease();
+    this.#pendingRelease = undefined;
+  }
+
   withLock(task, { initializing = false } = {}) {
     const run = this.queue.then(async () => {
+      // A failed filesystem release retains ownership and the SQLite gate.
+      // Settle that exact token before starting any further ledger operation.
+      await this.#finishRelease();
       if (!initializing && !(await this.git.isRepo())) throw uninitialized();
-      const release = await this.lock.acquire();
-      try { return await task(); } finally { await release(); }
+      this.#pendingRelease = await this.lock.acquire();
+      try { return await task(); } finally { await this.#finishRelease(); }
     });
     this.queue = run.catch(() => {});
     return run;
@@ -409,7 +423,7 @@ export class MemoryLedger {
       ...(memories.some(m => m.redacted) ? { redacted: true } : {}) };
   }
 
-  async apply(proposalInput, { signal, authority } = {}) {
+  async apply(proposalInput, { signal, authority, expectedHead } = {}) {
     const grant = this.#authorities.get(authority);
     if (authority !== undefined && !grant) throw new LedgerConflictError('authority is invalid or already consumed');
     if (grant && proposalInput?.authorization !== undefined) {
@@ -429,13 +443,18 @@ export class MemoryLedger {
         throw new LedgerConflictError('authority does not match operation and targets');
       }
     }
-    return this.withLock(() => this.#applyUnderLock(proposal, signal, authority));
+    return this.withLock(() => this.#applyUnderLock(proposal, signal, authority, expectedHead));
   }
 
-  async #applyUnderLock(proposal, signal, authority) {
+  async #applyUnderLock(proposal, signal, authority, expectedHead) {
+    signal?.throwIfAborted();
     const grant = this.#authorities.get(authority);
     if (authority !== undefined && !grant) throw new LedgerConflictError('authority is already consumed');
     const head = await this.git.head();
+    // The caller's optimistic baseline must still hold inside the writer lock.
+    if (expectedHead !== undefined && head !== expectedHead) {
+      throw new LedgerConflictError('ledger HEAD changed before acquiring the writer lock', { code: 'VISIBILITY_CHANGED' });
+    }
     const manifest = await this.manifestAt(head);
     const unbackedMetadata = !grant && exemptsEvidence(proposal.authorization?.kind);
     if (['ADD', 'SUPERSEDE', 'MERGE'].includes(proposal.change_type) &&
@@ -512,15 +531,15 @@ export class MemoryLedger {
     let recovered = false;
     try {
       await this.lock.heartbeat();
-      commit = await this.git.commitPaths(touched, commitMessage(change), {
+      commit = await this.lock.withGitMutation(() => this.git.commitPaths(touched, commitMessage(change), {
         signal, expectedHead: head, files, beforeSync: () => this.lock.isOwnedByMe(),
-      });
+      }));
     } catch (error) {
       const actualHead = await this.git.head();
       const landed = actualHead && actualHead !== head && await this.getChange(changeId, { commit: actualHead });
       if (landed?.change_id !== changeId || landed.idempotency_key !== key || landed.owner_id !== this.ownerId) {
         if (actualHead === head && await this.lock.isOwnedByMe() && await this.git.statusPorcelain()) {
-          await this.git.restorePaths(touched);
+          await this.lock.withGitMutation(() => this.git.restorePaths(touched));
         }
         if (error instanceof LedgerLockError) throw error;
         throw new GitError(`memory change ${changeId} was not committed; nothing was recorded (${error.message})`, {
@@ -531,7 +550,7 @@ export class MemoryLedger {
       recovered = true;
     }
     this.#authorities.delete(authority);
-    if (recovered && await this.lock.isOwnedByMe() && await this.git.statusPorcelain()) await this.git.syncPaths(touched);
+    if (recovered && await this.lock.isOwnedByMe() && await this.git.statusPorcelain()) await this.lock.withGitMutation(() => this.git.syncPaths(touched));
     const receipt = receiptFrom(change, commit, now);
     await this.lock.heartbeat();
     await this.publishOutbox(receipt);

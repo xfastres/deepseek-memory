@@ -1,0 +1,63 @@
+TAP version 13
+# Subtest: MemoryLedger + ProjectionIndex
+    # Subtest: release-removal contention preserves exclusivity and retries the same receipt after recovery
+    not ok 1 - release-removal contention preserves exclusivity and retries the same receipt after recovery
+      ---
+      duration_ms: 122.349246
+      type: 'test'
+      location: 'ai-brain-r2-s0-ledger/packages/provider-git-ledger/test/ledger.test.js:30:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+
+          Comparison {
+        +   details: {},
+        -   details: {
+        -     attempts: 1,
+        -     code: 'EBUSY',
+        -     phase: 'release.remove'
+        -   },
+            name: 'LedgerLockError'
+          }
+
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        name: 'LedgerLockError'
+        details:
+          phase: 'release.remove'
+          code: 'EBUSY'
+          attempts: 1
+      actual:
+      error: 'lock instance already acquiring or holding a writer lock'
+      stack: |-
+        RepoLock.acquire (file://ai-brain-r2-s0-ledger/packages/provider-git-ledger/src/lock.js:145:13)
+        file://ai-brain-r2-s0-ledger/packages/provider-git-ledger/src/ledger.js:230:39
+      operator: 'rejects'
+      stack: |-
+        async TestContext.<anonymous> (file://ai-brain-r2-s0-ledger/packages/provider-git-ledger/test/ledger.test.js:52:7)
+        async Test.run (node:internal/test_runner/test:1409:7)
+        async Promise.all (index 1)
+        async Suite.run (node:internal/test_runner/test:1905:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      ...
+    1..1
+not ok 1 - MemoryLedger + ProjectionIndex
+  ---
+  duration_ms: 132.364783
+  type: 'suite'
+  location: 'ai-brain-r2-s0-ledger/packages/provider-git-ledger/test/ledger.test.js:10:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 1
+# suites 1
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 272.82302

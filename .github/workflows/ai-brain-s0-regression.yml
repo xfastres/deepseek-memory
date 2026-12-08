@@ -1,0 +1,50 @@
+name: AI Brain S0 regression
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+    paths:
+      - 'packages/dsh-memory/**'
+      - 'packages/memory-engine/**'
+      - 'packages/provider-git-ledger/**'
+      - 'packages/character-core/**'
+      - '.github/workflows/ai-brain-s0-regression.yml'
+  push:
+    branches: [feat/ai-brain-s0-security]
+jobs:
+  regression:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.16.0'
+      - name: Install provider SDK test dependencies
+        run: npm install --prefix packages/provider-git-ledger --ignore-scripts --no-audit --no-fund
+        shell: bash
+      - name: Run DSH memory tests
+        run: node --test packages/dsh-memory/test/*.test.mjs
+        shell: bash
+      - name: Run memory engine tests
+        run: npm test --prefix packages/memory-engine
+        shell: bash
+      - name: Run provider ledger tests
+        run: npm test --prefix packages/provider-git-ledger
+        shell: bash
+      - name: Run Character Core tests when package is present
+        run: |
+          if [ -f packages/character-core/package.json ]; then
+            npm test --prefix packages/character-core
+          else
+            echo "Character Core is not part of this branch; skipped."
+          fi
+        shell: bash
+      - name: Check patch whitespace
+        run: git diff --check origin/main...HEAD
+        shell: bash

@@ -101,10 +101,12 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
 
   function observe(payload) {
     const sessionId = sessionIdOf(payload);
-    const turn = payload?.turn ?? payload?.agent?.turn;
+    const turn = positiveTurn(payload?.turn) ? payload.turn : positiveTurn(payload?.agent?.turn) ? payload.agent.turn : undefined;
     if (typeof sessionId !== 'string' || !sessionId || !positiveTurn(turn)) return;
     const session = sessions.get(sessionId) ?? { activeTurn: 0, inFlightTurn: null, endedTurn: 0, turns: new Map() };
     if (!session.turns.has(turn) && turn >= session.activeTurn) {
+      if (session.inFlightTurn !== null && session.inFlightTurn !== turn) session.turns.get(session.inFlightTurn)?.controller?.abort();
+      const controller = new AbortController();
       const messages = Array.isArray(payload.messages) ? payload.messages.filter(message =>
         (message?.turn === undefined || message.turn === turn)
         && (message?.sessionId === undefined || message.sessionId === sessionId)) : [];
@@ -115,7 +117,7 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
         ...authorization(userText), userText, sourceKind, synthetic: !user,
         quote: user ? quoteDigest(plainMessageText(user)) : undefined,
         requestId: payload.requestId ?? `turn:${turn}`,
-        deadline: payload.deadline,
+        deadline: payload.deadline, controller, signal: controller.signal,
       }));
       session.activeTurn = turn;
       if (session.turns.size > maxTurns) session.turns.delete(session.turns.keys().next().value);
@@ -126,44 +128,57 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
     }
     sessions.delete(sessionId);
     sessions.set(sessionId, session);
-    if (sessions.size > maxSessions) sessions.delete(sessions.keys().next().value);
+    if (sessions.size > maxSessions) {
+      const oldestId = sessions.keys().next().value;
+      const oldest = sessions.get(oldestId);
+      if (oldest?.inFlightTurn != null) oldest.turns.get(oldest.inFlightTurn)?.controller?.abort();
+      sessions.delete(oldestId);
+    }
     return { sessionId, turn, userText: session.turns.get(turn)?.userText ?? '' };
   }
 
   function endTurn(sessionId, turn) {
     const session = sessions.get(sessionId);
     if (session?.inFlightTurn != null && (turn === undefined || session.inFlightTurn === turn)) {
-      session.endedTurn = session.inFlightTurn;
+      const ended = session.inFlightTurn;
+      session.turns.get(ended)?.controller?.abort();
+      session.endedTurn = ended;
       session.inFlightTurn = null;
     }
   }
 
-  function lookup(exec) {
+  function lookup(exec, { requireExplicitTurn = false } = {}) {
     const sessionId = sessionIdOf(exec);
     const session = sessions.get(sessionId);
-    const explicitTurn = exec?.turn ?? exec?.agent?.turn;
+    const explicitTurn = positiveTurn(exec?.turn) ? exec.turn : positiveTurn(exec?.agent?.turn) ? exec.agent.turn : undefined;
+    if (requireExplicitTurn && !positiveTurn(explicitTurn)) throw new EngineError('NO_TURN_CONTEXT');
     if (explicitTurn == null && exec?.agent?.status === 'idle') throw new EngineError('NO_TURN_CONTEXT');
     const turn = explicitTurn ?? session?.inFlightTurn;
-    if (turn == null) throw new EngineError('NO_TURN_CONTEXT');
+    if (turn == null || turn !== session?.inFlightTurn || turn <= (session?.endedTurn ?? 0)) throw new EngineError('NO_TURN_CONTEXT');
     const state = session?.turns.get(turn);
-    if (!state) throw new EngineError('NO_TURN_CONTEXT');
+    if (!state || state.signal?.aborted) throw new EngineError('NO_TURN_CONTEXT');
     return { sessionId, session, turn, state, implicit: explicitTurn == null };
   }
 
   function contextFor(service, exec, { sessionId, session, turn, state }, ref) {
     const { enabled, inferencePolicy } = getSettings();
+    const isActive = () => {
+      const current = sessions.get(sessionId);
+      return current?.inFlightTurn === turn && turn > current.endedTurn && state.signal?.aborted !== true;
+    };
     const sourceKinds = ['user', 'synthetic', 'plugin', 'goal-continuation', 'tool', 'assistant', 'doc'];
     const target = modelTargetOf(exec);
     const modelLocality = target === undefined ? inferenceGuard.getSessionLocality(sessionId) : classifyModelLocality(target);
     return service.createTurnContext({
       ownerId: service.ownerId, workspaceId: exec.workspaceId ?? session.workspaceId ?? null, sessionId,
       turnId: String(turn), requestId: exec.requestId ?? state.requestId,
-      deadline: exec.deadline ?? state.deadline, signal: exec.signal,
+      deadline: exec.deadline ?? state.deadline,
+      signal: exec.signal ? AbortSignal.any([state.signal, exec.signal]) : state.signal, isActive,
       inferencePolicy, modelLocality,
       sourceKind: sourceKinds.includes(state.sourceKind) ? state.sourceKind : 'synthetic',
       synthetic: state.synthetic, userText: state.userText,
       sourceRefs: ref ? [ref] : [], turnRef: ref,
-      writeOrigin: state.writeOrigin, allowedOps: enabled === true ? state.allowedOps : [],
+      writeOrigin: 'user-explicit', allowedOps: enabled === true ? state.allowedOps : [],
       allowedReasonKinds: state.allowedReasonKinds,
     });
   }
@@ -172,13 +187,20 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
     observe,
     endTurn,
     promptObservation(exec) {
-      const { sessionId, turn, state, session } = lookup(exec);
+      const { sessionId, turn, state, session } = lookup(exec, { requireExplicitTurn: true });
       return { agentId: sessionId, turn, text: state.userText, workspaceId: exec.workspaceId ?? session.workspaceId };
     },
     async bindTurnContext(exec, { write = false } = {}) {
       const observed = lookup(exec);
       const service = getService();
+      const assertActive = () => {
+        const current = sessions.get(observed.sessionId);
+        if (current?.inFlightTurn !== observed.turn || observed.turn <= (current?.endedTurn ?? 0) || observed.state.signal?.aborted) {
+          throw new EngineError('NO_TURN_CONTEXT');
+        }
+      };
       await service.open();
+      assertActive();
       let ref;
       if (!observed.state.synthetic) {
         try {
@@ -187,12 +209,10 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
         } catch {
           // Reads still use the verified session identity when its log is unavailable.
         }
+        assertActive();
       }
       if (write && !ref && !observed.state.synthetic) throw new EngineError('NO_TURN_CONTEXT');
-      if (observed.implicit && (exec?.agent?.status === 'idle'
-          || sessions.get(observed.sessionId)?.inFlightTurn !== observed.turn)) {
-        throw new EngineError('NO_TURN_CONTEXT');
-      }
+      assertActive();
       return {
         turnContext: contextFor(service, exec, observed, ref),
         callId: exec.callId ?? exec.toolCallId, idempotencyKey: exec.idempotencyKey,
@@ -200,7 +220,7 @@ export function createTurnContextRegistry({ getService, getSettings, getEvidence
     },
     bindPromptContext(exec) {
       // DSH builds the prompt before writing this step's evidence event.
-      return contextFor(getService(), exec, lookup(exec));
+      return contextFor(getService(), exec, lookup(exec, { requireExplicitTurn: true }));
     },
   };
 }

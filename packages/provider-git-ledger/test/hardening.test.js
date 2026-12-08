@@ -3,16 +3,31 @@
 import { test, after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readFile, writeFile, rm, unlink, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, rm, unlink, mkdir, readdir } from 'node:fs/promises';
+import * as fsPromises from 'node:fs/promises';
 import { join } from 'node:path';
+import { hostname } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { LedgerConflictError } from '../src/ledger.js';
-import { LedgerLockError, RepoLock, LOCK_DIR } from '../src/lock.js';
+import { LedgerLockError, RepoLock, LOCK_DIR, LOCK_OWNER, LOCK_GATE_FILE } from '../src/lock.js';
+import { atomicWrite } from '../src/atomic-file.js';
 import { ProjectionIndex, UNKNOWN_COMMIT } from '../src/projection.js';
 import { OWNER, addProposal, openIndex, openLedger, ref, tempDir, writerScript } from './helpers.js';
 
+// Use a real exited process rather than treating an arbitrary foreign host as dead.
+async function exitedPid() {
+  const child = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+  const pid = child.pid;
+  await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('exit', code => code === 0 ? resolve() : reject(new Error('fixture child failed: ' + code)));
+  });
+  return pid;
+}
+
 function runChild(args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [writerScript().pathname.replace(/^\/([A-Za-z]:)/u, '$1'), ...args], {
+    const child = spawn(process.execPath, [fileURLToPath(writerScript()), ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
@@ -165,7 +180,7 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     // A lock directory whose owner is gone and whose TTL already expired.
     await mkdir(join(root, LOCK_DIR), { recursive: true });
     await writeFile(join(root, LOCK_DIR, 'owner.json'), JSON.stringify({
-      token: 'dead-owner', pid: 999999, host: 'gone', acquired_at: 1, expires_at: 2,
+      token: 'dead-owner', pid: await exitedPid(), host: hostname(), acquired_at: 1, expires_at: 2,
     }));
     const result = await runChild([root, OWNER, 'after-crash', '崩溃后恢复写入', '0', '5000']);
     assert.equal(result.ok, true, `reclaim failed: ${JSON.stringify(result)}`);
@@ -183,10 +198,9 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     // lock directory must be respected, not stolen.
     const waiter = new RepoLock(root, { ttlMs: 60_000, timeoutMs: 0 });
     await assert.rejects(waiter.acquire(), LedgerLockError, 'a fresh unattributed lock is not free');
-    // Once it is provably older than the TTL it is reclaimable.
+    // Age alone cannot prove a missing owner dead. Offline recovery is required.
     const aged = new RepoLock(root, { ttlMs: 50, timeoutMs: 0, now: () => Date.now() + 60_000 });
-    const release = await aged.acquire();
-    await release();
+    await assert.rejects(aged.acquire(), LedgerLockError);
   });
 
   test('H2e a live lock is never stolen just because its TTL is close', async () => {
@@ -334,6 +348,111 @@ describe('hardening: authoritative reads, locking, provenance', () => {
     assert.equal(await ledger.receiptFor(addProposal().idempotency_key), undefined);
     const ok = await ledger.apply(addProposal({ content: '恢复后写入' }));
     assert.equal(ok.status, 'committed');
+  });
+
+  test('Windows-style transient errors retry mkdir, owner write, heartbeat and release with phase telemetry', async () => {
+    const root = join(tmp.dir, 'transient-lock-retry');
+    await mkdir(root, { recursive: true });
+    const lockPath = join(root, LOCK_DIR);
+    const ownerPath = join(lockPath, LOCK_OWNER);
+    const once = { mkdir: true, write: true, heartbeat: true, remove: true };
+    const transient = code => Object.assign(new Error('simulated Windows sharing violation'), { code });
+    const fsOps = {
+      ...fsPromises,
+      async mkdir(path, ...args) {
+        if (path === lockPath && once.mkdir) { once.mkdir = false; throw transient('EBUSY'); }
+        return fsPromises.mkdir(path, ...args);
+      },
+      async writeFile(path, ...args) {
+        if (path === ownerPath && once.write) { once.write = false; throw transient('EPERM'); }
+        return fsPromises.writeFile(path, ...args);
+      },
+      async rm(path, ...args) {
+        if (path === lockPath && once.remove) { once.remove = false; throw transient('EACCES'); }
+        return fsPromises.rm(path, ...args);
+      },
+    };
+    const lock = new RepoLock(root, {
+      timeoutMs: 2_000, ttlMs: 10_000, pollMs: 1, maxRetries: 4,
+      retryCodes: ['EBUSY', 'EPERM', 'EACCES'], fsOps,
+      atomicWriteFn: async (...args) => {
+        if (once.heartbeat) { once.heartbeat = false; throw transient('EBUSY'); }
+        return atomicWrite(...args);
+      },
+    });
+    const release = await lock.acquire();
+    await lock.heartbeat();
+    await release();
+    assert.deepEqual(await readdir(root), [LOCK_GATE_FILE]);
+    assert.deepEqual(lock.retryTelemetry.map(item => [item.phase, item.code]), [
+      ['acquire.mkdir', 'EBUSY'],
+      ['acquire.owner-write', 'EPERM'],
+      ['heartbeat.publish', 'EBUSY'],
+      ['release.remove', 'EACCES'],
+    ]);
+  });
+
+  test('a transient Windows rename during stale reclaim retries and preserves exclusive ownership', async () => {
+    const root = join(tmp.dir, 'transient-reclaim-retry');
+    const lockPath = join(root, LOCK_DIR);
+    await mkdir(lockPath, { recursive: true });
+    await writeFile(join(lockPath, LOCK_OWNER), JSON.stringify({
+      token: 'expired-owner', pid: await exitedPid(), host: hostname(), acquired_at: 0, expires_at: 0,
+    }));
+    let failRename = true;
+    const fsOps = {
+      ...fsPromises,
+      async rename(from, to) {
+        if (from === lockPath && failRename) {
+          failRename = false;
+          throw Object.assign(new Error('sharing violation'), { code: 'EBUSY' });
+        }
+        return fsPromises.rename(from, to);
+      },
+    };
+    const lock = new RepoLock(root, {
+      timeoutMs: 2_000, ttlMs: 1_000, pollMs: 1, maxRetries: 4,
+      retryCodes: ['EBUSY'], fsOps,
+    });
+    const release = await lock.acquire();
+    assert.equal(await lock.isOwnedByMe(), true);
+    assert.deepEqual(lock.retryTelemetry, [{ phase: 'reclaim.rename', code: 'EBUSY' }]);
+    await release();
+    assert.deepEqual(await readdir(root), [LOCK_GATE_FILE]);
+  });
+
+  test('an optimistic HEAD captured before another writer commits is rejected under the ledger lock', async () => {
+    const root = join(tmp.dir, 'expected-head-guard');
+    const first = await openLedger(root);
+    const second = await openLedger(root);
+    const head = await first.readHead();
+    await second.apply(addProposal({ content: 'Independent intervening write' }));
+    const current = await second.readHead();
+    assert.notEqual(current, head);
+    await assert.rejects(first.apply(addProposal({ content: 'Stale planned write' }), { expectedHead: head }),
+      error => error instanceof LedgerConflictError && error.details?.code === 'VISIBILITY_CHANGED');
+    assert.equal(await first.readHead(), current);
+    assert.equal((await first.listMemories()).length, 1);
+  });
+
+  test('two independent OS processes complete 200 lock-protected writes without loss', async () => {
+    const root = join(tmp.dir, 'lock-stress-200');
+    const counterPath = join(root, 'counter.json');
+    await mkdir(root, { recursive: true });
+    await writeFile(counterPath, JSON.stringify({ count: 0, writes: [] }), 'utf8');
+    const script = fileURLToPath(new URL('./lock-stress-child.mjs', import.meta.url));
+    const run = workerId => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [script, root, counterPath, workerId, '100'], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let stderr = '';
+      child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+      child.on('error', reject);
+      child.on('close', code => code === 0 ? resolve(code) : reject(new Error('lock worker ' + workerId + ' exited ' + code + ': ' + stderr)));
+    });
+    await Promise.all([run('A'), run('B')]);
+    const result = JSON.parse(await readFile(counterPath, 'utf8'));
+    assert.equal(result.count, 200);
+    assert.equal(result.writes.length, 200);
+    assert.equal(new Set(result.writes).size, 200);
   });
 
   test('H5 a pending lock file is ignored by the memory repository itself', async () => {

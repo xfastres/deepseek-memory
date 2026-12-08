@@ -1,5 +1,6 @@
 import { createMemoryEngine, EngineError, scanSecrets } from '../../memory-engine/src/index.js';
 import { EvidenceError, MemoryLedger, SchemaError } from '../../provider-git-ledger/src/ledger.js';
+import { LedgerLockError } from '../../provider-git-ledger/src/lock.js';
 import { newChangeId, validateSourceRef } from '../../provider-git-ledger/src/schema.js';
 
 export const OWNER_ID = 'local-user';
@@ -124,6 +125,36 @@ export function createLedgerService(options = {}) {
     // Only called within withEngine(), after the engine has bootstrapped.
     reading ??= reader.open();
     return reading;
+  }
+
+  /**
+   * Acquire a cross-process read/dispatch fence at a HEAD already reflected in
+   * the engine projection. If HEAD moves between sync and lock acquisition,
+   * retry rather than checking stale in-memory records.
+   */
+  async function acquireVisibilityFence() {
+    const ready = await openReader();
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const synced = await engine.sync();
+      const release = await ready.lock.acquire();
+      let released = false;
+      const releaseOnce = async () => {
+        if (released) return;
+        released = true;
+        await release();
+      };
+      try {
+        const head = await ready.readHead();
+        if (head === synced.head) return { head, release: releaseOnce };
+      } catch (error) {
+        await releaseOnce();
+        throw error;
+      }
+      await releaseOnce();
+    }
+    throw new LedgerLockError('ledger HEAD kept changing while acquiring outbound visibility fence', {
+      phase: 'visibility-fence', attempts: 3,
+    });
   }
 
   async function close() {
@@ -350,7 +381,8 @@ export function createLedgerService(options = {}) {
   }
 
   return {
-    engine, open, close,
+    engine, open, close, acquireVisibilityFence,
+    sync: () => withEngine(scoped => scoped.sync()),
     state: opts => withEngine(scoped => state(scoped, opts)),
     listMemories: opts => withEngine(scoped => listMemories(scoped, opts)),
     history: memoryId => withEngine(() => history(memoryId)),

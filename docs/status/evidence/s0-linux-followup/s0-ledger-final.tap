@@ -1,0 +1,614 @@
+TAP version 13
+# Subtest: GitLedgerAdapter
+    # Subtest: remember without evidence returns a truthful candidate receipt and writes nothing
+    ok 1 - remember without evidence returns a truthful candidate receipt and writes nothing
+      ---
+      duration_ms: 129.248346
+      type: 'test'
+      ...
+    # Subtest: T8 content that only appears in a plugin-injected message is refused; the same content said by the user is accepted
+    ok 2 - T8 content that only appears in a plugin-injected message is refused; the same content said by the user is accepted
+      ---
+      duration_ms: 248.424684
+      type: 'test'
+      ...
+    # Subtest: registers through the real 0.5.19 provider SDK (mountMemorySpaceProvider) and reopens after dispose
+    not ok 3 - registers through the real 0.5.19 provider SDK (mountMemorySpaceProvider) and reopens after dispose
+      ---
+      duration_ms: 1.565478
+      type: 'test'
+      location: 'ai-brain-r2-s0-ledger/packages/provider-git-ledger/test/adapter.test.js:80:3'
+      failureType: 'testCodeFailure'
+      error: "Cannot find package 'dsh-mnemon-source-memory-spaces' imported from ai-brain-r2-s0-ledger/packages/provider-git-ledger/test/adapter.test.js"
+      code: 'ERR_MODULE_NOT_FOUND'
+      stack: |-
+        Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+        packageResolve (node:internal/modules/esm/resolve:784:25)
+        moduleResolve (node:internal/modules/esm/resolve:873:18)
+        defaultResolve (node:internal/modules/esm/resolve:1006:11)
+        #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+        #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+        ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+        #resolve (node:internal/modules/esm/loader:687:17)
+        ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+        node:internal/modules/esm/loader:636:32
+      ...
+    1..3
+not ok 1 - GitLedgerAdapter
+  ---
+  duration_ms: 395.500574
+  type: 'suite'
+  location: 'ai-brain-r2-s0-ledger/packages/provider-git-ledger/test/adapter.test.js:27:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: hardening: authoritative reads, locking, provenance
+    # Subtest: H1 an uncommitted hand edit never reaches reads or search
+    ok 1 - H1 an uncommitted hand edit never reaches reads or search
+      ---
+      duration_ms: 273.725684
+      type: 'test'
+      ...
+    # Subtest: H1b an uncommitted NEW record file is invisible to readers
+    ok 2 - H1b an uncommitted NEW record file is invisible to readers
+      ---
+      duration_ms: 146.452406
+      type: 'test'
+      ...
+    # Subtest: H1c a crashed write left in the tree cannot be read as official memory
+    ok 3 - H1c a crashed write left in the tree cannot be read as official memory
+      ---
+      duration_ms: 116.562601
+      type: 'test'
+      ...
+    # Subtest: H2 two independent processes writing concurrently both keep their committed updates
+    ok 4 - H2 two independent processes writing concurrently both keep their committed updates
+      ---
+      duration_ms: 312.84483
+      type: 'test'
+      ...
+    # Subtest: H2b many ordered child writers produce one commit each and lose nothing
+    ok 5 - H2b many ordered child writers produce one commit each and lose nothing
+      ---
+      duration_ms: 633.068868
+      type: 'test'
+      ...
+    # Subtest: H2c lock contention is refused explicitly, never silently dropped
+    ok 6 - H2c lock contention is refused explicitly, never silently dropped
+      ---
+      duration_ms: 439.208427
+      type: 'test'
+      ...
+    # Subtest: H2d a crashed holder leaves a stale lock that the next writer reclaims
+    ok 7 - H2d a crashed holder leaves a stale lock that the next writer reclaims
+      ---
+      duration_ms: 271.27052
+      type: 'test'
+      ...
+    # Subtest: H2d2 a lock directory with no owner record is never treated as free while fresh
+    ok 8 - H2d2 a lock directory with no owner record is never treated as free while fresh
+      ---
+      duration_ms: 46.161996
+      type: 'test'
+      ...
+    # Subtest: H2e a live lock is never stolen just because its TTL is close
+    ok 9 - H2e a live lock is never stolen just because its TTL is close
+      ---
+      duration_ms: 49.19856
+      type: 'test'
+      ...
+    # Subtest: H2f only the owner releases: a foreign token cannot delete a live lock
+    ok 10 - H2f only the owner releases: a foreign token cannot delete a live lock
+      ---
+      duration_ms: 42.851924
+      type: 'test'
+      ...
+    # Subtest: H3 a deleted SQLite file rebuilds completely from git, twice with identical results
+    ok 11 - H3 a deleted SQLite file rebuilds completely from git, twice with identical results
+      ---
+      duration_ms: 343.519669
+      type: 'test'
+      ...
+    # Subtest: H3b provenance is the commit that produced the content, not HEAD
+    ok 12 - H3b provenance is the commit that produced the content, not HEAD
+      ---
+      duration_ms: 172.823347
+      type: 'test'
+      ...
+    # Subtest: H3c an unattributable record is stamped unknown, never a fake HEAD
+    ok 13 - H3c an unattributable record is stamped unknown, never a fake HEAD
+      ---
+      duration_ms: 126.170868
+      type: 'test'
+      ...
+    # Subtest: H3d a rebuild failure does not damage committed memory
+    ok 14 - H3d a rebuild failure does not damage committed memory
+      ---
+      duration_ms: 131.431846
+      type: 'test'
+      ...
+    # Subtest: H4 an exceptional repository state never reports a successful write
+    ok 15 - H4 an exceptional repository state never reports a successful write
+      ---
+      duration_ms: 168.000244
+      type: 'test'
+      ...
+    # Subtest: Windows-style transient errors retry mkdir, owner write, heartbeat and release with phase telemetry
+    ok 16 - Windows-style transient errors retry mkdir, owner write, heartbeat and release with phase telemetry
+      ---
+      duration_ms: 9.62801
+      type: 'test'
+      ...
+    # Subtest: a transient Windows rename during stale reclaim retries and preserves exclusive ownership
+    ok 17 - a transient Windows rename during stale reclaim retries and preserves exclusive ownership
+      ---
+      duration_ms: 81.053161
+      type: 'test'
+      ...
+    # Subtest: an optimistic HEAD captured before another writer commits is rejected under the ledger lock
+    ok 18 - an optimistic HEAD captured before another writer commits is rejected under the ledger lock
+      ---
+      duration_ms: 112.787062
+      type: 'test'
+      ...
+    # Subtest: two independent OS processes complete 200 lock-protected writes without loss
+    ok 19 - two independent OS processes complete 200 lock-protected writes without loss
+      ---
+      duration_ms: 375.500514
+      type: 'test'
+      ...
+    # Subtest: H5 a pending lock file is ignored by the memory repository itself
+    ok 20 - H5 a pending lock file is ignored by the memory repository itself
+      ---
+      duration_ms: 129.204213
+      type: 'test'
+      ...
+    1..20
+ok 2 - hardening: authoritative reads, locking, provenance
+  ---
+  duration_ms: 4017.058511
+  type: 'suite'
+  ...
+# Subtest: MemoryLedger + ProjectionIndex
+    # Subtest: bootstrap accepts its native gate journal but rejects unrelated files with the gate prefix
+    ok 1 - bootstrap accepts its native gate journal but rejects unrelated files with the gate prefix
+      ---
+      duration_ms: 191.148504
+      type: 'test'
+      ...
+    # Subtest: release-removal contention preserves exclusivity and retries the same receipt after recovery
+    ok 2 - release-removal contention preserves exclusivity and retries the same receipt after recovery
+      ---
+      duration_ms: 210.724606
+      type: 'test'
+      ...
+    # Subtest: T1 ADD creates a real git commit and the memory is searchable
+    ok 3 - T1 ADD creates a real git commit and the memory is searchable
+      ---
+      duration_ms: 160.847402
+      type: 'test'
+      ...
+    # Subtest: T2 UPDATE keeps both versions traceable through git history
+    ok 4 - T2 UPDATE keeps both versions traceable through git history
+      ---
+      duration_ms: 202.666651
+      type: 'test'
+      ...
+    # Subtest: T3 replaying the same idempotency key creates no second commit or record
+    ok 5 - T3 replaying the same idempotency key creates no second commit or record
+      ---
+      duration_ms: 170.39445
+      type: 'test'
+      ...
+    # Subtest: T3b outbox replay follows commit order even when change_id sort order disagrees
+    ok 6 - T3b outbox replay follows commit order even when change_id sort order disagrees
+      ---
+      duration_ms: 245.421113
+      type: 'test'
+      ...
+    # Subtest: T4 a failed git commit leaves no record, no receipt, no outbox row, clean tree
+    ok 7 - T4 a failed git commit leaves no record, no receipt, no outbox row, clean tree
+      ---
+      duration_ms: 231.178323
+      type: 'test'
+      ...
+    # Subtest: T5 commit succeeded but indexing failed: replay repairs the projection
+    ok 8 - T5 commit succeeded but indexing failed: replay repairs the projection
+      ---
+      duration_ms: 136.943552
+      type: 'test'
+      ...
+    # Subtest: T6 a change exposes real source, reason, and before/after diff; a missing reason is marked, not invented
+    ok 9 - T6 a change exposes real source, reason, and before/after diff; a missing reason is marked, not invented
+      ---
+      duration_ms: 285.795417
+      type: 'test'
+      ...
+    # Subtest: T7 a user correction goes through the controlled write path; direct file edits are refused
+    ok 10 - T7 a user correction goes through the controlled write path; direct file edits are refused
+      ---
+      duration_ms: 206.661643
+      type: 'test'
+      ...
+    # Subtest: T8 schema refuses evidence-free memories and inference presented as fact
+    ok 11 - T8 schema refuses evidence-free memories and inference presented as fact
+      ---
+      duration_ms: 89.590718
+      type: 'test'
+      ...
+    # Subtest: T9 RETRACT hides a memory from recall but keeps its history; nothing claims erasure
+    ok 12 - T9 RETRACT hides a memory from recall but keeps its history; nothing claims erasure
+      ---
+      duration_ms: 241.43567
+      type: 'test'
+      ...
+    # Subtest: T10 after a restart committed memories are searchable and a dropped index rebuilds from git
+    ok 13 - T10 after a restart committed memories are searchable and a dropped index rebuilds from git
+      ---
+      duration_ms: 378.756624
+      type: 'test'
+      ...
+    # Subtest: repository owner mismatch is refused
+    ok 14 - repository owner mismatch is refused
+      ---
+      duration_ms: 44.549609
+      type: 'test'
+      ...
+    1..14
+ok 3 - MemoryLedger + ProjectionIndex
+  ---
+  duration_ms: 2848.718821
+  type: 'suite'
+  ...
+# Subtest: expired live owner cannot be displaced, and can renew and release
+ok 4 - expired live owner cannot be displaced, and can renew and release
+  ---
+  duration_ms: 36.729075
+  type: 'test'
+  ...
+# Subtest: release paused after ownership check cannot delete a successor
+ok 5 - release paused after ownership check cannot delete a successor
+  ---
+  duration_ms: 16.235558
+  type: 'test'
+  ...
+# Subtest: delayed dead-owner reclaimer cannot move the next generation
+ok 6 - delayed dead-owner reclaimer cannot move the next generation
+  ---
+  duration_ms: 191.760036
+  type: 'test'
+  ...
+# Subtest: missing or foreign ownership stays blocked even after expiry
+ok 7 - missing or foreign ownership stays blocked even after expiry
+  ---
+  duration_ms: 9.513667
+  type: 'test'
+  ...
+# Subtest: concurrent releases cannot remove a new generation
+ok 8 - concurrent releases cannot remove a new generation
+  ---
+  duration_ms: 8.760357
+  type: 'test'
+  ...
+# Subtest: two real child processes serialize 200 writes with no lost counter entries
+ok 9 - two real child processes serialize 200 writes with no lost counter entries
+  ---
+  duration_ms: 788.202944
+  type: 'test'
+  ...
+# Subtest: schema normalizes authorization, nullable privacy and bounded unique relations
+ok 10 - schema normalizes authorization, nullable privacy and bounded unique relations
+  ---
+  duration_ms: 10.226766
+  type: 'test'
+  ...
+# Subtest: per-operation schema enforces target cardinality, unique baselines and forbidden fields
+ok 11 - per-operation schema enforces target cardinality, unique baselines and forbidden fields
+  ---
+  duration_ms: 3.285016
+  type: 'test'
+  ...
+# Subtest: manifest and record version gates use committed state on open and on every write
+ok 12 - manifest and record version gates use committed state on open and on every write
+  ---
+  duration_ms: 616.054199
+  type: 'test'
+  ...
+# Subtest: UPDATE preserves and selectively clears v2 fields, trusted evidence survives Git reads
+ok 13 - UPDATE preserves and selectively clears v2 fields, trusted evidence survives Git reads
+  ---
+  duration_ms: 279.770624
+  type: 'test'
+  ...
+# Subtest: strict CAS checks existence first and blocks every inactive mutation
+ok 14 - strict CAS checks existence first and blocks every inactive mutation
+  ---
+  duration_ms: 510.378638
+  type: 'test'
+  ...
+# Subtest: correction retains the old interval, evolution closes without extension or inversion
+ok 15 - correction retains the old interval, evolution closes without extension or inversion
+  ---
+  duration_ms: 662.426425
+  type: 'test'
+  ...
+# Subtest: MERGE validates every target, preserves privacy and commits all records atomically
+ok 16 - MERGE validates every target, preserves privacy and commits all records atomically
+  ---
+  duration_ms: 499.682104
+  type: 'test'
+  ...
+# Subtest: UNDO restores parent snapshots for every operation and gives restored records fresh CAS ids
+ok 17 - UNDO restores parent snapshots for every operation and gives restored records fresh CAS ids
+  ---
+  duration_ms: 1000.151868
+  type: 'test'
+  ...
+# Subtest: UNDO uses the exact Git diff and refuses partial sets, stale baselines and later edits
+ok 18 - UNDO uses the exact Git diff and refuses partial sets, stale baselines and later edits
+  ---
+  duration_ms: 339.103514
+  type: 'test'
+  ...
+# Subtest: deleted receipts replay once across competing writers and rebuild from trailerless history
+ok 19 - deleted receipts replay once across competing writers and rebuild from trailerless history
+  ---
+  duration_ms: 261.212918
+  type: 'test'
+  ...
+# Subtest: competing CAS updates commit once, same-key first writes converge
+ok 20 - competing CAS updates commit once, same-key first writes converge
+  ---
+  duration_ms: 213.500949
+  type: 'test'
+  ...
+# Subtest: UNDO receipt survives complete loss of applied/ and a restart at a later HEAD
+ok 21 - UNDO receipt survives complete loss of applied/ and a restart at a later HEAD
+  ---
+  duration_ms: 363.038439
+  type: 'test'
+  ...
+# Subtest: a v1 SUPERSEDE disk receipt replays both original records
+ok 22 - a v1 SUPERSEDE disk receipt replays both original records
+  ---
+  duration_ms: 160.830429
+  type: 'test'
+  ...
+# Subtest: retry after Git commits but before local files are published repairs the head outbox once
+ok 23 - retry after Git commits but before local files are published repairs the head outbox once
+  ---
+  duration_ms: 180.384947
+  type: 'test'
+  ...
+# Subtest: MERGE caps metadata unions, resolves conflicting slots and honors explicit empty overrides
+ok 24 - MERGE caps metadata unions, resolves conflicting slots and honors explicit empty overrides
+  ---
+  duration_ms: 298.325222
+  type: 'test'
+  ...
+# Subtest: MERGE preserves workspace, common type and metadata that happens to look like an ID
+ok 25 - MERGE preserves workspace, common type and metadata that happens to look like an ID
+  ---
+  duration_ms: 405.109541
+  type: 'test'
+  ...
+# Subtest: UPDATE requires current evidence or authorization and explicit authority to broaden visibility
+ok 26 - UPDATE requires current evidence or authorization and explicit authority to broaden visibility
+  ---
+  duration_ms: 464.373671
+  type: 'test'
+  ...
+# Subtest: SUPERSEDE requires current evidence or authorization and explicit authority to broaden visibility
+ok 27 - SUPERSEDE requires current evidence or authorization and explicit authority to broaden visibility
+  ---
+  duration_ms: 557.750326
+  type: 'test'
+  ...
+# Subtest: v1 format fence advances in the mutation commit, rolls back on failure and gates cached replay
+ok 28 - v1 format fence advances in the mutation commit, rolls back on failure and gates cached replay
+  ---
+  duration_ms: 239.275403
+  type: 'test'
+  ...
+# Subtest: ledger and adapter redact replay after RETRACT
+ok 29 - ledger and adapter redact replay after RETRACT
+  ---
+  duration_ms: 263.139062
+  type: 'test'
+  ...
+# Subtest: ledger and adapter redact replay after private
+ok 30 - ledger and adapter redact replay after private
+  ---
+  duration_ms: 253.560412
+  type: 'test'
+  ...
+# Subtest: ledger and adapter redact replay after initial private
+ok 31 - ledger and adapter redact replay after initial private
+  ---
+  duration_ms: 126.453558
+  type: 'test'
+  ...
+# Subtest: ledger and adapter redact replay after RETRACT itself
+ok 32 - ledger and adapter redact replay after RETRACT itself
+  ---
+  duration_ms: 263.515452
+  type: 'test'
+  ...
+# Subtest: ledger and adapter redact replay after SUPERSEDE
+ok 33 - ledger and adapter redact replay after SUPERSEDE
+  ---
+  duration_ms: 262.281089
+  type: 'test'
+  ...
+# Subtest: ledger and adapter redact replay after scope change
+ok 34 - ledger and adapter redact replay after scope change
+  ---
+  duration_ms: 290.686557
+  type: 'test'
+  ...
+# Subtest: projection recovers unpublished RETRACT after restart
+ok 35 - projection recovers unpublished RETRACT after restart
+  ---
+  duration_ms: 227.239218
+  type: 'test'
+  ...
+# Subtest: projection recovers unpublished RETRACT after unrelated write
+ok 36 - projection recovers unpublished RETRACT after unrelated write
+  ---
+  duration_ms: 259.713298
+  type: 'test'
+  ...
+# Subtest: projection recovers unpublished RETRACT after rebuild receipts
+ok 37 - projection recovers unpublished RETRACT after rebuild receipts
+  ---
+  duration_ms: 210.354538
+  type: 'test'
+  ...
+# Subtest: receipt recovery ignores truncated, swapped, forged and unreachable cache entries and prunes orphans
+ok 38 - receipt recovery ignores truncated, swapped, forged and unreachable cache entries and prunes orphans
+  ---
+  duration_ms: 353.42291
+  type: 'test'
+  ...
+# Subtest: change blobs outrank trailers and duplicate keys fail closed even on disk cache hits
+ok 39 - change blobs outrank trailers and duplicate keys fail closed even on disk cache hits
+  ---
+  duration_ms: 170.346243
+  type: 'test'
+  ...
+# Subtest: malformed same-owner change identities fail closed before publishing a row
+ok 40 - malformed same-owner change identities fail closed before publishing a row
+  ---
+  duration_ms: 647.509371
+  type: 'test'
+  ...
+# Subtest: listMemories rejects record identity and owner mismatches
+ok 41 - listMemories rejects record identity and owner mismatches
+  ---
+  duration_ms: 151.729045
+  type: 'test'
+  ...
+# Subtest: bootstrap refuses staged or untracked files, cleans failed init and requires a committed manifest
+ok 42 - bootstrap refuses staged or untracked files, cleans failed init and requires a committed manifest
+  ---
+  duration_ms: 123.576303
+  type: 'test'
+  ...
+# Subtest: quote hashes are scalar and numeric bounds apply at proposal validation
+ok 43 - quote hashes are scalar and numeric bounds apply at proposal validation
+  ---
+  duration_ms: 0.568405
+  type: 'test'
+  ...
+# Subtest: inconsistent quotes or event types cannot be combined by UPDATE or MERGE
+ok 44 - inconsistent quotes or event types cannot be combined by UPDATE or MERGE
+  ---
+  duration_ms: 302.768106
+  type: 'test'
+  ...
+# Subtest: UNDO rejects changes introduced by a multi-parent commit
+ok 45 - UNDO rejects changes introduced by a multi-parent commit
+  ---
+  duration_ms: 110.383138
+  type: 'test'
+  ...
+# Subtest: a live ledger writer keeps exclusive access past the diagnostic expiry
+ok 46 - a live ledger writer keeps exclusive access past the diagnostic expiry
+  ---
+  duration_ms: 186.694608
+  type: 'test'
+  ...
+# Subtest: an independent ledger writer is refused until the live holder releases
+ok 47 - an independent ledger writer is refused until the live holder releases
+  ---
+  duration_ms: 426.892043
+  type: 'test'
+  ...
+# Subtest: a live holder can release past expiry, and its old release cannot affect the next owner
+ok 48 - a live holder can release past expiry, and its old release cannot affect the next owner
+  ---
+  duration_ms: 3.613075
+  type: 'test'
+  ...
+# Subtest: a published Git commit skips shared index and worktree sync after lease loss
+ok 49 - a published Git commit skips shared index and worktree sync after lease loss
+  ---
+  duration_ms: 63.780967
+  type: 'test'
+  ...
+# Subtest: credentials are bound to an instance, operation, targets and one successful commit
+ok 50 - credentials are bound to an instance, operation, targets and one successful commit
+  ---
+  duration_ms: 389.001189
+  type: 'test'
+  ...
+# Subtest: UPDATE binds cross-workspace consent to the exact record
+ok 51 - UPDATE binds cross-workspace consent to the exact record
+  ---
+  duration_ms: 217.192987
+  type: 'test'
+  ...
+# Subtest: SUPERSEDE binds cross-workspace consent to the exact record
+ok 52 - SUPERSEDE binds cross-workspace consent to the exact record
+  ---
+  duration_ms: 223.581887
+  type: 'test'
+  ...
+# Subtest: MERGE checks consent against all inputs including a secondary private target
+ok 53 - MERGE checks consent against all inputs including a secondary private target
+  ---
+  duration_ms: 264.741939
+  type: 'test'
+  ...
+# Subtest: UNDO checks resurrection, declassification and audience on every restored record
+ok 54 - UNDO checks resurrection, declassification and audience on every restored record
+  ---
+  duration_ms: 791.637861
+  type: 'test'
+  ...
+# Subtest: ADD and SUPERSEDE normalize their own evidence and reject unsafe sequence numbers
+ok 55 - ADD and SUPERSEDE normalize their own evidence and reject unsafe sequence numbers
+  ---
+  duration_ms: 186.629056
+  type: 'test'
+  ...
+# Subtest: publication recovers a commit even if Git throws immediately after update-ref
+ok 56 - publication recovers a commit even if Git throws immediately after update-ref
+  ---
+  duration_ms: 125.663404
+  type: 'test'
+  ...
+# Subtest: first v2 projection replay repairs a v1 RETRACT committed before outbox publication
+ok 57 - first v2 projection replay repairs a v1 RETRACT committed before outbox publication
+  ---
+  duration_ms: 170.033091
+  type: 'test'
+  ...
+# Subtest: a MERGE receipt cannot omit a changed record or misattribute its last change
+ok 58 - a MERGE receipt cannot omit a changed record or misattribute its last change
+  ---
+  duration_ms: 589.570983
+  type: 'test'
+  ...
+# Subtest: list and UNDO reject every malformed records path in the Git tree and diff
+ok 59 - list and UNDO reject every malformed records path in the Git tree and diff
+  ---
+  duration_ms: 281.045934
+  type: 'test'
+  ...
+# Subtest: lease refresh publishes complete owner records to concurrent readers
+ok 60 - lease refresh publishes complete owner records to concurrent readers
+  ---
+  duration_ms: 34.992997
+  type: 'test'
+  ...
+1..60
+# tests 94
+# suites 3
+# pass 93
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15285.435294
