@@ -52,4 +52,3 @@ export function control(core, key, target, op, patch = null, options = {}) {
     target_event_id: target, op, patch, by: 'user', reason: 'Local owner request',
   }), key);
 }
-
