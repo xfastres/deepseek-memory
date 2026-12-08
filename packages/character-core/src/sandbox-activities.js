@@ -66,7 +66,10 @@ function tasks(events, projection, workspace, epoch) {
     t.rows.push(row); t.last=row;
     if (p.op==='grant') { t.authorized=p.grant_epoch===epoch; continue; }
     t.authorized=false;
-    if (p.op==='receipt') { t.status='done'; t.receipt={...p.result, id:row.event_id, task_id:t.id, at:row.occurred_at}; }
+    if (p.op==='receipt') {
+      t.status='done'; t.scheduledReceipt=p.completed_by==='scheduler';
+      t.receipt={...p.result, id:row.event_id, task_id:t.id, at:row.occurred_at};
+    }
     else t.status=({revoke:'planned',pause:'paused',resume:'planned',cancel:'cancelled',start:'indeterminate',failed:'failed',retry:'planned'})[p.op];
   }
   const usableIds=new Set(projection.usable.map(row=>row.event_id));
@@ -76,6 +79,21 @@ const commands = Object.freeze({
   grant:['planned'], revoke:['planned'], pause:['planned'], resume:['paused'], cancel:['planned','paused','failed','indeterminate'],
   retry:['failed','indeterminate'],
 });
+async function executeTask(t, transition, { stamp, unattended = false } = {}) {
+  // A durable start consumes approval before the read. A crash between that start
+  // and completion can only be indeterminate, never an automatically repeated read.
+  t.last = await transition(t, 'start', unattended ? { started_by: 'scheduler' } : {}, stamp);
+  let result;
+  try {
+    result = await readBundle(t.topic);
+  } catch {
+    await transition(t, 'failed', { reason: 'bundled-resource-unavailable' });
+    return { failed: true };
+  }
+  const row = await transition(t, 'receipt', unattended ? { result, completed_by: 'scheduler' } : { result });
+  return { receipt: { ...result, id: row.event_id, task_id: t.id, at: row.occurred_at } };
+}
+
 export function sandboxActivities(store, readL1, workspace) {
   requireThat(identifier(workspace),'a workspace is required');
   const locked = callback => store.withStore(async (initial,lock) => {
@@ -88,8 +106,7 @@ export function sandboxActivities(store, readL1, workspace) {
     const epoch = hash([l1.last_l1_head, l1.verified_at, l1.sync_status, lastChange?.event_id ?? null]);
     const current=tasks(cache.events,proj,workspace,epoch);
     const lookup=id=>{const task=current.get(id); requireThat(task,'task unavailable'); return task;};
-    async function append(type,payload,idKey,refs=[]) {
-      const stamp=clock();
+    async function append(type,payload,idKey,refs=[],stamp=clock()) {
       requireThat(refs.every(id=>cache.byId.get(id)?.occurred_at<=stamp),'clock behind dependency');
       const draft={type,payload,idempotency_key:idKey,occurred_at:stamp,recorded_at:stamp,scope:'workspace',workspace_id:workspace,
         domain:'mixed',sensitivity:'local_only',taint:'local_only',source_kind:'observed',
@@ -99,23 +116,63 @@ export function sandboxActivities(store, readL1, workspace) {
       const row=journalRow(draft,cache.events.length+1,cache.events.at(-1)?.hash??cache.root.birth_hash,cache.root.birth_hash);
       cache=await store.append(cache,lock,[row]); return row;
     }
-    const transition=(t, op, more={})=>append('sandbox_activity',{op,task_id:t.id,...more},
-      key('step',[t.id,t.last.event_id,op]),[t.last.event_id]);
-    return callback({now,proj,current,lookup,append,transition,epoch,byKey:cache.byKey});
+    const transition=(t, op, more={}, stamp)=>append('sandbox_activity',{op,task_id:t.id,...more},
+      key('step',[t.id,t.last.event_id,op]),[t.last.event_id],stamp);
+    return callback({now,proj,current,lookup,append,transition,epoch,byKey:cache.byKey,events:cache.events});
   });
+  async function propose({now,proj,current,append,byKey}, sourceId, excluded) {
+    if(sourceId!==undefined) requireThat(proj.episodes.has(sourceId),'source unavailable');
+    const source=sourceId===undefined?[...proj.episodes.values()].reverse().find(row=>row.workspace_id===workspace
+      && !excluded?.has(row.event_id) && selectInterest(row,proj)):
+      proj.episodes.get(sourceId);
+    if(!source||source.workspace_id!==workspace) return null;
+    const choice=selectInterest(source,proj); if(!choice)return null;
+    // One plan per workspace per UTC day, even if an earlier task was hidden or cancelled.
+    const k=key('plan',[workspace,dayOf(now)]), previous=byKey.get(k);
+    if(previous){const t=current.get(previous.event_id);return t && t.source===source.event_id?publicTask(t):null;}
+    const row=await append('sandbox_activity',{op:'plan',source:source.event_id,topic:choice.topic},k,choice.refs,now);
+    return {id:row.event_id,source:source.event_id,topic:choice.topic,status:'planned',authorized:false};
+  }
+  async function sealDiary(ctx, day) {
+    const idKey=key('diary',[workspace,day]);
+    const marker=ctx.byKey.get(idKey);
+    if (marker) return ctx.proj.active.has(marker.event_id);
+    await ctx.append('sandbox_diary',{day,zone:'UTC'},idKey);
+    return true;
+  }
   return Object.freeze({
-    schedule(sourceId) { return locked(async ({now,proj,current,append,byKey})=>{
-      if(sourceId!==undefined) requireThat(proj.episodes.has(sourceId),'source unavailable');
-      const source=sourceId===undefined?[...proj.episodes.values()].reverse().find(row=>row.workspace_id===workspace && selectInterest(row,proj)):
-        proj.episodes.get(sourceId);
-      if(!source||source.workspace_id!==workspace) return null;
-      const choice=selectInterest(source,proj); if(!choice)return null;
-      // One plan per workspace per UTC day, even if an earlier task was hidden or cancelled.
-      const k=key('plan',[workspace,dayOf(now)]), previous=byKey.get(k);
-      if(previous){const t=current.get(previous.event_id);return t && t.source===source.event_id?publicTask(t):null;}
-      const row=await append('sandbox_activity',{op:'plan',source:source.event_id,topic:choice.topic},k,choice.refs);
-      return {id:row.event_id,source:source.event_id,topic:choice.topic,status:'planned',authorized:false};
-    });},
+    schedule(sourceId) { return locked(ctx => propose(ctx, sourceId)); },
+    tick() { return locked(async ctx => {
+      const day = dayOf(ctx.now);
+      // Backfill the current day only, and only from an actual, still-visible
+      // scheduler receipt. A crash after publishing that row never rereads its bundle.
+      if ([...ctx.current.values()].some(task=>task.scheduledReceipt && dayOf(task.receipt.at)===day)) {
+        await sealDiary(ctx, day);
+      }
+      const plan = ctx.byKey.get(key('plan', [workspace, day]));
+      if (!plan) {
+        const plannedSources = new Set(ctx.events.filter(row => row.type === 'sandbox_activity'
+          && row.workspace_id === workspace && row.payload.op === 'plan').map(row => row.payload.source));
+        const proposed = await propose(ctx, undefined, plannedSources);
+        return { day, state: proposed ? 'waiting-authorization' : 'no-candidate', task_id: proposed?.id ?? null };
+      }
+      const t = ctx.current.get(plan.event_id);
+      const outcome = (state, extra) => ({ day, state, task_id: t?.id ?? null, ...extra });
+      if (!t) return outcome('unavailable');
+      if (t.status !== 'planned') return outcome(t.status);
+      if (!t.authorized) return outcome('waiting-authorization');
+      const stamp = clock();
+      if (dayOf(stamp) !== day) return outcome('day-changed');
+      // Use the unfiltered, locked journal: withdrawal and restart cannot refund this day's attempt.
+      if (ctx.events.some(row => row.type === 'sandbox_activity' && row.workspace_id === workspace
+          && row.payload.op === 'start' && row.payload.started_by === 'scheduler' && dayOf(row.occurred_at) === day)) {
+        return outcome('budget-exhausted');
+      }
+      const result = await executeTask(t, ctx.transition, { stamp, unattended: true });
+      if (result.failed) return outcome('failed');
+      await sealDiary(ctx, dayOf(result.receipt.at));
+      return outcome('executed', { receipt: result.receipt });
+    }); },
     list(){return locked(({current})=>[...current.values()].map(publicTask));},
     control(id,op){return locked(async ({lookup,transition,epoch})=>{
       const t=lookup(id);
@@ -127,23 +184,15 @@ export function sandboxActivities(store, readL1, workspace) {
       const t=lookup(id); if(t.status==='done')return t.receipt;
       requireThat(t.status==='planned','task '+t.status);
       requireThat(t.authorized,'task permission required');
-      // Durable intent consumes this grant before the read. After interruption this becomes
-      // indeterminate, NEVER auto-replayed. A human retry plus a new grant is required.
-      t.last=await transition(t,'start');
-      let result;
-      try {result=await readBundle(t.topic);}
-      catch {await transition(t,'failed',{reason:'bundled-resource-unavailable'});throw new Error('bundled resource unavailable');}
-      const row=await transition(t,'receipt',{result});
-      return {...result,id:row.event_id,task_id:t.id,at:row.occurred_at};
+      const result = await executeTask(t, transition);
+      requireThat(!result.failed, 'bundled resource unavailable');
+      return result.receipt;
     });},
     // Seal a date, not a cached body. Sources remain authoritative in the journal; each read
     // reconstructs the diary under the lock using CURRENT visibility, also for a past date.
     writeDiary(day=dayOf(clock())){return locked(async ctx=>{
       validateDay(day,ctx.now);
-      const idKey=key('diary',[workspace,day]);
-      const marker=ctx.byKey.get(idKey); if(marker && !ctx.proj.active.has(marker.event_id))return null;
-      if(!marker) await ctx.append('sandbox_diary',{day,zone:'UTC'},idKey);
-      return diary(ctx,day);
+      return await sealDiary(ctx, day) ? diary(ctx, day) : null;
     });},
     readDiary(day=dayOf(clock())){return locked(ctx=>{
       validateDay(day,ctx.now); const marker=ctx.byKey.get(key('diary',[workspace,day]));

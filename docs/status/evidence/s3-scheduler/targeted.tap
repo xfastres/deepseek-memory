@@ -1,0 +1,53 @@
+TAP version 13
+# Subtest: a journal tick plans a supported task without inventing authority
+ok 1 - a journal tick plans a supported task without inventing authority
+  ---
+  duration_ms: 181.694547
+  type: 'test'
+  ...
+# Subtest: independent timer works with no chat, honors pause/resume, then reads only after explicit grant
+ok 2 - independent timer works with no chat, honors pause/resume, then reads only after explicit grant
+  ---
+  duration_ms: 1015.550735
+  type: 'test'
+  ...
+# {"worker_pid":101,"recorded_attempts":1,"recorded_receipts":1,"no_chat":true,"survived_explicit_restart":true,"bytes":158,"sha256":"a78a3274ce4467c29010d6362f67c69fcb856c7548efe3aefecf2f5c4f0710e0"}
+# Subtest: cancelled or revoked work is not executed by an independent scheduler process
+ok 3 - cancelled or revoked work is not executed by an independent scheduler process
+  ---
+  duration_ms: 681.459446
+  type: 'test'
+  ...
+# Subtest: two actual scheduler processes share one persisted daily authority and one receipt
+ok 4 - two actual scheduler processes share one persisted daily authority and one receipt
+  ---
+  duration_ms: 302.270206
+  type: 'test'
+  ...
+# Subtest: reader crash stays indeterminate; explicit retry and regrant cannot refund the scheduler daily budget
+ok 5 - reader crash stays indeterminate; explicit retry and regrant cannot refund the scheduler daily budget
+  ---
+  duration_ms: 862.843765
+  type: 'test'
+  ...
+# Subtest: scheduler CLI requires explicit synthetic opt-in, an existing store and finite bounds
+ok 6 - scheduler CLI requires explicit synthetic opt-in, an existing store and finite bounds
+  ---
+  duration_ms: 195.083007
+  type: 'test'
+  ...
+# Subtest: reopen after a durable scheduled receipt seals the missing daily diary without another read
+ok 7 - reopen after a durable scheduled receipt seals the missing daily diary without another read
+  ---
+  duration_ms: 583.150766
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3912.560603
