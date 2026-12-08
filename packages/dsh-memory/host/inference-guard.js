@@ -679,7 +679,11 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
             properties.stream = { configurable: true, value(options, ...rest) {
               // The registry object, registration and adapter must remain identical to prepareCall.
               if (preparedRegistry && llm?.adapters !== preparedRegistry) throw new OutboundBoundaryError();
-              const liveBound = resolveBoundTarget(llm, modelTargetOf(options) ?? modelTargetOf(prepared.config) ?? preparedData.target);
+              const liveTarget = modelTargetOf(options) ?? modelTargetOf(prepared.config) ?? preparedData.target;
+              const extractionBinding = preparedData.extraction?.binding;
+              const liveBound = extractionBinding && !(llm?.adapters instanceof Map)
+                ? { routeSnapshot: routeSnapshotOf(liveTarget), adapterRoute: null, conflict: false }
+                : resolveBoundTarget(llm, liveTarget);
               if (liveBound.conflict) throw new OutboundBoundaryError();
               if (preparedRoute && (!liveBound.routeSnapshot || !sameRoute(liveBound.routeSnapshot, preparedRoute))) {
                 throw new OutboundBoundaryError();
@@ -715,7 +719,11 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
           if (captured?.expectedAdapterRegistry && llm?.adapters !== captured.expectedAdapterRegistry) {
             throw new OutboundBoundaryError();
           }
-          const liveBound = resolveBoundTarget(llm, modelTargetOf(options) ?? captured?.target);
+          const liveTarget = modelTargetOf(options) ?? captured?.target;
+          const extractionBinding = captured?.extraction?.binding;
+          const liveBound = extractionBinding && !(llm?.adapters instanceof Map)
+            ? { routeSnapshot: routeSnapshotOf(liveTarget), adapterRoute: null, conflict: false }
+            : resolveBoundTarget(llm, liveTarget);
           if (liveBound.conflict) throw new OutboundBoundaryError();
           if (captured?.expectedRoute && (!liveBound.routeSnapshot || !sameRoute(liveBound.routeSnapshot, captured.expectedRoute))) {
             throw new OutboundBoundaryError();
@@ -839,7 +847,11 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
           const captured = requestScope.getStore();
           const incoming = bindings(payload, captured, payload?.signal);
           associate(payload, incoming);
-          if (incoming.extraction || classifyModelLocality(incoming.target) === 'remote') check(payload, captured, payload?.signal);
+          const incomingHints = extractRouteHints(incoming.target);
+          const hasCallerEndpoint = incoming.target instanceof URL
+            || (typeof incoming.target === 'string' && incoming.target.includes('://'))
+            || incomingHints.callerEndpoints.length > 0;
+          if (incoming.extraction || hasCallerEndpoint) check(payload, captured, payload?.signal);
           return requestScope.run(incoming, async () => {
             const result = await next();
             const outgoing = check(result, { ...incoming, target: undefined }, payload?.signal);
