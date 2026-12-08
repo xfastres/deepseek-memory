@@ -84,4 +84,3 @@ try {
   await store?.close();
   await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 }
-
