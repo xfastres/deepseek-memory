@@ -109,8 +109,8 @@ flowchart TD
 |---|---|---|
 | Windows 宿主环境 | Windows x64，Node `v24.16.0`，Git for Windows | 本轮完整回归与真实 DSH 验收执行环境 |
 | 真实 DSH 安装 | `F:\DsspSeekHarness`，`DeepSeek Harness.exe` FileVersion `0.2.2-rc.5`（内置 Node `v24.21.0`） | 只读调用，所有测试在全新隔离临时目录运行，未接触真实用户目录、凭据或云端模型 |
-| 本机 Linux (WSL2 Ubuntu) | **未安装 Linux `node`**（`which node` 为空），且固定官方 Linux `@deepseek-ai/dsh@0.2.2-rc.5` 包先前核实仍受 HTTP 403 限制 | 本机未在 Linux 下运行回归或 Linux DSH，明确标记**本机未验收**，绝不伪造 Linux 结果；已扩展 `.github/workflows/ai-brain-s0-regression.yml` 以便 Draft PR 推送后由 GitHub Actions `ubuntu-latest` / `windows-latest` 执行全包 CI 回归 |
-| 真实 provider SDK 依赖 | 工作树未安装 `dsh-mnemon-source-memory-spaces` | 如实记录 `provider-git-ledger` 中 1 条 SDK 用例失败（`ERR_MODULE_NOT_FOUND`），不静默跳过 |
+| 本机 Linux (WSL2 Ubuntu) & GitHub Actions Linux CI | 本机 WSL2 Ubuntu 未安装 Linux `node`；**GitHub Actions `ubuntu-latest` CI（Node `24.16.0`）已实测全绿（Run `#48223231193`，651/651 PASS，0 fail，0 skipped）** | Linux 全包回归已通过远端 `ubuntu-latest` CI 验证（含 `dsh-mnemon-source-memory-spaces` 与 POSIX `orphan-git-fence`）；**Linux 真实 DSH `0.2.2-rc.5` 宿主**因官方 Linux 包下载仍受 HTTP 403 限制，继续如实标记为**未验收** |
+| 真实 provider SDK 依赖 | 本机离线工作树未预装 `dsh-mnemon-source-memory-spaces`；GitHub Actions CI 执行 `npm install --prefix packages/provider-git-ledger --ignore-scripts --no-audit --no-fund` 后已成功安装并通过全部 SDK 挂载测试 | 本机记录为 96/98（1 fail）；CI `ubuntu-latest` 为 98/98、`windows-latest` 为 97/98（0 fail，1 POSIX skip） |
 
 ---
 
@@ -160,15 +160,30 @@ flowchart TD
 | `dsh-memory` | `node --test --test-reporter=tap packages/dsh-memory/test/*.test.mjs` | `[Unit]` `[Isolated test host]` `[Real HTTP receiver]` `[Real OS subprocess]` | **432/432 PASS**（0 fail, 0 skipped, 214.9s） | [tap-dsh-memory.txt](evidence/m2-1/tap-dsh-memory.txt) |
 
 **未通过/跳过用例完整说明（绝不掩盖）：**
-1. `packages/provider-git-ledger/test/adapter.test.js:80`（**FAIL**）：`Cannot find package 'dsh-mnemon-source-memory-spaces'`（`ERR_MODULE_NOT_FOUND`）。工作树未预装该外部 provider SDK 依赖，与前期审计记录一致。
-2. `packages/provider-git-ledger/test/orphan-git-fence.test.js`（**SKIPPED**）：`an unresolved fence blocks takeover while a real Git child outlives its owner # SKIP`，该用例在 Windows 平台按原代码跳过（POSIX 孤儿进程语义，需 Linux 回归覆盖）。
+1. `packages/provider-git-ledger/test/adapter.test.js:80`（本机离线工作树 **FAIL**）：`Cannot find package 'dsh-mnemon-source-memory-spaces'`（`ERR_MODULE_NOT_FOUND`）。工作树未预装该外部 provider SDK 依赖；在下方 GitHub Actions CI（执行 `npm install --prefix packages/provider-git-ledger --ignore-scripts --no-audit --no-fund`）中已安装并通过。
+2. `packages/provider-git-ledger/test/orphan-git-fence.test.js`（Windows 平台 **SKIPPED**）：`an unresolved fence blocks takeover while a real Git child outlives its owner # SKIP`，按原代码为 POSIX 专测，在下方 `ubuntu-latest` CI 中已完整运行并通过。
+
+### 6.4 GitHub Actions 双平台 CI 回归（Run `#48223231193`，Node `24.16.0`）
+
+- **链接**：https://github.com/xfastres/deepseek-memory/actions/runs/48223231193
+- **证据等级**：`[GitHub Actions CI]` `[Real OS subprocess]` `[Real HTTP receiver]` `[Isolated test host]` `[Unit]`（不含真实 DSH 安装包）
+
+| 测试套 | `ubuntu-latest`（Linux CI，1m8s） | `windows-latest`（Windows CI，10m32s） |
+|---|---|---|
+| `packages/l0-conversation` | **7/7 PASS**（0 fail, 0 skipped） | **7/7 PASS**（0 fail, 0 skipped） |
+| `packages/dsh-memory`（含 M2.1 7 组集成/竞态测试） | **432/432 PASS**（0 fail, 0 skipped） | **432/432 PASS**（0 fail, 0 skipped） |
+| `packages/memory-engine` | **58/58 PASS**（0 fail, 0 skipped） | **58/58 PASS**（0 fail, 0 skipped） |
+| `packages/provider-git-ledger`（含真实 provider SDK） | **98/98 PASS**（0 fail, 0 skipped） | **97/98 PASS**（0 fail, 1 POSIX skip） |
+| `packages/character-core` | **56/56 PASS**（0 fail, 0 skipped） | **56/56 PASS**（0 fail, 0 skipped） |
+| `git diff --check origin/main...HEAD` | **PASS** | **PASS** |
+| **合计** | **651/651 PASS（0 fail, 0 skipped）** | **650/651 PASS（0 fail, 1 skipped）** |
 
 ---
 
 ## 7. 尚未解决的问题
 
-1. **Linux 本地回归与 Linux 真实 DSH RC.5 宿主未验收**：当前本机 WSL Ubuntu 未安装 Linux Node，且官方固定 Linux `@deepseek-ai/dsh@0.2.2-rc.5` 发行包此前实测返回 HTTP 403；Linux 全包回归待 GitHub Actions `ubuntu-latest` CI 与后续可访问 Linux DSH 环境补齐。
-2. **`dsh-mnemon-source-memory-spaces` 本地依赖缺失**：导致 `provider-git-ledger` 中 1 条真实 provider SDK 挂载测试在本地离线工作树失败（需在有可达依赖源的环境或 CI 中核验）。
+1. **Linux 真实 DSH `0.2.2-rc.5` 宿主未验收**：Linux 5 包全回归已由 GitHub Actions `ubuntu-latest` CI（651/651 PASS）验证，但固定官方 Linux `@deepseek-ai/dsh@0.2.2-rc.5` 发行包此前实测返回 HTTP 403，本轮真实 DSH `0.2.2-rc.5` 宿主验收仅在 Windows 实装环境（`F:\DsspSeekHarness`）完成，Linux 真实 DSH 宿主保持标记**未验收**。
+2. **本机离线工作树未预装 `dsh-mnemon-source-memory-spaces`**：CI 中安装并验证通过（Linux 98/98、Windows 97/98），但未执行 `npm install` 的离线本地检出仍会报该 1 条 SDK 用例失败。
 3. **交互 TUI 来源标记缺失**：真实 DSH `0.2.2-rc.5` 帮助文档虽提及 `tui`，但 `--profile tui` 不存在（`profile "tui" does not exist`），当前仅验证了真实 Web RPC（带 `rpcId`）与 Headless CLI（无 `rpcId`）。
 4. **当前经验提取路径为确定性 Owner 直录**：M2.1 只完成真实 L0 核验用户原话的确定性 `episode` 入账与已有情绪/日记投影接入，未开启异步 LLM 提取流水线（提取白名单为空，保持关闭至 M2.2 另行评估）。
 5. **生产 M2、S0-5 与真实云端模型调用仍保持关闭**。
@@ -188,6 +203,5 @@ flowchart TD
 ## 9. 下一阶段入口（M2.2 准入条件）
 
 进入 M2.2 前的最小必做门槛：
-1. 在 `ubuntu-latest` CI（及具备可达依赖源的环境）补齐 Linux 5 包全回归，验证 `provider-git-ledger` 的 `dsh-mnemon-source-memory-spaces` 与 POSIX `orphan-git-fence` 全绿。
-2. 若官方恢复 Linux DSH `0.2.2-rc.5`（或目标固定版本）获取途径，在隔离网络命名空间内复跑 `scripts/ai-brain-m2-1-host-acceptance.mjs` 完成 Linux 真实宿主双平台对账。
-3. 评审合并当前 M2.1 Draft PR 后，再设计 M2.2 的可控受限异步提取与用户可见的 S3 状态/撤回控制面（仍须维持 S0 路由绑定与零泄漏门槛）。
+1. 若官方恢复 Linux 固定版本 DSH `0.2.2-rc.5`（或目标固定版本）获取途径，在隔离网络命名空间内复跑 `scripts/ai-brain-m2-1-host-acceptance.mjs` 完成 Linux 真实宿主双平台对账；或由 Owner 明确批准以当前「Windows 真实 DSH RC.5 验收 + Linux `ubuntu-latest` CI 651/651 全绿」作为 M2.1 合并门槛。
+2. 评审合并当前 M2.1 Draft PR（[#14](https://github.com/xfastres/deepseek-memory/pull/14)）后，再设计 M2.2 的可控受限异步提取与用户可见的 S3 状态/撤回控制面（仍须维持 S0 路由绑定、空提取白名单显式审批与零泄漏门槛）。
