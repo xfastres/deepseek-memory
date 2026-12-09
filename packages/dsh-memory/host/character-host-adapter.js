@@ -1,0 +1,793 @@
+/**
+ * M2.1 DeepSeek Harness Host Adapter for CharacterCore (S3).
+ *
+ * Keeps all DSH lifecycle, Cordis DI, sessionQuery, systemPrompt.context, and
+ * outbound-guard wiring inside this adapter layer so `packages/character-core/`
+ * remains 100% independent of DSH internals.
+ */
+
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import {
+  CharacterCore,
+  estimateTokens,
+  makeEvidence,
+  sanitizeMemoryText,
+} from '../../character-core/src/index.js';
+import { redactSecrets } from '../../memory-engine/src/security.js';
+import {
+  OutboundBoundaryError,
+  modelTargetOf,
+  sessionIdOf,
+  sessionStartInfo,
+} from './inference-guard.js';
+import { syncL1ToCharacter } from './l1-character-sync.js';
+import {
+  buildCharacterTurnFromL0,
+  normalizeWorkspaceId,
+  sliceCodePoints,
+} from './message-provenance.js';
+import { plainMessageText } from './session-evidence.js';
+
+export const CHARACTER_CONTEXT_NAME = 'dsh-character-context';
+const DEFAULT_DIARY_TOKEN_BUDGET = 140;
+const DEFAULT_TOTAL_TOKEN_BUDGET = 1024;
+const POSITIVE_INT = value => Number.isSafeInteger(value) && value > 0;
+
+export class CharacterRetractedError extends Error {
+  constructor(message, { reason = 'retracted-before-send', retractedEventIds = [], changedDays = [] } = {}) {
+    super(message);
+    this.name = 'CharacterRetractedError';
+    this.code = 'CHARACTER_RETRACTED_BEFORE_SEND';
+    this.status = 409;
+    this.reason = reason;
+    this.retractedEventIds = retractedEventIds;
+    this.changedDays = changedDays;
+  }
+}
+
+function lookupService(ctx, name) {
+  if (!ctx) return undefined;
+  try {
+    if (typeof ctx.get === 'function') {
+      const value = ctx.get(name);
+      if (value !== undefined && value !== null) return value;
+    }
+  } catch {
+    // Fall through to property lookup.
+  }
+  try {
+    return ctx[name];
+  } catch {
+    return undefined;
+  }
+}
+
+function extractSafeQuery(messages) {
+  if (!Array.isArray(messages)) return '';
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (msg?.role !== 'user' || msg?.source?.kind !== 'user') continue;
+    const text = plainMessageText(msg);
+    if (text) return sanitizeMemoryText(text, 240);
+  }
+  return '';
+}
+
+function renderDiarySummary(diaries, maxTokens = DEFAULT_DIARY_TOKEN_BUDGET) {
+  if (!Array.isArray(diaries) || diaries.length === 0) return { text: '', included: [] };
+  const lines = [];
+  const included = [];
+  for (const diary of diaries) {
+    const parts = [];
+    if (diary.recorded_experiences?.length) {
+      const titles = diary.recorded_experiences.slice(0, 3).map(item => sanitizeMemoryText(item.title, 48)).join('; ');
+      parts.push(`Recorded experiences [${diary.day}]: ${titles}`);
+    }
+    if (diary.simulated_feelings?.length) {
+      const feelings = diary.simulated_feelings.slice(0, 2)
+        .flatMap(item => item.labels ?? [])
+        .map(label => sanitizeMemoryText(label, 16))
+        .filter(Boolean);
+      if (feelings.length) parts.push(`Subjective feelings [${diary.day}]: ${[...new Set(feelings)].join(', ')}`);
+    }
+    if (diary.inferences?.length) {
+      const topics = diary.inferences.slice(0, 2).map(item => sanitizeMemoryText(item.topic, 32)).join(', ');
+      parts.push(`Inferred interests [${diary.day}]: ${topics}`);
+    }
+    if (diary.plans?.length) {
+      const plans = diary.plans.slice(0, 2).map(item => sanitizeMemoryText(item.topic, 32)).join(', ');
+      parts.push(`Unconfirmed plans [${diary.day}]: ${plans}`);
+    }
+    if (!parts.length) continue;
+    const candidateLines = [...lines, ...parts];
+    const wrapped = `<character_diary_summary version="1" data_only="true">\n${candidateLines.join('\n')}\n</character_diary_summary>`;
+    if (estimateTokens(wrapped) > maxTokens) break;
+    lines.push(...parts);
+    included.push({ day: diary.day, revision: diary.revision });
+  }
+  if (!lines.length) return { text: '', included: [] };
+  return {
+    text: `<character_diary_summary version="1" data_only="true">\n${lines.join('\n')}\n</character_diary_summary>`,
+    included,
+  };
+}
+
+function makeTurnIdempotencyKey(sessionId, turnNumber, eventSeq) {
+  const digest = createHash('sha256').update(`${sessionId}\0${turnNumber}\0${eventSeq}`, 'utf8').digest('hex').slice(0, 24);
+  return `dsh-turn-${turnNumber}-${eventSeq}-${digest}`;
+}
+
+export function createCharacterHostAdapter({
+  ctx,
+  securityContext,
+  characterDir,
+  characterOptions = {},
+  l1SyncSource = null,
+  ledgerRoot = null,
+  gitCommand,
+  defaultWorkspaceId = 'default',
+  maxTotalTokens = DEFAULT_TOTAL_TOKEN_BUDGET,
+  now = () => new Date(),
+  onEvent = null,
+} = {}) {
+  if (!ctx) throw new Error('DSH plugin context is required');
+  if (!securityContext?.inferenceGuard) throw new Error('dshMemorySecurity context is required');
+
+  const {
+    inferenceGuard,
+    getSettings = () => ({ enabled: true, inferencePolicy: 'local-only' }),
+    servicesGuarded = () => true,
+    getTurnSignalBinding = () => null,
+    getL1SyncSource = () => null,
+    emitTrace = () => {},
+  } = securityContext;
+
+  const resolvedDataDir = characterDir
+    ?? (l1SyncSource?.dataDir ? join(l1SyncSource.dataDir, 'character-core') : null);
+  if (typeof resolvedDataDir !== 'string' || resolvedDataDir.trim() === '') {
+    throw new Error('characterDir is required');
+  }
+
+  let core = null;
+  let opening = null;
+  let closed = false;
+  let disposed = false;
+  let identity = null;
+  let lastL1Sync = { ok: false, status: 'unverifiable', head: null, changed: false, applied: 0, reason: 'not-synced' };
+  let lastContextState = { registered: false, calls: 0, injected: 0, chars: 0, lastError: null };
+
+  const sessions = new Map();
+  const preparedBySignal = new WeakMap();
+  const dispatchedBySignal = new WeakMap();
+  const dispatchedBySession = new Map();
+  const pendingWrites = new Set();
+  const disposers = [];
+
+  const emit = (kind, fields = {}) => {
+    try { emitTrace(kind, fields); } catch {}
+    try { onEvent?.(kind, fields); } catch {}
+  };
+
+  const keep = off => {
+    if (typeof off === 'function') disposers.push(off);
+    else if (typeof off?.dispose === 'function') disposers.push(() => off.dispose());
+  };
+
+  function resolveL1Source() {
+    if (l1SyncSource) return l1SyncSource;
+    if (ledgerRoot) return { ledgerRoot };
+    try {
+      return getL1SyncSource();
+    } catch {
+      return null;
+    }
+  }
+
+  async function ensureOpen() {
+    if (closed) throw new Error('character host adapter is closed');
+    if (core) return core;
+    if (!opening) {
+      opening = (async () => {
+        const opened = await CharacterCore.open(resolvedDataDir, characterOptions);
+        identity = await opened.identity();
+        await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
+        core = opened;
+        emit('character:opened', { characterId: identity.character_id, bornName: identity.born_name });
+        return opened;
+      })().finally(() => { opening = null; });
+    }
+    return opening;
+  }
+
+  async function syncL1({ ensureL1Open = true } = {}) {
+    const openedCore = await ensureOpen();
+    const source = resolveL1Source();
+    if (!source?.ledgerRoot) {
+      lastL1Sync = await syncL1ToCharacter({
+        characterCore: openedCore,
+        ledgerRoot: '',
+        gitCommand,
+        now,
+      });
+      return lastL1Sync;
+    }
+    if (ensureL1Open && typeof source.open === 'function') {
+      try {
+        await source.open();
+      } catch (error) {
+        lastL1Sync = await syncL1ToCharacter({
+          characterCore: openedCore,
+          ledgerRoot: '',
+          gitCommand,
+          now,
+        });
+        lastL1Sync.reason = 'l1-open-failed';
+        lastL1Sync.error = redactSecrets(String(error?.message ?? error));
+        emit('character:l1-sync', { ok: false, status: 'unverifiable', reason: lastL1Sync.reason });
+        return lastL1Sync;
+      }
+    }
+    lastL1Sync = await syncL1ToCharacter({
+      characterCore: openedCore,
+      ledgerRoot: source.ledgerRoot,
+      gitCommand,
+      now,
+    });
+    emit('character:l1-sync', {
+      ok: lastL1Sync.ok,
+      status: lastL1Sync.status,
+      head: lastL1Sync.head,
+      changed: lastL1Sync.changed,
+      applied: lastL1Sync.applied,
+      reason: lastL1Sync.reason,
+    });
+    return lastL1Sync;
+  }
+
+  function trackSession(payload) {
+    const session = payload?.session ?? payload?.agent?.session ?? payload;
+    const sessionId = sessionIdOf(payload) ?? session?.id;
+    if (typeof sessionId !== 'string' || !sessionId) return null;
+    const header = session?.header ?? payload?.header ?? {};
+    const startInfo = sessionStartInfo(payload);
+    const existing = sessions.get(sessionId);
+    if (existing?.disposed) return existing;
+    const record = existing ?? {
+      id: sessionId,
+      origin: header.origin ?? session?.origin ?? null,
+      inheritedEventCount: startInfo.inheritedEventCount ?? 0,
+      workspaceId: normalizeWorkspaceId(
+        payload?.workspaceId ?? payload?.agent?.workspaceId ?? header.workspaceId ?? header.cwd ?? session?.cwd,
+        defaultWorkspaceId,
+      ),
+      disposed: false,
+      liveSession: session?.append ? session : null,
+      recordedTurns: new Set(),
+    };
+    if (header.origin !== undefined) record.origin = header.origin;
+    if (Number.isInteger(startInfo.inheritedEventCount)) record.inheritedEventCount = startInfo.inheritedEventCount;
+    if (session && typeof session.snapshotEvents === 'function') record.liveSession = session;
+    sessions.set(sessionId, record);
+    return record;
+  }
+
+  function clearSessionDispatch(sessionId, turn) {
+    const current = dispatchedBySession.get(sessionId);
+    if (current && (turn === undefined || current.turn === turn)) {
+      dispatchedBySession.delete(sessionId);
+    }
+  }
+
+  function markSessionDisposed(payload) {
+    const sessionId = sessionIdOf(payload) ?? payload?.id ?? payload?.session?.id;
+    if (typeof sessionId !== 'string' || !sessionId) return;
+    const record = sessions.get(sessionId) ?? { id: sessionId, recordedTurns: new Set() };
+    record.disposed = true;
+    record.liveSession = null;
+    sessions.set(sessionId, record);
+    dispatchedBySession.delete(sessionId);
+  }
+
+  async function loadL0Snapshot(sessionId) {
+    const sessionQuery = lookupService(ctx, 'sessionQuery');
+    if (typeof sessionQuery?.readSession === 'function') {
+      return sessionQuery.readSession(sessionId);
+    }
+    if (typeof sessionQuery?.listEvents === 'function') {
+      const listed = await sessionQuery.listEvents(sessionId);
+      const events = [];
+      let header = null;
+      let inheritedEventCount = 0;
+      for (const item of listed) {
+        if (typeof sessionQuery.readEvent === 'function') {
+          const read = await sessionQuery.readEvent({ sessionId, seq: item.seq });
+          if (read?.session) header ??= read.session;
+          if (Number.isInteger(read?.inheritedEventCount)) inheritedEventCount = read.inheritedEventCount;
+          if (read?.target) events.push(read.target);
+        } else {
+          events.push(item);
+        }
+      }
+      const meta = sessions.get(sessionId);
+      return {
+        session: header ?? { id: sessionId, origin: meta?.origin ?? null },
+        inheritedEventCount: inheritedEventCount || (meta?.inheritedEventCount ?? 0),
+        events,
+      };
+    }
+    const sessionsSvc = lookupService(ctx, 'sessions');
+    const live = sessionsSvc?.get?.(sessionId) ?? sessions.get(sessionId)?.liveSession;
+    if (live && typeof live.snapshotEvents === 'function') {
+      return {
+        session: structuredClone(live.header ?? { id: sessionId, origin: live.origin ?? null }),
+        inheritedEventCount: live.inheritedEventCount ?? 0,
+        events: live.snapshotEvents(0),
+      };
+    }
+    return null;
+  }
+
+  async function recordCompletedTurn(sessionId, turnNumber, { sensitivity = 'normal', domain = 'mixed' } = {}) {
+    if (closed || typeof sessionId !== 'string' || !POSITIVE_INT(turnNumber)) {
+      return { recorded: false, reason: 'adapter-closed-or-invalid-turn' };
+    }
+    const sessionMeta = sessions.get(sessionId);
+    if (sessionMeta?.origin === 'subagent') {
+      emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'subagent-session' });
+      return { recorded: false, reason: 'subagent-session' };
+    }
+    if (sessionMeta?.recordedTurns?.has(turnNumber)) {
+      return { recorded: false, reason: 'already-recorded' };
+    }
+
+    const openedCore = await ensureOpen();
+    const snapshot = await loadL0Snapshot(sessionId);
+    if (!snapshot) {
+      emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'l0-snapshot-unavailable' });
+      return { recorded: false, reason: 'l0-snapshot-unavailable' };
+    }
+
+    const built = buildCharacterTurnFromL0({
+      session: snapshot.session,
+      events: snapshot.events,
+      turnNumber,
+      inheritedEventCount: snapshot.inheritedEventCount ?? sessionMeta?.inheritedEventCount ?? 0,
+      workspaceId: sessionMeta?.workspaceId ?? snapshot.session?.workspaceId ?? snapshot.session?.cwd ?? defaultWorkspaceId,
+      sensitivity,
+      domain,
+      minOccurredAt: identity?.born_at ?? null,
+    });
+
+    if (!built.admitted) {
+      emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: built.reason });
+      return { recorded: false, reason: built.reason, classifications: built.classifications };
+    }
+
+    const primary = built.primaryUser;
+    const evidence = [makeEvidence(primary.message, primary.quoteSpan)];
+    const title = sliceCodePoints(primary.message.text, 100);
+    const summary = sliceCodePoints(primary.message.text, 240);
+    const idempotencyKey = makeTurnIdempotencyKey(sessionId, turnNumber, primary.eventSeq);
+    const eventId = await openedCore.appendOwnerEvent(
+      built.turn,
+      {
+        type: 'episode',
+        payload: {
+          title,
+          summary,
+          significance_tier: 3,
+          tags: [],
+        },
+        source_kind: 'user_stated',
+        evidence,
+        depends_on: [],
+        derived_from: [],
+        resolves: [],
+        facts: [],
+      },
+      idempotencyKey,
+    );
+
+    if (sessionMeta) sessionMeta.recordedTurns.add(turnNumber);
+    emit('character:turn-recorded', {
+      sessionId,
+      turn: turnNumber,
+      eventId,
+      eventSeq: primary.eventSeq,
+      workspaceId: built.turn.workspace_id,
+    });
+    return {
+      recorded: true,
+      eventId,
+      eventSeq: primary.eventSeq,
+      sessionId,
+      turn: turnNumber,
+      workspaceId: built.turn.workspace_id,
+    };
+  }
+
+  function scheduleWrite(promiseFactory) {
+    const task = Promise.resolve().then(promiseFactory).catch(error => {
+      lastContextState.lastError = redactSecrets(String(error?.message ?? error));
+      emit('character:write-error', { error: lastContextState.lastError });
+    }).finally(() => {
+      pendingWrites.delete(task);
+    });
+    pendingWrites.add(task);
+    return task;
+  }
+
+  async function prepareContextForPreStep(payload) {
+    if (closed) return null;
+    const policy = getSettings();
+    const guarded = servicesGuarded();
+    if (policy.enabled === false) return null;
+    if (!guarded && policy.inferencePolicy === 'local-only') return null;
+
+    const sessionId = sessionIdOf(payload);
+    const turn = POSITIVE_INT(payload?.turn) ? payload.turn : POSITIVE_INT(payload?.agent?.turn) ? payload.agent.turn : undefined;
+    const signal = payload?.signal instanceof AbortSignal ? payload.signal : undefined;
+    if (!sessionId || !POSITIVE_INT(turn) || !signal || signal.aborted) return null;
+
+    const sessionMeta = trackSession(payload);
+    if (!sessionMeta || sessionMeta.disposed || sessionMeta.origin === 'subagent') return null;
+
+    const rawTarget = modelTargetOf(payload);
+    const route = typeof inferenceGuard.resolveTrustedRoute === 'function'
+      ? inferenceGuard.resolveTrustedRoute(ctx, rawTarget)
+      : {
+          target: inferenceGuard.resolveTarget(ctx, rawTarget),
+          locality: inferenceGuard.getSessionLocality(sessionId),
+          found: true,
+          knownRegistry: false,
+          conflict: false,
+        };
+    if (route.conflict || (route.knownRegistry && !route.found)) return null;
+    if (!inferenceGuard.canInjectForSession(sessionId, route.target).allowed) return null;
+
+    const routeView = route.locality === 'local' ? 'local' : 'remote';
+    const openedCore = await ensureOpen();
+    const l1Result = await syncL1({ ensureL1Open: true });
+    if (signal.aborted || closed) return null;
+
+    const compiledAt = now().toISOString();
+    const workspaceId = normalizeWorkspaceId(
+      payload?.workspaceId ?? payload?.agent?.workspaceId ?? sessionMeta.workspaceId,
+      defaultWorkspaceId,
+    );
+    const view = {
+      workspaceId,
+      routeView,
+      domain: 'mixed',
+      now: compiledAt,
+      l1Head: l1Result.status === 'synced' ? l1Result.head : null,
+    };
+    const query = extractSafeQuery(payload?.messages);
+    const compiled = await openedCore.compile(query, view);
+    if (signal.aborted || closed) return null;
+
+    let diaryBlock = { text: '', included: [] };
+    if (routeView === 'local') {
+      const remainingBudget = Math.max(0, Math.min(DEFAULT_DIARY_TOKEN_BUDGET, maxTotalTokens - compiled.totalTokens));
+      if (remainingBudget >= 40) {
+        const diaries = await openedCore.readVisibleDiaries({ ...view, limit: 2 });
+        diaryBlock = renderDiarySummary(diaries, remainingBudget);
+      }
+    }
+
+    const text = diaryBlock.text ? `${compiled.xml}\n${diaryBlock.text}` : compiled.xml;
+    const totalTokens = estimateTokens(text);
+    if (totalTokens > maxTotalTokens) {
+      // Fail safely to the already-budgeted CharacterCore XML without diary extension.
+      diaryBlock = { text: '', included: [] };
+    }
+    const finalText = diaryBlock.text ? `${compiled.xml}\n${diaryBlock.text}` : compiled.xml;
+
+    const prepared = {
+      sessionId,
+      turn,
+      signal,
+      workspaceId,
+      routeView,
+      query,
+      view,
+      compiled,
+      diary_revisions: diaryBlock.included,
+      l1HeadAtCompile: view.l1Head,
+      l1SyncStatusAtCompile: compiled.l1_sync_status,
+      text: finalText,
+      tokens: estimateTokens(finalText),
+      compiledAt,
+    };
+    preparedBySignal.set(signal, prepared);
+    emit('character:compiled', {
+      sessionId,
+      turn,
+      routeView,
+      l1SyncStatus: compiled.l1_sync_status,
+      compiledEventCount: compiled.compiled_event_ids.length,
+      tokens: prepared.tokens,
+      diaryCount: diaryBlock.included.length,
+    });
+    return prepared;
+  }
+
+  async function verifyBeforeSend({ sessionIds, signal, routeSnapshot, target, sharedFences }) {
+    const ids = [...new Set((Array.isArray(sessionIds) ? sessionIds : []).filter(id => typeof id === 'string' && id.length > 0))];
+    const dispatched = signal instanceof AbortSignal ? dispatchedBySignal.get(signal) : undefined;
+
+    if (closed) {
+      if (dispatched || ids.some(id => dispatchedBySession.has(id))) {
+        throw new OutboundBoundaryError();
+      }
+      return;
+    }
+
+    if (!dispatched) {
+      const hasDispatchedSession = ids.some(id => dispatchedBySession.has(id));
+      if (hasDispatchedSession) {
+        throw new OutboundBoundaryError();
+      }
+      return;
+    }
+
+    if (signal.aborted || dispatched.signal?.aborted) {
+      throw new OutboundBoundaryError();
+    }
+    if (ids.length > 1 || (ids.length === 1 && ids[0] !== dispatched.sessionId)) {
+      throw new OutboundBoundaryError();
+    }
+    if (sessions.get(dispatched.sessionId)?.disposed) {
+      throw new OutboundBoundaryError();
+    }
+
+    // Never allow local-only character context compiled for a local route to leave on a non-local route.
+    if (dispatched.routeView === 'local') {
+      const trustedRoute = typeof inferenceGuard.resolveTrustedRoute === 'function'
+        ? inferenceGuard.resolveTrustedRoute(ctx, routeSnapshot ?? target)
+        : { locality: inferenceGuard.getSessionLocality(dispatched.sessionId), conflict: false };
+      if (trustedRoute.conflict || trustedRoute.locality !== 'local') {
+        throw new OutboundBoundaryError();
+      }
+    }
+
+    const openedCore = await ensureOpen();
+    let l1Fence = sharedFences?.get('l1');
+    let ownsL1Fence = false;
+    const source = resolveL1Source();
+    if (!l1Fence && source && typeof source.acquireVisibilityFence === 'function') {
+      try {
+        if (typeof source.open === 'function') await source.open();
+        l1Fence = await source.acquireVisibilityFence();
+        ownsL1Fence = true;
+        sharedFences?.set('l1', l1Fence);
+      } catch (error) {
+        emit('outbound:retracted-before-send', {
+          source: 'character-core',
+          sessionId: dispatched.sessionId,
+          turn: dispatched.turn,
+          reason: 'l1-fence-unavailable',
+        });
+        throw new CharacterRetractedError('L1 visibility fence unavailable before model dispatch.', {
+          reason: 'l1-fence-unavailable',
+        });
+      }
+    }
+
+    let s3Fence = null;
+    const releaseOwned = async () => {
+      if (s3Fence) {
+        const releaseS3 = s3Fence.release;
+        s3Fence = null;
+        await releaseS3();
+      }
+      if (ownsL1Fence && l1Fence) {
+        const releaseL1 = l1Fence.release;
+        ownsL1Fence = false;
+        sharedFences?.delete('l1');
+        l1Fence = null;
+        await releaseL1();
+      }
+    };
+
+    try {
+      if (signal.aborted || dispatched.signal?.aborted) throw new OutboundBoundaryError();
+
+      // Re-sync L1 into S3 whenever L1 HEAD moved after compilation (e.g. cross-process retraction).
+      let liveL1Head = dispatched.l1HeadAtCompile;
+      if (source?.ledgerRoot) {
+        const observedHead = l1Fence?.head ?? null;
+        if (observedHead !== dispatched.l1HeadAtCompile || dispatched.l1SyncStatusAtCompile !== 'synced') {
+          const resynced = await syncL1({ ensureL1Open: false });
+          if (!resynced.ok || resynced.status !== 'synced') {
+            emit('outbound:retracted-before-send', {
+              source: 'character-core',
+              sessionId: dispatched.sessionId,
+              turn: dispatched.turn,
+              reason: 'l1-sync-degraded',
+            });
+            throw new CharacterRetractedError('L1 sync degraded before model dispatch.', {
+              reason: 'l1-sync-degraded',
+            });
+          }
+          liveL1Head = resynced.head;
+        }
+      }
+
+      s3Fence = await openedCore.acquireVisibilityFence();
+      if (signal.aborted || dispatched.signal?.aborted) throw new OutboundBoundaryError();
+
+      const check = s3Fence.checkCompiled({
+        ...dispatched.compiled,
+        query: dispatched.query,
+        view: { ...dispatched.view, l1Head: liveL1Head },
+        diary_revisions: dispatched.diary_revisions,
+      });
+
+      if (!check.valid) {
+        emit('outbound:retracted-before-send', {
+          source: 'character-core',
+          sessionId: dispatched.sessionId,
+          turn: dispatched.turn,
+          reason: check.reason,
+          retractedEventIds: check.retracted_event_ids ?? [],
+          changedDays: check.changed_days ?? [],
+        });
+        throw new CharacterRetractedError('Compiled character context was retracted or invalidated before model dispatch.', {
+          reason: check.reason,
+          retractedEventIds: check.retracted_event_ids ?? [],
+          changedDays: check.changed_days ?? [],
+        });
+      }
+
+      return releaseOwned;
+    } catch (error) {
+      await releaseOwned();
+      throw error;
+    }
+  }
+
+  function install() {
+    if (typeof inferenceGuard.registerBeforeSend !== 'function') {
+      throw new Error('inferenceGuard.registerBeforeSend is required');
+    }
+    keep(inferenceGuard.registerBeforeSend(verifyBeforeSend));
+
+    const systemPrompt = lookupService(ctx, 'systemPrompt');
+    if (typeof systemPrompt?.context === 'function') {
+      keep(systemPrompt.context({
+        name: CHARACTER_CONTEXT_NAME,
+        order: 105,
+        interpolate: false,
+        text(context) {
+          lastContextState.calls += 1;
+          try {
+            if (closed) return '';
+            const policy = getSettings();
+            if (policy.enabled === false) return '';
+            if (!servicesGuarded() && policy.inferencePolicy === 'local-only') return '';
+
+            const signal = context?.signal instanceof AbortSignal ? context.signal : undefined;
+            if (!signal || signal.aborted) return '';
+
+            const sigBound = getTurnSignalBinding(signal);
+            const prepared = preparedBySignal.get(signal);
+            if (!prepared) return '';
+
+            const sessionId = sessionIdOf(context) ?? sessionIdOf(context?.scope) ?? sigBound?.sessionId ?? prepared.sessionId;
+            if (!sessionId || sessionId !== prepared.sessionId) return '';
+            if (sigBound && (sigBound.sessionId !== sessionId || sigBound.turn !== prepared.turn)) return '';
+            if (sessions.get(sessionId)?.disposed) return '';
+
+            const rawTarget = modelTargetOf(context) ?? modelTargetOf(context?.scope);
+            const target = rawTarget !== undefined ? inferenceGuard.resolveTarget(ctx, rawTarget) : undefined;
+            if (!inferenceGuard.canInjectForSession(sessionId, target).allowed) return '';
+
+            inferenceGuard.markTainted(sessionId, 'character-context');
+            dispatchedBySignal.set(signal, prepared);
+            dispatchedBySession.set(sessionId, prepared);
+            lastContextState.injected += 1;
+            lastContextState.chars += prepared.text.length;
+            emit('character:inject', {
+              sessionId,
+              turn: prepared.turn,
+              routeView: prepared.routeView,
+              l1SyncStatus: prepared.l1SyncStatusAtCompile,
+              compiledEventCount: prepared.compiled.compiled_event_ids.length,
+              chars: prepared.text.length,
+              tokens: prepared.tokens,
+            });
+            return prepared.text;
+          } catch (error) {
+            lastContextState.lastError = redactSecrets(String(error?.message ?? error));
+            emit('character:inject-failed', { error: lastContextState.lastError });
+            return '';
+          }
+        },
+      }));
+      lastContextState.registered = true;
+    }
+
+    if (typeof ctx.on === 'function') {
+      keep(ctx.on('session/created', session => { trackSession(session); }));
+      keep(ctx.on('agent/created', payload => { trackSession(payload); }));
+      keep(ctx.on('session/disposed', session => { markSessionDisposed(session); }));
+      keep(ctx.on('agent/disposed', payload => { markSessionDisposed(payload); }));
+      keep(ctx.on('agent/turn-stopping', payload => {
+        const sessionId = sessionIdOf(payload);
+        if (sessionId) clearSessionDispatch(sessionId, payload?.turn);
+      }));
+      keep(ctx.on('agent/pre-step', async (payload, next) => {
+        try {
+          await prepareContextForPreStep(payload);
+        } catch (error) {
+          lastContextState.lastError = redactSecrets(String(error?.message ?? error));
+          emit('character:pre-step-error', { error: lastContextState.lastError });
+        }
+        return next();
+      }));
+      keep(ctx.on('session/event', (session, event) => {
+        if (event?.type !== 'turn/end') return;
+        const sessionId = sessionIdOf(session) ?? session?.id;
+        const turnNumber = event.data?.turn;
+        if (sessionId) clearSessionDispatch(sessionId, turnNumber);
+        if (event.data?.reason?.kind !== 'completed') {
+          emit('character:turn-skipped', {
+            sessionId: sessionId ?? null,
+            turn: turnNumber ?? null,
+            reason: `turn-incomplete:${event.data?.reason?.kind ?? 'unknown'}`,
+          });
+          return;
+        }
+        if (sessionId && POSITIVE_INT(turnNumber)) {
+          scheduleWrite(() => recordCompletedTurn(sessionId, turnNumber));
+        }
+      }));
+    }
+  }
+
+  async function close() {
+    if (disposed) return;
+    closed = true;
+    disposed = true;
+    for (const off of disposers.splice(0).reverse()) {
+      try { off(); } catch {}
+    }
+    dispatchedBySession.clear();
+    await Promise.allSettled([...pendingWrites]);
+    if (opening) {
+      try { await opening; } catch {}
+    }
+    if (core) {
+      try {
+        await core.checkpoint({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() });
+      } catch {
+        // Best-effort checkpoint on shutdown; never suppresses store close.
+      }
+      await core.close();
+      core = null;
+    }
+    emit('character:closed', { characterId: identity?.character_id ?? null });
+  }
+
+  install();
+
+  return Object.freeze({
+    open: ensureOpen,
+    syncL1,
+    recordCompletedTurn,
+    drainPendingWrites: () => Promise.allSettled([...pendingWrites]),
+    getCore: () => core,
+    status: () => ({
+      closed,
+      characterDir: resolvedDataDir,
+      characterId: identity?.character_id ?? null,
+      bornName: identity?.born_name ?? null,
+      l1Sync: { ...lastL1Sync },
+      context: { ...lastContextState },
+      sessions: sessions.size,
+    }),
+    close,
+  });
+}

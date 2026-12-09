@@ -326,6 +326,26 @@ export class CharacterStore {
     return this.#locked(async lock => operation(await this.#load(lock), lock));
   }
 
+  async acquireReadFence() {
+    requireThat(!this.#closed, 'character store is closed');
+    const lock = new CharacterRepoLock(this.directory, this.lockOptions);
+    const unlock = await lock.acquire();
+    let released = false;
+    const release = async () => {
+      if (released) return;
+      released = true;
+      await unlock();
+    };
+    try {
+      requireThat(!this.#closed, 'character store is closed');
+      const cache = await this.#load(lock);
+      return { cache, lock, release };
+    } catch (error) {
+      await release();
+      throw error;
+    }
+  }
+
   async append(cache, lock, drafts) {
     if (drafts.length === 0) return;
     const previous = cache.events.at(-1);

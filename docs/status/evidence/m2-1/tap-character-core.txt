@@ -1,0 +1,348 @@
+TAP version 13
+# Subtest: identity, shared experience and state survive disk reopen
+ok 1 - identity, shared experience and state survive disk reopen
+  ---
+  duration_ms: 66.2566
+  type: 'test'
+  ...
+# Subtest: unknown classification fails before record
+ok 2 - unknown classification fails before record
+  ---
+  duration_ms: 24.8854
+  type: 'test'
+  ...
+# Subtest: private/local_only never enter fixture context; workspaces isolated
+ok 3 - private/local_only never enter fixture context; workspaces isolated
+  ---
+  duration_ms: 30.7779
+  type: 'test'
+  ...
+# Subtest: host rejects derived scope/sensitivity downgrade
+ok 4 - host rejects derived scope/sensitivity downgrade
+  ---
+  duration_ms: 25.1639
+  type: 'test'
+  ...
+# Subtest: retraction propagates through replies and diary; correction is searchable
+ok 5 - retraction propagates through replies and diary; correction is searchable
+  ---
+  duration_ms: 102.0986
+  type: 'test'
+  ...
+# Subtest: idempotency conflict is rejected; duplicate same input not repeated
+ok 6 - idempotency conflict is rejected; duplicate same input not repeated
+  ---
+  duration_ms: 27.7157
+  type: 'test'
+  ...
+# Subtest: real sandbox file read, permission, budget, receipt and restart
+ok 7 - real sandbox file read, permission, budget, receipt and restart
+  ---
+  duration_ms: 43.9019
+  type: 'test'
+  ...
+# Subtest: pause and cancel pending work without fake result
+ok 8 - pause and cancel pending work without fake result
+  ---
+  duration_ms: 32.5584
+  type: 'test'
+  ...
+# Subtest: quiet day, timezone and idempotent diary
+ok 9 - quiet day, timezone and idempotent diary
+  ---
+  duration_ms: 30.1418
+  type: 'test'
+  ...
+# Subtest: actual process exit during transaction rolls back
+ok 10 - actual process exit during transaction rolls back
+  ---
+  duration_ms: 183.7635
+  type: 'test'
+  ...
+# Subtest: real loopback receiver sees only authorized normal scope; adapter identity unchanged
+ok 11 - real loopback receiver sees only authorized normal scope; adapter identity unchanged
+  ---
+  duration_ms: 146.8096
+  type: 'test'
+  ...
+# Subtest: standalone worker runs without chat process and persists receipt and diary
+ok 12 - standalone worker runs without chat process and persists receipt and diary
+  ---
+  duration_ms: 270.244
+  type: 'test'
+  ...
+# Subtest: multiple worker processes commit each planned topic at most once
+ok 13 - multiple worker processes commit each planned topic at most once
+  ---
+  duration_ms: 269.668
+  type: 'test'
+  ...
+# Subtest: retraction with multiple roots removes all dependent outputs; diary redacts stale body
+ok 14 - retraction with multiple roots removes all dependent outputs; diary redacts stale body
+  ---
+  duration_ms: 31.8528
+  type: 'test'
+  ...
+# Subtest: a single Han character recalls the visible Chinese experience through a cold reopen
+ok 15 - a single Han character recalls the visible Chinese experience through a cold reopen
+  ---
+  duration_ms: 286.6907
+  type: 'test'
+  ...
+# Subtest: multi-character Chinese recall keeps the bigram match rather than accepting any shared character
+ok 16 - multi-character Chinese recall keeps the bigram match rather than accepting any shared character
+  ---
+  duration_ms: 89.8302
+  type: 'test'
+  ...
+# Subtest: real 127.0.0.1 transport on a warm S3 child reflects a separately completed CLI withdrawal
+ok 17 - real 127.0.0.1 transport on a warm S3 child reflects a separately completed CLI withdrawal
+  ---
+  duration_ms: 1654.1255
+  type: 'test'
+  ...
+# {"http_requests":4,"actions":["chat","extract","chat","extract"],"wire_bytes":[1223,554,1126,551],"loopback_peer":"127.0.0.1","warm_process_preserved":true,"withdrawal_committed_before_second_turn":true,"before_marker_visible":true,"after_marker_visible":false,"unrelated_episode_preserved":true,"chat_context_sha256":["1c499f2f503b976849c29203ec86982027e1c0820cfb45d6703bbd500b444e08","6bfed24e1859559b25fc4a6105df77c0d25a5dc52f6a2e8665fcfa6f487ae2af"]}
+# Subtest: sources, classification, verbatim spans, secret and PII checks come before control mutations
+ok 18 - sources, classification, verbatim spans, secret and PII checks come before control mutations
+  ---
+  duration_ms: 133.3207
+  type: 'test'
+  ...
+# Subtest: workspace omission is global-only and derivatives cannot expand scope or lower sensitivity
+ok 19 - workspace omission is global-only and derivatives cannot expand scope or lower sensitivity
+  ---
+  duration_ms: 142.9765
+  type: 'test'
+  ...
+# Subtest: Type A keeps a corrected autobiography, Type B excludes complete journal ancestry
+ok 20 - Type A keeps a corrected autobiography, Type B excludes complete journal ancestry
+  ---
+  duration_ms: 149.6708
+  type: 'test'
+  ...
+# Subtest: L1 handles canonical multi-ID ops, per-root UNDO, remaining privacy and synchronous three-surface closure
+ok 21 - L1 handles canonical multi-ID ops, per-root UNDO, remaining privacy and synchronous three-surface closure
+  ---
+  duration_ms: 493.6605
+  type: 'test'
+  ...
+# Subtest: private resolver, chapter and open-loop branches leave identical exported bytes and new context
+ok 22 - private resolver, chapter and open-loop branches leave identical exported bytes and new context
+  ---
+  duration_ms: 254.3682
+  type: 'test'
+  ...
+# Subtest: P0 and serialized XML budgets survive long names, 8000 ASCII and pseudo-role delimiters
+ok 23 - P0 and serialized XML budgets survive long names, 8000 ASCII and pseudo-role delimiters
+  ---
+  duration_ms: 84.829
+  type: 'test'
+  ...
+# Subtest: canonical L1 Git ledger memory IDs pass validation while ephemeral session handles stay rejected, and visibility fence catches retractions
+ok 24 - canonical L1 Git ledger memory IDs pass validation while ephemeral session handles stay rejected, and visibility fence catches retractions
+  ---
+  duration_ms: 104.5688
+  type: 'test'
+  ...
+# Subtest: discrete appraisal, multiple resolves, cross-domain weighting and 180-day continuity
+ok 25 - discrete appraisal, multiple resolves, cross-domain weighting and 180-day continuity
+  ---
+  duration_ms: 330.8142
+  type: 'test'
+  ...
+# Subtest: 24 absence variants and a missing cause type produce zero new negative events
+ok 26 - 24 absence variants and a missing cause type produce zero new negative events
+  ---
+  duration_ms: 83.6302
+  type: 'test'
+  ...
+# Subtest: cache expiry follows effective .12 and .05 crossings including 94h to 95h and expired open loops
+ok 27 - cache expiry follows effective .12 and .05 crossings including 94h to 95h and expired open loops
+  ---
+  duration_ms: 265.9462
+  type: 'test'
+  ...
+# Subtest: registered opinion resists social pressure and only a grounded current challenge revises it
+ok 28 - registered opinion resists social pressure and only a grounded current challenge revises it
+  ---
+  duration_ms: 100.3974
+  type: 'test'
+  ...
+# Subtest: major review freezes injected personality and binds a single review ID and evidence set
+ok 29 - major review freezes injected personality and binds a single review ID and evidence set
+  ---
+  duration_ms: 871.3902
+  type: 'test'
+  ...
+# Subtest: interest clock advances only on distinct substantive topics and preserves the earned floor
+ok 30 - interest clock advances only on distinct substantive topics and preserves the earned floor
+  ---
+  duration_ms: 219.0688
+  type: 'test'
+  ...
+# Subtest: 100 deterministic noisy appraisal streams leave stable traits unchanged by default
+ok 31 - 100 deterministic noisy appraisal streams leave stable traits unchanged by default
+  ---
+  duration_ms: 506.924
+  type: 'test'
+  ...
+# Subtest: three relationship layers keep tension expiry apart from origin and agreed boundaries
+ok 32 - three relationship layers keep tension expiry apart from origin and agreed boundaries
+  ---
+  duration_ms: 59.3197
+  type: 'test'
+  ...
+# Subtest: two FakeProviders exercise offline chat, classification, batching and crash boundary replay
+ok 33 - two FakeProviders exercise offline chat, classification, batching and crash boundary replay
+  ---
+  duration_ms: 1827.6387
+  type: 'test'
+  ...
+# Subtest: actual loopback transport sees only gated synthetic spans and XML; response is a fixture
+ok 34 - actual loopback transport sees only gated synthetic spans and XML; response is a fixture
+  ---
+  duration_ms: 162.4569
+  type: 'test'
+  ...
+# Subtest: Provider response cannot self-approve changes, attach memory IDs or commit ungrounded quotes
+ok 35 - Provider response cannot self-approve changes, attach memory IDs or commit ungrounded quotes
+  ---
+  duration_ms: 112.4023
+  type: 'test'
+  ...
+# Subtest: S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+ok 36 - S3 sandbox: interest → owner grant → real bundled read → diary → restart → withdrawal
+  ---
+  duration_ms: 752.5218
+  type: 'test'
+  ...
+# Subtest: closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+ok 37 - closed by default, unsupported interests, scope separation, cancellation and no phantom effect
+  ---
+  duration_ms: 159.0131
+  type: 'test'
+  ...
+# Subtest: two independent workers publish one receipt from one permission
+ok 38 - two independent workers publish one receipt from one permission
+  ---
+  duration_ms: 449.9052
+  type: 'test'
+  ...
+# Subtest: real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+ok 39 - real ENOENT produces failure, no invented receipt; restart and regrant permits recovery
+  ---
+  duration_ms: 635.3386
+  type: 'test'
+  ...
+# Subtest: process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay
+ok 40 - process death after actual read consumes grant; reopen cannot invent a receipt or auto-replay
+  ---
+  duration_ms: 1356.0299
+  type: 'test'
+  ...
+# Subtest: unavailable terminal control never resurrects a prior grant; unrelated diary origins survive
+ok 41 - unavailable terminal control never resurrects a prior grant; unrelated diary origins survive
+  ---
+  duration_ms: 79.8807
+  type: 'test'
+  ...
+# Subtest: a new L1 watermark after RETRACT and UNDO restores the source but not a prior single-use grant
+ok 42 - a new L1 watermark after RETRACT and UNDO restores the source but not a prior single-use grant
+  ---
+  duration_ms: 92.9241
+  type: 'test'
+  ...
+# Subtest: host-only records cannot enter through ordinary candidate APIs or leave through remote surfaces
+ok 43 - host-only records cannot enter through ordinary candidate APIs or leave through remote surfaces
+  ---
+  duration_ms: 69.0142
+  type: 'test'
+  ...
+# Subtest: a journal tick plans a supported task without inventing authority
+ok 44 - a journal tick plans a supported task without inventing authority
+  ---
+  duration_ms: 159.3808
+  type: 'test'
+  ...
+# Subtest: independent timer works with no chat, honors pause/resume, then reads only after explicit grant
+ok 45 - independent timer works with no chat, honors pause/resume, then reads only after explicit grant
+  ---
+  duration_ms: 7047.8451
+  type: 'test'
+  ...
+# {"worker_pid":121548,"recorded_attempts":1,"recorded_receipts":1,"no_chat":true,"survived_explicit_restart":true,"bytes":158,"sha256":"a78a3274ce4467c29010d6362f67c69fcb856c7548efe3aefecf2f5c4f0710e0"}
+# Subtest: cancelled or revoked work is not executed by an independent scheduler process
+ok 46 - cancelled or revoked work is not executed by an independent scheduler process
+  ---
+  duration_ms: 1498.6218
+  type: 'test'
+  ...
+# Subtest: two actual scheduler processes share one persisted daily authority and one receipt
+ok 47 - two actual scheduler processes share one persisted daily authority and one receipt
+  ---
+  duration_ms: 697.5898
+  type: 'test'
+  ...
+# Subtest: reader crash stays indeterminate; explicit retry and regrant cannot refund the scheduler daily budget
+ok 48 - reader crash stays indeterminate; explicit retry and regrant cannot refund the scheduler daily budget
+  ---
+  duration_ms: 2866.418
+  type: 'test'
+  ...
+# Subtest: scheduler CLI requires explicit synthetic opt-in, an existing store and finite bounds
+ok 49 - scheduler CLI requires explicit synthetic opt-in, an existing store and finite bounds
+  ---
+  duration_ms: 525.4503
+  type: 'test'
+  ...
+# Subtest: reopen after a durable scheduled receipt seals the missing daily diary without another read
+ok 50 - reopen after a durable scheduled receipt seals the missing daily diary without another read
+  ---
+  duration_ms: 2366.2287
+  type: 'test'
+  ...
+# Subtest: one birth, append-only formal rename, same-input idempotency and divergent lineage refusal
+ok 51 - one birth, append-only formal rename, same-input idempotency and divergent lineage refusal
+  ---
+  duration_ms: 366.9884
+  type: 'test'
+  ...
+# Subtest: separate OS writers commit 200 durable rows to one hash chain with no loss
+ok 52 - separate OS writers commit 200 durable rows to one hash chain with no loss
+  ---
+  duration_ms: 2275.3688
+  type: 'test'
+  ...
+# Subtest: a default role writer crash recovers within the cold-open budget
+ok 53 - a default role writer crash recovers within the cold-open budget
+  ---
+  duration_ms: 1284.7444
+  type: 'test'
+  ...
+# Subtest: diagnostic age alone cannot supersede a live role lock holder
+ok 54 - diagnostic age alone cannot supersede a live role lock holder
+  ---
+  duration_ms: 142.2817
+  type: 'test'
+  ...
+# Subtest: a crashed holder leaves a torn EOF, and a complete damaged line preserves the incident bytes
+ok 55 - a crashed holder leaves a torn EOF, and a complete damaged line preserves the incident bytes
+  ---
+  duration_ms: 298.3294
+  type: 'test'
+  ...
+# Subtest: checkpoint validates all seven provenance fields, the payload hash and L1 health
+ok 56 - checkpoint validates all seven provenance fields, the payload hash and L1 health
+  ---
+  duration_ms: 115.0714
+  type: 'test'
+  ...
+1..56
+# tests 56
+# suites 0
+# pass 56
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15625.2947

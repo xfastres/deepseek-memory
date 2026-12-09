@@ -85,7 +85,7 @@ export class OutboundBoundaryError extends Error {
   }
 }
 
-const memoryMarker = /(?:以下是用户已确认的长期记忆|\bdsh[-_]memory[-_](?:injection|context)\b|<memory(?:[-_]injection|[-_]context)\b|<character_(?:card|state_note)\b|[MDH]#[\w.-]+~[\w-]+|"status"\s*:\s*"saved_private")/iu;
+const memoryMarker = /(?:以下是用户已确认的长期记忆|\bdsh[-_]memory[-_](?:injection|context)\b|<memory(?:[-_]injection|[-_]context)\b|<character_(?:contract|card|state_note|diary_summary)\b|[MDH]#[\w.-]+~[\w-]+|"status"\s*:\s*"saved_private")/iu;
 const memoryTool = /^(?:memory_(?:write|search|propose)|knowledge_(?:search|read))$/u;
 const toolResult = /^(?:tool(?:[-_/](?:result|output))?|function)$/u;
 
@@ -127,8 +127,42 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   const sessions = new Map();
   const requestScope = new AsyncLocalStorage();
   const requestIdentity = new WeakMap();
+  const beforeSendHooks = new Set();
+  if (typeof beforeSend === 'function') beforeSendHooks.add(beforeSend);
   const span = typeof trace === 'function' ? trace : trace?.emit;
   const validSession = sessionId => typeof sessionId === 'string' && sessionId.length > 0;
+
+  function registerBeforeSend(verifier) {
+    if (typeof verifier !== 'function') throw new TypeError('beforeSend verifier must be a function');
+    beforeSendHooks.add(verifier);
+    return () => { beforeSendHooks.delete(verifier); };
+  }
+
+  function wrapScopedIterable(scopeData, value) {
+    if (!value || typeof value !== 'object') return value;
+    const asyncIterMethod = value[Symbol.asyncIterator];
+    if (typeof asyncIterMethod !== 'function') return value;
+    const wrapIterator = iterator => ({
+      next(...args) { return requestScope.run(scopeData, () => iterator.next(...args)); },
+      return(...args) {
+        return typeof iterator.return === 'function'
+          ? requestScope.run(scopeData, () => iterator.return(...args))
+          : Promise.resolve({ value: args[0], done: true });
+      },
+      throw(...args) {
+        return typeof iterator.throw === 'function'
+          ? requestScope.run(scopeData, () => iterator.throw(...args))
+          : Promise.reject(args[0]);
+      },
+      [Symbol.asyncIterator]() { return this; },
+    });
+    if (typeof value.next === 'function') return wrapIterator(value);
+    return {
+      [Symbol.asyncIterator]() {
+        return wrapIterator(requestScope.run(scopeData, () => asyncIterMethod.call(value)));
+      },
+    };
+  }
 
   function stateFor(sessionId) {
     if (!sessions.has(sessionId)) {
@@ -324,6 +358,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   const compactionMethods = [['compactIfNeeded', 0], ['compactNow', 0], ['compactRegion', 2], ['summarize', 1]];
   const wrappedLlm = new WeakMap();
   const wrappedCompaction = new WeakMap();
+  const wrappedAdapters = new WeakMap();
   let disposed = false;
   let hostInstallation;
 
@@ -379,22 +414,23 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
         const resolvedModel = adapter.modelOf(snapshot, provider, model);
         const baseURL = resolvedModel?.baseUrl ?? resolvedModel?.baseURL;
         if (typeof baseURL === 'string' && baseURL.trim()) {
-          return { knownRegistry: true, found: true, registration, adapter, snapshot, baseURL: baseURL.trim() };
+          return { knownRegistry: true, found: true, adapterKind: 'pi-ai', registration, adapter, snapshot, baseURL: baseURL.trim() };
         }
-        return { knownRegistry: true, found: false, registration, adapter };
+        return { knownRegistry: true, found: false, adapterKind: 'pi-ai', registration, adapter };
       }
       // DeepSeekAdapter (DSH 0.2.2-rc.5): resolve endpoint from trusted connection options.
       if (typeof adapter.dependencies?.options === 'function') {
         const opts = adapter.dependencies.options();
         const baseURL = opts?.baseURL ?? opts?.baseUrl;
         if (typeof baseURL === 'string' && baseURL.trim()) {
-          return { knownRegistry: true, found: true, registration, adapter, baseURL: baseURL.trim() };
+          return { knownRegistry: true, found: true, adapterKind: 'deepseek', registration, adapter, baseURL: baseURL.trim() };
         }
+        return { knownRegistry: true, found: false, adapterKind: 'deepseek', registration, adapter };
       }
     } catch {
-      return { knownRegistry: true, found: false, registration, adapter };
+      return { knownRegistry: true, found: false, adapterKind: 'unknown', registration, adapter };
     }
-    return { knownRegistry: true, found: false, registration, adapter };
+    return { knownRegistry: true, found: false, adapterKind: 'unknown', registration, adapter };
   }
 
   function resolveBoundTarget(llm, target) {
@@ -462,6 +498,20 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     if (target === undefined) return undefined;
     const llm = currentHostLlm(ctx);
     return resolveBoundTarget(llm, target).target;
+  }
+
+  function resolveTrustedRoute(ctx, target) {
+    const llm = currentHostLlm(ctx);
+    const bound = resolveBoundTarget(llm, target);
+    return Object.freeze({
+      target: bound.target,
+      routeSnapshot: bound.routeSnapshot,
+      locality: bound.conflict ? 'unknown' : classifyModelLocality(bound.target),
+      adapterKind: bound.adapterRoute?.adapterKind ?? 'unknown',
+      found: bound.adapterRoute?.found === true,
+      knownRegistry: bound.adapterRoute?.knownRegistry === true,
+      conflict: bound.conflict === true,
+    });
   }
 
   function associateSignal(signal, sessionId) {
@@ -644,12 +694,117 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
     }
   }
 
+  function guardAdapterInstance(llm, adapter) {
+    if (!adapter || typeof adapter !== 'object' || wrappedAdapters.has(adapter)) return;
+    const isPiAi = typeof adapter.streamWithSnapshot === 'function'
+      && typeof adapter.current === 'function'
+      && typeof adapter.modelOf === 'function';
+    const isDeepSeek = typeof adapter.request === 'function'
+      && typeof adapter.generate === 'function'
+      && typeof adapter.dependencies?.options === 'function';
+    if (!isPiAi && !isDeepSeek) return;
+
+    guardService(adapter, wrappedAdapters, wrap => {
+      if (isPiAi) {
+        wrap('streamWithSnapshot', original => async function* (options, snapshot) {
+          const captured = requestScope.getStore();
+          if (!captured || (captured.expectedAdapter && captured.expectedAdapter !== adapter)) {
+            try { span?.('outbound:blocked', { code: 'ADAPTER_BYPASS_BLOCKED', adapterKind: 'pi-ai' }); } catch {}
+            throw new OutboundBoundaryError();
+          }
+          if (captured.expectedAdapterRegistry && llm?.adapters !== captured.expectedAdapterRegistry) {
+            throw new OutboundBoundaryError();
+          }
+          let snapModel;
+          try { snapModel = adapter.modelOf(snapshot, options?.provider, options?.model); } catch { snapModel = null; }
+          const snapBaseUrl = snapModel?.baseUrl ?? snapModel?.baseURL;
+          const snapRoute = routeSnapshotOf({ provider: options?.provider, model: options?.model, baseURL: snapBaseUrl });
+          const liveBound = resolveBoundTarget(llm, { provider: options?.provider, model: options?.model });
+          if (!snapRoute || liveBound.conflict || !liveBound.routeSnapshot || !sameRoute(snapRoute, liveBound.routeSnapshot)) {
+            throw new OutboundBoundaryError();
+          }
+          if (captured.expectedRoute && !sameRoute(snapRoute, captured.expectedRoute)) {
+            throw new OutboundBoundaryError();
+          }
+          if (captured.expectedRegistration && liveBound.adapterRoute?.registration !== captured.expectedRegistration) {
+            throw new OutboundBoundaryError();
+          }
+          const sessionIds = [...new Set([options?.sessionId, ...(captured.sessionIds ?? [])].filter(validSession))];
+          if (captured.sessionIds?.length && options?.sessionId && !captured.sessionIds.includes(options.sessionId)) {
+            throw new OutboundBoundaryError();
+          }
+          const target = { provider: options?.provider, model: options?.model, baseURL: snapBaseUrl };
+          for (const sessionId of sessionIds.length ? sessionIds : [undefined]) {
+            assertOutboundAllowed({
+              sessionId,
+              target,
+              purpose: options?.purpose ?? captured.purpose,
+              messages: [options?.messages, options?.system, captured.messages],
+            });
+          }
+          const nextScope = { ...captured, expectedRoute: snapRoute, expectedAdapter: adapter };
+          yield* wrapScopedIterable(nextScope, requestScope.run(nextScope, () => original.call(this, options, snapshot)));
+        });
+      }
+      if (isDeepSeek) {
+        wrap('request', original => async function* (options, connection, signal, activity) {
+          const captured = requestScope.getStore();
+          if (!captured || (captured.expectedAdapter && captured.expectedAdapter !== adapter)) {
+            try { span?.('outbound:blocked', { code: 'ADAPTER_BYPASS_BLOCKED', adapterKind: 'deepseek' }); } catch {}
+            throw new OutboundBoundaryError();
+          }
+          if (captured.expectedAdapterRegistry && llm?.adapters !== captured.expectedAdapterRegistry) {
+            throw new OutboundBoundaryError();
+          }
+          const actualBaseUrl = connection?.baseURL ?? connection?.baseUrl;
+          const actualRoute = routeSnapshotOf({ provider: options?.provider, model: options?.model, baseURL: actualBaseUrl });
+          const liveBound = resolveBoundTarget(llm, { provider: options?.provider, model: options?.model });
+          if (!actualRoute || liveBound.conflict || !liveBound.routeSnapshot || !sameRoute(actualRoute, liveBound.routeSnapshot)) {
+            throw new OutboundBoundaryError();
+          }
+          if (captured.expectedRoute && !sameRoute(actualRoute, captured.expectedRoute)) {
+            throw new OutboundBoundaryError();
+          }
+          if (captured.expectedRegistration && liveBound.adapterRoute?.registration !== captured.expectedRegistration) {
+            throw new OutboundBoundaryError();
+          }
+          const sessionIds = [...new Set([options?.sessionId, ...(captured.sessionIds ?? [])].filter(validSession))];
+          if (captured.sessionIds?.length && options?.sessionId && !captured.sessionIds.includes(options.sessionId)) {
+            throw new OutboundBoundaryError();
+          }
+          const target = { provider: options?.provider, model: options?.model, baseURL: actualBaseUrl };
+          for (const sessionId of sessionIds.length ? sessionIds : [undefined]) {
+            assertOutboundAllowed({
+              sessionId,
+              target,
+              purpose: options?.purpose ?? captured.purpose,
+              messages: [options?.messages, options?.system, captured.messages],
+            });
+          }
+          const nextScope = { ...captured, expectedRoute: actualRoute, expectedAdapter: adapter };
+          yield* wrapScopedIterable(nextScope, requestScope.run(nextScope, () => original.call(this, options, connection, signal, activity)));
+        });
+      }
+    });
+  }
+
+  function guardRegisteredAdapters(llm) {
+    if (!(llm?.adapters instanceof Map)) return;
+    for (const registration of llm.adapters.values()) {
+      guardAdapterInstance(llm, registration?.adapter);
+    }
+  }
+
   function ensureServicesGuarded(ctx) {
     if (disposed) return false;
     const llmLookup = resolveOptionalService(ctx, 'llm');
     if (llmLookup.status === 'unavailable') throw llmLookup.error ?? new Error('llm service unavailable');
     const llm = llmLookup.status === 'present' ? llmLookup.service : undefined;
     guardService(llm, wrappedLlm, wrap => {
+      wrap('registerAdapter', original => function (providers, adapter, ...rest) {
+        guardAdapterInstance(llm, adapter);
+        return original.call(this, providers, adapter, ...rest);
+      });
       wrap('resolveCallConfig', original => function (value, ...args) {
         const scope = requestScope.getStore();
         const captured = { ...bindings(value, scope, args[0]), target: undefined, extraction: scope?.extraction };
@@ -666,7 +821,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
           const preparedBound = name === 'prepareCall' ? resolveBoundTarget(llm, modelTargetOf(value) ?? captured?.target) : null;
           const data = check(value, captured, args[0], llm);
           const output = requestScope.run(data, () => original.call(this, value, ...args));
-          if (name !== 'prepareCall') return output;
+          if (name !== 'prepareCall') return wrapScopedIterable(data, output);
           const preparedRoute = preparedBound?.routeSnapshot ?? data.expectedRoute ?? null;
           const preparedRegistry = preparedBound?.adapterRoute?.knownRegistry ? llm.adapters : data.expectedAdapterRegistry ?? null;
           const preparedRegistration = preparedBound?.adapterRoute?.registration ?? data.expectedRegistration ?? null;
@@ -706,7 +861,8 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
               for (const sessionId of streamData.sessionIds.length ? streamData.sessionIds : [undefined]) {
                 assertOutboundAllowed({ ...streamData, sessionId, target: preparedData.target });
               }
-              return requestScope.run(streamData, () => prepared.stream(options, ...rest));
+              const streamOut = requestScope.run(streamData, () => prepared.stream(options, ...rest));
+              return wrapScopedIterable(streamData, streamOut);
             } };
             return Object.create(Object.getPrototypeOf(prepared), properties);
           };
@@ -725,6 +881,10 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
             ? { routeSnapshot: routeSnapshotOf(liveTarget), adapterRoute: null, conflict: false }
             : resolveBoundTarget(llm, liveTarget);
           if (liveBound.conflict) throw new OutboundBoundaryError();
+          // Unknown or unresolvable adapters on a live LlmRuntime registry fail closed.
+          if (llm?.adapters instanceof Map && !liveBound.routeSnapshot) {
+            throw new OutboundBoundaryError();
+          }
           if (captured?.expectedRoute && (!liveBound.routeSnapshot || !sameRoute(liveBound.routeSnapshot, captured.expectedRoute))) {
             throw new OutboundBoundaryError();
           }
@@ -740,38 +900,57 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
               throw new OutboundBoundaryError();
             }
           }
+          if (liveBound.adapterRoute?.adapter) guardAdapterInstance(llm, liveBound.adapterRoute.adapter);
         };
         assertLivePreparedRoute();
         const data = check(options, captured, options?.signal, llm);
-        let releaseFence;
-        try {
-          if (typeof beforeSend === 'function') {
-            const release = await beforeSend({ options, sessionIds: data.sessionIds, signal: data.signal });
-            if (typeof release === 'function') releaseFence = release;
+        const sharedFences = new Map();
+        const releaseFences = [];
+        const releaseAllFences = async () => {
+          let firstError;
+          while (releaseFences.length > 0) {
+            const release = releaseFences.pop();
+            try {
+              await release();
+            } catch (error) {
+              firstError ??= error;
+            }
           }
-          // Revalidate after the asynchronous visibility check and immediately before starting transport.
+          if (firstError) throw firstError;
+        };
+        try {
+          for (const verifier of [...beforeSendHooks]) {
+            const release = await verifier({
+              options,
+              sessionIds: data.sessionIds,
+              signal: data.signal,
+              routeSnapshot: data.expectedRoute,
+              target: data.target,
+              sharedFences,
+            });
+            if (typeof release === 'function') releaseFences.push(release);
+          }
+          // Revalidate after asynchronous visibility checks and immediately before starting transport.
           assertLivePreparedRoute();
           const iter = requestScope.run(data, () => original.call(this, options, prepared));
           const iterator = iter?.[Symbol.asyncIterator]?.() ?? iter?.[Symbol.iterator]?.();
           if (!iterator) {
-            await releaseFence?.();
-            releaseFence = undefined;
+            await releaseAllFences();
             yield* iter;
             return;
           }
           let completed = false;
           try {
-            // Keep the ledger writer gate until the transport has actually begun and yielded its first result.
-            const first = await iterator.next();
-            await releaseFence?.();
-            releaseFence = undefined;
+            // Keep the writer/visibility fences until transport has actually begun and yielded its first result.
+            const first = await requestScope.run(data, () => iterator.next());
+            await releaseAllFences();
             if (first.done) {
               completed = true;
               return;
             }
             yield first.value;
             while (true) {
-              const next = await iterator.next();
+              const next = await requestScope.run(data, () => iterator.next());
               if (next.done) {
                 completed = true;
                 break;
@@ -780,16 +959,17 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
             }
           } finally {
             try {
-              if (!completed) await iterator.return?.();
+              if (!completed) await requestScope.run(data, () => iterator.return?.());
             } finally {
-              await releaseFence?.();
+              await releaseAllFences();
             }
           }
         } finally {
-          await releaseFence?.();
+          await releaseAllFences();
         }
       });
     });
+    guardRegisteredAdapters(llm);
     const compLookup = resolveOptionalService(ctx, 'compaction');
     if (compLookup.status === 'unavailable') {
       throw compLookup.error ?? new Error('compaction service exists but cannot be injected');
@@ -862,10 +1042,30 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
         keep(ctx.on('llm-pi-ai/request-headers', (request, headers, next) => {
           const captured = requestScope.getStore();
           const actual = routeSnapshotOf(request);
+          const llm = currentHostLlm();
+          const guardedLlm = !!verifiedWrappers(llm);
+          if (guardedLlm && (!captured || !actual)) {
+            throw new OutboundBoundaryError();
+          }
           if (captured?.expectedRoute && (!actual || !sameRoute(actual, captured.expectedRoute))) {
             throw new OutboundBoundaryError();
           }
+          if (llm?.adapters instanceof Map && request?.provider) {
+            const liveBound = resolveBoundTarget(llm, { provider: request.provider, model: request.model });
+            if (liveBound.conflict || !liveBound.routeSnapshot || !sameRoute(actual, liveBound.routeSnapshot)) {
+              throw new OutboundBoundaryError();
+            }
+            if (captured?.expectedAdapter && liveBound.adapterRoute?.adapter !== captured.expectedAdapter) {
+              throw new OutboundBoundaryError();
+            }
+            if (captured?.expectedRegistration && liveBound.adapterRoute?.registration !== captured.expectedRegistration) {
+              throw new OutboundBoundaryError();
+            }
+          }
           const sessionIds = [...new Set([request?.sessionId, ...(captured?.sessionIds ?? [])].filter(validSession))];
+          if (captured?.sessionIds?.length && request?.sessionId && !captured.sessionIds.includes(request.sessionId)) {
+            throw new OutboundBoundaryError();
+          }
           const target = isObject(request)
             ? { provider: request.provider, model: request.model, baseURL: request.baseURL }
             : request;
@@ -873,6 +1073,10 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
             assertOutboundAllowed({ sessionId, target, purpose: request?.purpose ?? captured?.purpose });
           }
           return next();
+        }));
+        keep(ctx.on('llm/adapters-updated', () => {
+          const llm = currentHostLlm();
+          if (llm) guardRegisteredAdapters(llm);
         }));
         keep(ctx.on('agent/request-error', async (payload, next) => {
           const incoming = bindings(payload, requestScope.getStore());
@@ -908,6 +1112,7 @@ export function createInferenceGuard({ getPolicy, trace, getTrustedExtractionRou
   return {
     markTainted, registerSessionStart, hasSession, setSessionModel, getSessionLocality,
     canInjectForSession, assertOutboundAllowed, assertTrustedExtraction, dispatchTrustedExtraction,
-    ensureServicesGuarded, installHooks, resolveTarget, associateSignal,
+    ensureServicesGuarded, installHooks, resolveTarget, resolveTrustedRoute, associateSignal,
+    registerBeforeSend,
   };
 }

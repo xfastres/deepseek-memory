@@ -50,7 +50,7 @@ export function recallEpisodes(projection, query, options = {}) {
     const delta = Math.max(0, Date.parse(view.now) - Date.parse(row.occurred_at)) / 86_400_000;
     const emotion = projection.state.active_emotions.find(item => item.cause_event_id === row.event_id);
     const concordance = emotion && emotion.sign !== 0 && emotion.sign === Math.sign(projection.state.mood - projection.state.baseline) ? 0.10 : 0;
-    hits.push({ id: row.event_id, title: p.title, summary: p.summary, lex,
+    hits.push({ id: row.event_id, title: p.title, summary: p.summary, source_kind: row.source_kind, lex,
       score: 0.55 * lex + 0.20 * R.significance[p.significance_tier - 1] + 0.15 / (1 + delta / 30) + concordance });
   }
   return hits.sort((a, b) => b.score - a.score || (a.id > b.id ? 1 : a.id < b.id ? -1 : 0)).slice(0, 3);
@@ -64,6 +64,7 @@ const tagNames = { contract: 'character_contract', card: 'character_card', note:
 const limits = { contract: 180, card: 420, note: 280 };
 const wrap = (name, content) => `<${tagNames[name]} version="1" data_only="true">\n${content}\n</${tagNames[name]}>`;
 const describe = (label, content, max) => label + ': ' + sanitizeMemoryText(content, max);
+const epistemicTag = kind => kind === 'inferred' ? 'inferred' : kind === 'subjective' ? 'subjective' : 'recorded';
 const required = {
   contract: ['You are an AI', 'Never claim consciousness', 'invent experiences', 'Disagree kindly',
     'punish silence', 'guilt-trip', 'threaten abandonment', 'demand exclusivity',
@@ -95,36 +96,52 @@ export function compileContext(projection, query = '', options = {}) {
     exclude: visibleAnchors.map(row => row.event_id) });
   const main = state.active_emotions[0];
   const pieces = [];
-  const add = (segment, priority, key, text) => pieces.push({ segment, priority, key, text });
+  const add = (segment, priority, key, text, eventIds = []) => pieces.push({ segment, priority, key, text, eventIds });
   add('contract', 0, 'contract', contract);
   add('card', 0, 'identity', `Character: ${sanitizeMemoryText(name ?? 'AI Brain', 32)}\nID: ${id}\nOrigin: creator`);
   if (identity.initial_context?.relationship_note) add('card', 1, 'origin-context',
     describe('Initial relationship', identity.initial_context.relationship_note, 120));
-  add('card', 1, 'personality', 'Personality: ' + Object.entries(state.traits).map(([key, value]) =>
+  add('card', 1, 'personality', 'Personality [inferred]: ' + Object.entries(state.traits).map(([key, value]) =>
     key + ' ' + (value.current < 0.4 ? 'reserved' : value.current > 0.6 ? 'pronounced' : 'balanced')).join(', '));
   if (state.relationship.contract.boundary) add('card', 1, 'relationship',
-    describe('Agreed boundary', state.relationship.contract.boundary, 100));
+    describe('Agreed boundary [recorded]', state.relationship.contract.boundary, 100),
+    state.relationship.narrative.filter(item => item.op === 'contract_update').map(item => item.id));
   for (const [index, opinion] of state.opinions.slice(-4).reverse().entries()) {
-    add('card', 1, 'opinion-' + index, describe('View ' + sanitizeMemoryText(opinion.topic, 32), opinion.position, 80));
+    add('card', 1, 'opinion-' + index, describe('View ' + sanitizeMemoryText(opinion.topic, 32) + ' [subjective]', opinion.position, 80), [opinion.id]);
   }
   for (const [index, experience] of visibleAnchors.entries()) {
-    add('card', 2, 'anchor-' + index, describe('Shared experience', experience.payload.summary, 120));
+    add('card', 2, 'anchor-' + index,
+      describe(`Shared experience [${epistemicTag(experience.source_kind)}]`, experience.payload.summary, 120),
+      [experience.event_id]);
   }
   for (const [index, item] of state.interests.filter(item => item.floor > 0).slice(0, 5).entries()) {
-    add('card', 2, 'interest-' + index, describe('Interest', item.topic, 32));
+    add('card', 2, 'interest-' + index, describe('Interest [inferred]', item.topic, 32));
   }
-  if (state.chapters.length) add('card', 2, 'chapter', describe('Chapter', state.chapters.at(-1).title, 40));
+  if (state.chapters.length) {
+    const latestChapter = state.chapters.at(-1);
+    add('card', 2, 'chapter', describe('Chapter [recorded]', latestChapter.title, 40), latestChapter.key_episode_ids ?? []);
+  }
   add('note', 0, 'emotion', main
-    ? `Emotion: ${sanitizeMemoryText(main.label, 12)} (${sanitizeMemoryText(main.cause, 60)})`
-    : 'Emotion: neutral');
+    ? `Emotion: ${sanitizeMemoryText(main.label, 12)} [subjective] (${sanitizeMemoryText(main.cause, 60)})`
+    : 'Emotion: neutral',
+    main ? [main.cause_event_id, String(main.id).split(':')[0]].filter(Boolean) : []);
   if (state.mixed_emotion) add('note', 2, 'mixed', 'Mixed emotional signals');
-  if (state.relationship.tension.conflicts.length) add('note', 2, 'relation-tension', 'An unresolved interaction can be acknowledged without assigning blame.');
-  for (const [index, item] of state.active_emotions.slice(1).entries()) {
-    add('note', 2, 'emotion-' + index, describe(item.label, item.cause, 48));
+  if (state.relationship.tension.conflicts.length) {
+    add('note', 2, 'relation-tension', 'An unresolved interaction can be acknowledged without assigning blame.',
+      state.relationship.tension.conflicts.map(item => item.source).filter(Boolean));
   }
-  for (const [index, item] of recalled.entries()) add('note', 1, 'recall-' + index, describe('Related experience', item.summary, 120));
+  for (const [index, item] of state.active_emotions.slice(1).entries()) {
+    add('note', 2, 'emotion-' + index, describe(`${item.label} [subjective]`, item.cause, 48),
+      [item.cause_event_id, String(item.id).split(':')[0]].filter(Boolean));
+  }
+  for (const [index, item] of recalled.entries()) {
+    add('note', 1, 'recall-' + index, describe(`Related experience [${epistemicTag(item.source_kind)}]`, item.summary, 120), [item.id]);
+  }
   const openLoop = state.openLoops.find(loop => Date.parse(loop.expires_at) > Date.parse(projection.view.now));
-  if (openLoop) add('note', 3, 'open-loop', describe('Reflection to revisit', openLoop.text, 80));
+  if (openLoop) {
+    add('note', 3, 'open-loop', describe('Reflection to revisit [hypothesis]', openLoop.text, 80),
+      openLoop.source_event_id ? [openLoop.source_event_id] : []);
+  }
 
   const serialize = rows => Object.fromEntries(Object.keys(tagNames).map(name =>
     [name, wrap(name, rows.filter(row => row.segment === name).map(row => row.text).join('\n'))]));
@@ -161,7 +178,8 @@ export function compileContext(projection, query = '', options = {}) {
     clauses.every(clause => result.segments[segment].includes(clause))), 'required character context exceeds budget');
 
   const { valid, ...compiled } = result;
-  return { ...compiled, p0_fallback_triggered, excluded,
+  const compiled_event_ids = [...new Set(selected.flatMap(piece => piece.eventIds ?? []))].sort();
+  return { ...compiled, p0_fallback_triggered, excluded, compiled_event_ids,
     meter: tokenMeter === estimateTokens ? 'estimated: ceil(CJK*1.15 + other UTF-8 bytes/3.5)' : 'caller token meter',
     next_expiry_at,
     dynamicCacheKey: hash({

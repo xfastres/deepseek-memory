@@ -27,12 +27,17 @@ function applyRecord(active, record, seen) {
   seen.add(id);
 }
 
-export function l1Index(state) {
+export function activeL1Invalidations(state) {
   requireThat(state?.schema === schema && (state.last_l1_head === null || commit(state.last_l1_head)) &&
     statuses.includes(state.sync_status) && timestamp(state.verified_at) &&
     Array.isArray(state.invalidations), 'invalid L1 state');
-  const active = new Map(), seen = new Set(), index = new Map();
+  const active = new Map(), seen = new Set();
   for (const record of state.invalidations) applyRecord(active, record, seen);
+  return active;
+}
+
+export function l1Index(state) {
+  const active = activeL1Invalidations(state), index = new Map();
   for (const record of active.values()) {
     for (const id of record.affected_memory_ids) {
       if (!index.has(id)) index.set(id, []);

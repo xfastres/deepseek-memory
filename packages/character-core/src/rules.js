@@ -19,8 +19,9 @@ export function requireThat(condition, message) {
 export const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) &&
   new Date(value).toISOString() === value;
 export const identifier = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const canonicalLedgerMemoryId = /^M-\d{8}-[0-9a-f]{8}$/u;
 export const memoryId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value) &&
-  !/^M(?:\d|[_.-]|$)/i.test(value);
+  (canonicalLedgerMemoryId.test(value) || !/^M(?:\d|[_.-]|$)/i.test(value));
 export const sensitivity = Object.freeze(['normal', 'local_only', 'private']);
 export const domains = Object.freeze(['companion', 'work', 'mixed']);
 export const traits = Object.freeze(['openness', 'extraversion', 'agreeableness', 'conscientiousness', 'stability', 'independence']);
