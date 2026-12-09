@@ -14,6 +14,7 @@ import {
   makeEvidence,
   sanitizeMemoryText,
 } from '../../character-core/src/index.js';
+import { isTrivialGreeting } from '../../character-core/src/extractor-validator.js';
 import { redactSecrets } from '../../memory-engine/src/security.js';
 import {
   OutboundBoundaryError,
@@ -364,10 +365,15 @@ export function createCharacterHostAdapter({
       return { recorded: false, reason: built.reason, classifications: built.classifications };
     }
 
+    if (isTrivialGreeting(built.turn)) {
+      if (sessionMeta) sessionMeta.recordedTurns.add(turnNumber);
+      emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'trivial-greeting' });
+      return { recorded: false, reason: 'trivial-greeting' };
+    }
     const primary = built.primaryUser;
     const evidence = [makeEvidence(primary.message, primary.quoteSpan)];
-    const title = sliceCodePoints(primary.message.text, 100);
-    const summary = sliceCodePoints(primary.message.text, 240);
+    const title = sliceCodePoints(evidence[0].quote, 100);
+    const summary = evidence[0].quote;
     const idempotencyKey = makeTurnIdempotencyKey(sessionId, turnNumber, primary.eventSeq);
     const eventId = await openedCore.appendOwnerEvent(
       built.turn,
@@ -389,6 +395,12 @@ export function createCharacterHostAdapter({
       idempotencyKey,
     );
 
+    // Seal the UTC date only; the diary body is recomputed from visible S3
+    // evidence on every read. A failure can be retried without duplicating
+    // the episode because its existing idempotency key is unchanged.
+    if (built.turn.sensitivity !== 'private') {
+      await openedCore.writeDailyDiary(built.turn.workspace_id, built.turn.occurred_at.slice(0, 10));
+    }
     if (sessionMeta) sessionMeta.recordedTurns.add(turnNumber);
     emit('character:turn-recorded', {
       sessionId,
