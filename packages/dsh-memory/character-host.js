@@ -42,6 +42,7 @@ export function apply(ctx, config = {}) {
     securityContext,
     characterDir,
     characterOptions: config.characterOptions ?? {},
+    evaluationProvider: config.evaluationProvider ?? null,
     l1SyncSource: config.l1SyncSource ?? null,
     ledgerRoot: config.ledgerRoot ?? null,
     gitCommand: config.gitCommand,

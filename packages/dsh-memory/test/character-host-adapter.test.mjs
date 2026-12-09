@@ -1363,3 +1363,75 @@ test('[Isolated test host][Real OS subprocess][Real HTTP receiver] Use Cases B &
 
   await host2.disposeAll();
 });
+
+test('[Isolated test host][Fixture Provider] completed L0 turn queues anchored growth, survives retry and retracts dependencies', async t => {
+  const dir = await tempDir(t, 'm2-2-r2-');
+  const sink = await startLoopbackHttpSink(t);
+  const host = createIsolatedDshHost({ dataDir: dir, baseURL: sink.baseURL });
+  await host.settingsPromise;
+  applyMemory(host.makePluginCtx('dsh-memory', ['webServer', 'tools', 'systemPrompt', 'llm', 'sessionQuery']), { dataDir: dir });
+  let calls = 0;
+  let fail = true;
+  const provider = {
+    kind: 'fixture',
+    meta: { provider: 'synthetic', model: 'fixture', prompt_version: 'host-eval@1', calibration_version: null },
+    async extract(batch) {
+      calls += 1;
+      if (fail) throw new Error('synthetic provider failure');
+      return batch.map(({ key, turn, anchor_event_id }) => {
+        assert.ok(anchor_event_id);
+        const messages = turn.messages;
+        assert.ok(messages.some(message => message.speaker === 'assistant'));
+        const message = messages.find(item => item.speaker === 'user');
+        const span = message.spans[0];
+        const evidence = [makeEvidence({ ...message, text: span.text }, { start_offset: 0, end_offset: span.text.length })];
+        return { key, candidates: [{
+          type: 'interest_event', payload: { topic: 'Orion', action: 'spark', intensity_tier: 2, origin: 'shared' },
+          source_kind: 'subjective', evidence, depends_on: [], derived_from: [], resolves: [], facts: [],
+        }, {
+          type: 'relation_note', payload: { op: 'note_update', note_text: 'We observed Orion together.' },
+          source_kind: 'subjective', evidence, depends_on: [], derived_from: [], resolves: [], facts: [],
+        }] };
+      });
+    },
+  };
+  const adapter = applyCharacterHost(host.makePluginCtx('dsh-character-host', characterInject), {
+    dataDir: dir, characterDir: join(dir, 'character-core'),
+    characterOptions: { bornName: 'Synthetic', bornAt: '2026-12-09T00:00:00.000Z' }, evaluationProvider: provider,
+  });
+  t.after(() => host.disposeAll());
+  const sessionId = 'sess-host-growth';
+  const events = makeCompletedTurnEvents({ userText: 'We observed Orion together', assistantText: 'I enjoyed the synthetic observation.' });
+  host.sessionStore.set(sessionId, { header: { id: sessionId, origin: 'web' }, inheritedEventCount: 0, events });
+  host.emitSync('session/created', { id: sessionId, header: { id: sessionId, origin: 'web' } });
+  host.emitSync('session/event', { id: sessionId }, events.at(-1));
+  await adapter.drainPendingWrites();
+  await adapter.drainEvaluation();
+  const core = adapter.getCore();
+  assert.ok(calls > 0);
+  assert.equal((await core.extractionStatus())[0].status, 'pending');
+  fail = false;
+  await adapter.drainEvaluation();
+  const tasks = await core.extractionStatus();
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].status, 'done');
+  assert.equal(tasks[0].event_ids.length, 2);
+  const view = { workspaceId: 'default', routeView: 'local', now: '2026-12-09T02:00:00.000Z' };
+  const episodes = await core.recall('Orion', view);
+  assert.equal(episodes.length, 1);
+  const before = await core.exportDossier(view);
+  assert.match(JSON.stringify(before.state), /Orion/);
+  const built = buildCharacterTurnFromL0({ session: { id: sessionId, origin: 'web' }, events, turnNumber: 1, workspaceId: 'default' });
+  const change = structuredClone(built.turn);
+  change.occurred_at = view.now;
+  await core.appendOwnerEvent(change, {
+    type: 'amendment', payload: { target_event_id: episodes[0].id, op: 'retract', by: 'user', reason: 'Synthetic withdrawal', patch: null },
+    source_kind: 'user_stated', evidence: [makeEvidence(change.messages[0])], depends_on: [], derived_from: [], resolves: [], facts: [],
+  }, 'synthetic-host-withdrawal');
+  assert.equal((await core.recall('Orion', view)).length, 0);
+  assert.doesNotMatch(JSON.stringify((await core.exportDossier(view)).state), /Orion/);
+  const previousCalls = calls;
+  await adapter.drainEvaluation();
+  assert.equal(calls, previousCalls);
+  assert.deepEqual(await core.extractionStatus(), tasks);
+});

@@ -127,6 +127,7 @@ export function createCharacterHostAdapter({
   securityContext,
   characterDir,
   characterOptions = {},
+  evaluationProvider = null,
   l1SyncSource = null,
   ledgerRoot = null,
   gitCommand,
@@ -137,6 +138,12 @@ export function createCharacterHostAdapter({
 } = {}) {
   if (!ctx) throw new Error('DSH plugin context is required');
   if (!securityContext?.inferenceGuard) throw new Error('dshMemorySecurity context is required');
+  // Trusted programmatic fixture injection only. No real model, endpoint or
+  // automatic outbound inference is configured through this adapter.
+  if (evaluationProvider !== null && (evaluationProvider.kind !== 'fixture' ||
+      typeof evaluationProvider.extract !== 'function')) {
+    throw new Error('host evaluation requires explicit fixture Provider');
+  }
 
   const {
     inferenceGuard,
@@ -166,6 +173,7 @@ export function createCharacterHostAdapter({
   const dispatchedBySignal = new WeakMap();
   const dispatchedBySession = new Map();
   const pendingWrites = new Set();
+  let evaluationTail = Promise.resolve();
   const disposers = [];
 
   const emit = (kind, fields = {}) => {
@@ -198,6 +206,7 @@ export function createCharacterHostAdapter({
         await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
         core = opened;
         emit('character:opened', { characterId: identity.character_id, bornName: identity.born_name });
+        scheduleEvaluation(opened);
         return opened;
       })().finally(() => { opening = null; });
     }
@@ -398,6 +407,19 @@ export function createCharacterHostAdapter({
       idempotencyKey,
     );
 
+    if (evaluationProvider && built.turn.sensitivity === 'normal') {
+      try {
+        await openedCore.queueCompleted(built.turn, 'host-eval@1', { anchorEventId: eventId });
+        scheduleEvaluation(openedCore);
+      } catch {
+        // Do not discard the already committed episode or disclose candidate text.
+        emit('character:evaluation-queue-error', { sessionId, turn: turnNumber });
+        // Leave this turn retryable within the session if the queue write failed.
+        return { recorded: true, eventId, eventSeq: primary.eventSeq, sessionId, turn: turnNumber,
+          workspaceId: built.turn.workspace_id, evaluationQueued: false };
+      }
+    }
+
     // Diary markers are local-only and never authorize autonomous activity.
     // Keep the durable episode outcome separate from diary write failures.
     const day = built.turn.occurred_at.slice(0, 10);
@@ -428,6 +450,20 @@ export function createCharacterHostAdapter({
       turn: turnNumber,
       workspaceId: built.turn.workspace_id,
     };
+  }
+
+  function scheduleEvaluation(openedCore) {
+    if (!evaluationProvider || closed || getSettings().enabled === false) return evaluationTail;
+    evaluationTail = evaluationTail.then(async () => {
+      if (closed || getSettings().enabled === false) return;
+      try {
+        const result = await openedCore.drainHostEvaluations(evaluationProvider);
+        emit('character:evaluation-drained', { failed: result.failed, taskCount: result.tasks.length });
+      } catch {
+        emit('character:evaluation-drain-error');
+      }
+    });
+    return evaluationTail;
   }
 
   function scheduleWrite(promiseFactory) {
@@ -782,6 +818,7 @@ export function createCharacterHostAdapter({
     if (opening) {
       try { await opening; } catch {}
     }
+    await evaluationTail;
     if (core) {
       try {
         await core.checkpoint({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() });
@@ -801,6 +838,7 @@ export function createCharacterHostAdapter({
     syncL1,
     recordCompletedTurn,
     drainPendingWrites: () => Promise.allSettled([...pendingWrites]),
+    drainEvaluation: async () => scheduleEvaluation(await ensureOpen()),
     getCore: () => core,
     status: () => ({
       closed,
