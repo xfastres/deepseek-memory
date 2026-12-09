@@ -339,6 +339,7 @@ export class CharacterCore {
     const turn = task.turn;
     requireThat(row?.type === 'episode' && row.source_kind === 'user_stated' &&
       row.idempotency_key.startsWith('owner:dsh-turn-') &&
+      (!task.anchorOwnerKey || row.idempotency_key === 'owner:' + task.anchorOwnerKey) &&
       row.scope === 'workspace' && row.workspace_id === turn.workspace_id &&
       row.occurred_at === turn.occurred_at && row.domain === turn.domain &&
       row.sensitivity === 'normal' && turn.sensitivity === 'normal', 'invalid host evaluation anchor');
@@ -372,23 +373,35 @@ export class CharacterCore {
     return validateCandidate(validated, task.turn);
   }
 
-  async queueCompleted(turnInput, extractorVersion = 'extract@1', { anchorEventId = null } = {}) {
+  async queueCompleted(turnInput, extractorVersion = 'extract@1', { anchorEventId = null, anchorOwnerKey = null } = {}) {
     const turn = validateTurn(turnInput);
+    if (anchorOwnerKey !== null) requireThat(anchorEventId === null && identifier(anchorOwnerKey) &&
+      anchorOwnerKey.startsWith('dsh-turn-') && turn.scope === 'workspace' && turn.sensitivity === 'normal',
+      'invalid host owner anchor key');
     requireThat(typeof extractorVersion === 'string' && /^[A-Za-z0-9_@.-]{1,64}$/.test(extractorVersion), 'invalid extractor version');
     return this.#store.withStore(async (cache, lock) => {
       const key = turnKey(cache.root, turn, extractorVersion);
       const fingerprint = turnFingerprint(turn);
       const cursor = await this.#cursor(), existing = cursor.turns[key];
       if (existing) {
-        requireThat(existing.fingerprint === fingerprint && (existing.anchorEventId ?? null) === anchorEventId,
+        requireThat(existing.fingerprint === fingerprint &&
+          (anchorOwnerKey !== null
+            ? existing.anchorOwnerKey === anchorOwnerKey ||
+              (!existing.anchorOwnerKey && existing.anchorEventId &&
+                cache.byKey.get('owner:' + anchorOwnerKey)?.event_id === existing.anchorEventId)
+            : !existing.anchorOwnerKey && (existing.anchorEventId ?? null) === anchorEventId),
           'completed turn idempotency conflict');
         return key;
       }
-      const task = { key, fingerprint, turn, extractorVersion, ...(anchorEventId ? { anchorEventId } : {}) };
-      if (anchorEventId) this.#hostAnchor(cache, task);
-      const eligible = providerBatches([task]).length && (!anchorEventId || await this.#hostAnchorUsable(cache, task));
-      cursor.turns[key] = eligible ? { ...task, status: 'pending' } :
-        { key, fingerprint, ...(anchorEventId ? { anchorEventId } : {}), status: 'skipped', event_ids: [] };
+      const existingAnchor = anchorOwnerKey ? cache.byKey.get('owner:' + anchorOwnerKey)?.event_id : anchorEventId;
+      const anchor = { ...(existingAnchor ? { anchorEventId: existingAnchor } : {}), ...(anchorOwnerKey ? { anchorOwnerKey } : {}) };
+      const task = { key, fingerprint, turn, extractorVersion, ...anchor };
+      if (existingAnchor) this.#hostAnchor(cache, task);
+      const eligible = providerBatches([task]).length && (!existingAnchor || await this.#hostAnchorUsable(cache, task));
+      // Persist evaluation intent BEFORE the owner append. An intent cannot create
+      // an episode: only an already committed, verified S3 owner row can bind it.
+      cursor.turns[key] = eligible ? { ...task, status: anchorOwnerKey && !existingAnchor ? 'awaiting_anchor' : 'pending' } :
+        { key, fingerprint, ...anchor, status: 'skipped', event_ids: [] };
       await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
       return key;
     });
@@ -403,14 +416,16 @@ export class CharacterCore {
       validateProvider({ kind: task.provider_kind, meta: task.appraiser });
       requireThat(Array.isArray(task.candidates) && task.candidates.length <= 16, 'invalid extraction candidates');
       if (task.anchorEventId && !await this.#hostAnchorUsable(cache, task)) {
-        cursor.turns[key] = { key, fingerprint: task.fingerprint, anchorEventId: task.anchorEventId, status: 'cancelled', event_ids: [] };
+        cursor.turns[key] = { key, fingerprint: task.fingerprint, anchorEventId: task.anchorEventId,
+          ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), status: 'cancelled', event_ids: [] };
         await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
         return;
       }
       const candidates = task.candidates.map(candidate => task.anchorEventId
         ? this.#hostCandidate(candidate, task) : validateCandidate(candidate, turn));
       const event_ids = await this.#append(cache, lock, turn, candidates, candidates.map((_, index) => key + ':' + index), task.appraiser);
-      cursor.turns[key] = { key, fingerprint: task.fingerprint, ...(task.anchorEventId ? { anchorEventId: task.anchorEventId } : {}), status: 'done', event_ids };
+      cursor.turns[key] = { key, fingerprint: task.fingerprint, ...(task.anchorEventId ? { anchorEventId: task.anchorEventId } : {}),
+        ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), status: 'done', event_ids };
       await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
     });
   }
@@ -423,14 +438,14 @@ export class CharacterCore {
     if (hostKey !== null) requireThat(provider?.kind === 'fixture', 'host evaluation requires explicit fixture Provider');
     const tasks = await this.#store.withStore(async (cache, lock) => {
       const cursor = await this.#cursor();
-      const selected = Object.values(cursor.turns).filter(task => hostKey === null ? !task.anchorEventId :
+      const selected = Object.values(cursor.turns).filter(task => hostKey === null ? !task.anchorEventId && !task.anchorOwnerKey :
         task.anchorEventId && task.key === hostKey);
       for (const task of selected) {
         if (!task.anchorEventId || !['pending', 'prepared'].includes(task.status)) continue;
         requireThat(turnFingerprint(task.turn) === task.fingerprint, 'extraction cursor evidence mismatch');
         if (!await this.#hostAnchorUsable(cache, task)) {
           cursor.turns[task.key] = { key: task.key, fingerprint: task.fingerprint, anchorEventId: task.anchorEventId,
-            status: 'cancelled', event_ids: [] };
+            ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), status: 'cancelled', event_ids: [] };
           task.status = 'cancelled';
           await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
         }
@@ -484,9 +499,28 @@ export class CharacterCore {
     validateProvider(provider);
     requireThat(provider.kind === 'fixture' && typeof provider.extract === 'function',
       'host evaluation requires explicit fixture Provider');
-    const keys = await this.#store.withStore(async () => Object.values((await this.#cursor()).turns)
-      .filter(task => task.anchorEventId && ['pending', 'prepared'].includes(task.status)).map(task => task.key));
-    let failed = 0;
+    const { keys, invalidIntents } = await this.#store.withStore(async (cache, lock) => {
+      const cursor = await this.#cursor();
+      let changed = false, invalidIntents = 0;
+      for (const task of Object.values(cursor.turns)) {
+        if (task.status !== 'awaiting_anchor' || !task.anchorOwnerKey) continue;
+        const anchor = cache.byKey.get('owner:' + task.anchorOwnerKey);
+        if (!anchor) continue; // L0 replay is required if the owner append itself never committed.
+        try {
+          requireThat(turnFingerprint(task.turn) === task.fingerprint, 'extraction cursor evidence mismatch');
+          validateTurn(task.turn);
+          const bound = { ...task, anchorEventId: anchor.event_id };
+          cursor.turns[task.key] = await this.#hostAnchorUsable(cache, bound) ? { ...bound, status: 'pending' } :
+            { key: task.key, fingerprint: task.fingerprint, anchorEventId: anchor.event_id,
+              anchorOwnerKey: task.anchorOwnerKey, status: 'cancelled', event_ids: [] };
+          changed = true;
+        } catch { invalidIntents += 1; }
+      }
+      if (changed) await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
+      return { invalidIntents, keys: Object.values(cursor.turns)
+        .filter(task => task.anchorEventId && ['pending', 'prepared'].includes(task.status)).map(task => task.key) };
+    });
+    let failed = invalidIntents;
     for (const hostKey of keys) {
       try { await this.drain(provider, { hostKey }); }
       catch { failed += 1; }

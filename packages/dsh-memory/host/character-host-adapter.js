@@ -387,6 +387,16 @@ export function createCharacterHostAdapter({
     const title = sliceCodePoints(primary.message.text, 100);
     const summary = sliceCodePoints(primary.message.text, 240);
     const idempotencyKey = makeTurnIdempotencyKey(sessionId, turnNumber, primary.eventSeq);
+    const shouldEvaluate = evaluationProvider && built.turn.sensitivity === 'normal' && getSettings().enabled !== false;
+    let evaluationQueued = false;
+    if (shouldEvaluate) {
+      try {
+        await openedCore.queueCompleted(built.turn, 'host-eval@1', { anchorOwnerKey: idempotencyKey });
+        evaluationQueued = true;
+      } catch {
+        emit('character:evaluation-queue-error', { sessionId, turn: turnNumber });
+      }
+    }
     const eventId = await openedCore.appendOwnerEvent(
       built.turn,
       {
@@ -407,18 +417,7 @@ export function createCharacterHostAdapter({
       idempotencyKey,
     );
 
-    if (evaluationProvider && built.turn.sensitivity === 'normal') {
-      try {
-        await openedCore.queueCompleted(built.turn, 'host-eval@1', { anchorEventId: eventId });
-        scheduleEvaluation(openedCore);
-      } catch {
-        // Do not discard the already committed episode or disclose candidate text.
-        emit('character:evaluation-queue-error', { sessionId, turn: turnNumber });
-        // Leave this turn retryable within the session if the queue write failed.
-        return { recorded: true, eventId, eventSeq: primary.eventSeq, sessionId, turn: turnNumber,
-          workspaceId: built.turn.workspace_id, evaluationQueued: false };
-      }
-    }
+    if (evaluationQueued) scheduleEvaluation(openedCore);
 
     // Diary markers are local-only and never authorize autonomous activity.
     // Keep the durable episode outcome separate from diary write failures.
@@ -434,7 +433,9 @@ export function createCharacterHostAdapter({
           error: redactSecrets(String(error?.message ?? error)) });
       }
     }
-    if (sessionMeta) sessionMeta.recordedTurns.add(turnNumber);
+    // A queue persistence failure does not erase the base episode or its diary;
+    // do not mark the turn as handled in memory, so a repeated event can retry.
+    if (sessionMeta && (!shouldEvaluate || evaluationQueued)) sessionMeta.recordedTurns.add(turnNumber);
     emit('character:turn-recorded', {
       sessionId,
       turn: turnNumber,
@@ -449,6 +450,7 @@ export function createCharacterHostAdapter({
       sessionId,
       turn: turnNumber,
       workspaceId: built.turn.workspace_id,
+      ...(shouldEvaluate ? { evaluationQueued } : {}),
     };
   }
 
