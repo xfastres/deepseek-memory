@@ -174,6 +174,7 @@ export function createCharacterHostAdapter({
   const dispatchedBySession = new Map();
   const pendingWrites = new Set();
   let evaluationTail = Promise.resolve();
+  const evaluationAbort = new AbortController();
   const disposers = [];
 
   const emit = (kind, fields = {}) => {
@@ -459,7 +460,7 @@ export function createCharacterHostAdapter({
     evaluationTail = evaluationTail.then(async () => {
       if (closed || getSettings().enabled === false) return;
       try {
-        const result = await openedCore.drainHostEvaluations(evaluationProvider);
+        const result = await openedCore.drainHostEvaluations(evaluationProvider, { signal: evaluationAbort.signal });
         emit('character:evaluation-drained', { failed: result.failed, taskCount: result.tasks.length });
       } catch {
         emit('character:evaluation-drain-error');
@@ -812,6 +813,7 @@ export function createCharacterHostAdapter({
     if (disposed) return;
     closed = true;
     disposed = true;
+    evaluationAbort.abort(new Error('character host closing'));
     for (const off of disposers.splice(0).reverse()) {
       try { off(); } catch {}
     }
