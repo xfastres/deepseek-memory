@@ -82,8 +82,11 @@ function renderDiarySummary(diaries, maxTokens = DEFAULT_DIARY_TOKEN_BUDGET) {
   for (const diary of diaries) {
     const parts = [];
     if (diary.recorded_experiences?.length) {
-      const titles = diary.recorded_experiences.slice(0, 3).map(item => sanitizeMemoryText(item.title, 48)).join('; ');
-      parts.push(`Recorded experiences [${diary.day}]: ${titles}`);
+      const titles = diary.recorded_experiences.slice(0, 3).map(item => {
+        const label = item.kind === 'subjective' ? 'subjective' : item.kind === 'inferred' ? 'inferred' : 'recorded account';
+        return `[${label}] ${sanitizeMemoryText(item.title, 48)}`;
+      }).join('; ');
+      parts.push(`Experiences [${diary.day}]: ${titles}`);
     }
     if (diary.simulated_feelings?.length) {
       const feelings = diary.simulated_feelings.slice(0, 2)
@@ -372,8 +375,8 @@ export function createCharacterHostAdapter({
     }
     const primary = built.primaryUser;
     const evidence = [makeEvidence(primary.message, primary.quoteSpan)];
-    const title = sliceCodePoints(evidence[0].quote, 100);
-    const summary = evidence[0].quote;
+    const title = sliceCodePoints(primary.message.text, 100);
+    const summary = sliceCodePoints(primary.message.text, 240);
     const idempotencyKey = makeTurnIdempotencyKey(sessionId, turnNumber, primary.eventSeq);
     const eventId = await openedCore.appendOwnerEvent(
       built.turn,
