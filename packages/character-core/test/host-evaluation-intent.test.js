@@ -74,3 +74,50 @@ test('host intent survives reopen and never creates an owner episode or sends wi
     await rm(path, { recursive: true, force: true });
   }
 });
+
+test('timed-out or cancelled fixture cannot publish late output and its task is retryable after reopen', {
+  timeout: 10_000,
+}, async () => {
+  const path = await mkdtemp(join(tmpdir(), 'r3-host-eval-deadline-'));
+  let core;
+  try {
+    core = await CharacterCore.open(path, { bornAt: at(0) });
+    async function queue(n) {
+      const input = turn('Synthetic shared deadline experience ' + n, { time: at(n), session: 'host-deadline-' + n });
+      const ownerKey = 'dsh-turn-' + n + '-1-deadline';
+      const anchor = await core.appendOwnerEvent(input, { ...episode(input, 'Synthetic deadline experience'), source_kind: 'user_stated' }, ownerKey);
+      return core.queueCompleted(input, 'host-eval@1', { anchorEventId: anchor });
+    }
+    const key = await queue(1);
+    let settle, fixtureSignal;
+    const hanging = new FakeProvider({ extract(batch, { signal }) {
+      fixtureSignal = signal;
+      return new Promise(resolve => { settle = () => resolve(batch.map(item => ({ key: item.key, candidates: [] }))); });
+    } });
+    const failed = await core.drainHostEvaluations(hanging, { timeoutMs: 20 });
+    assert.equal(failed.failed, 1);
+    assert.equal(failed.tasks.find(item => item.key === key).status, 'pending');
+    assert.equal(fixtureSignal.aborted, true);
+    settle();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal((await core.extractionStatus()).find(item => item.key === key).status, 'pending');
+    await core.close();
+    core = await CharacterCore.open(path);
+    const good = new FakeProvider({ extract(batch) { return batch.map(item => ({ key: item.key, candidates: [] })); } });
+    assert.equal((await core.drainHostEvaluations(good)).tasks.find(item => item.key === key).status, 'done');
+    const secondKey = await queue(2);
+    const stop = new AbortController();
+    const cancelling = new FakeProvider({ extract(_batch, { signal }) {
+      stop.abort(new Error('synthetic shutdown'));
+      assert.equal(signal.aborted, true);
+      return new Promise(() => {});
+    } });
+    const cancelled = await core.drainHostEvaluations(cancelling, { signal: stop.signal });
+    assert.equal(cancelled.failed, 1);
+    assert.equal(cancelled.tasks.find(item => item.key === secondKey).status, 'pending');
+    assert.equal((await core.drainHostEvaluations(good)).tasks.find(item => item.key === secondKey).status, 'done');
+  } finally {
+    if (core) await core.close();
+    await rm(path, { recursive: true, force: true });
+  }
+});
