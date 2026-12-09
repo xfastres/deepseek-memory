@@ -1386,6 +1386,12 @@ test('[Isolated test host][Fixture Provider] completed L0 turn queues anchored g
         const span = message.spans[0];
         const evidence = [makeEvidence({ ...message, text: span.text }, { start_offset: 0, end_offset: span.text.length })];
         return { key, candidates: [{
+          type: 'appraisal', payload: { episode_id: anchor_event_id, emotions: [
+            { label: '开心', valence_tier: 2, arousal_tier: 2, cause_text: 'Synthetic shared Orion appraisal', cause_kind: 'shared_experience' },
+            { label: '担心', valence_tier: -2, arousal_tier: 2, cause_text: 'Synthetic observation uncertainty', cause_kind: 'task' },
+          ] },
+          source_kind: 'subjective', evidence, depends_on: [], derived_from: [], resolves: [], facts: [],
+        }, {
           type: 'interest_event', payload: { topic: 'Orion', action: 'spark', intensity_tier: 2, origin: 'shared' },
           source_kind: 'subjective', evidence, depends_on: [], derived_from: [], resolves: [], facts: [],
         }, {
@@ -1399,39 +1405,66 @@ test('[Isolated test host][Fixture Provider] completed L0 turn queues anchored g
     dataDir: dir, characterDir: join(dir, 'character-core'),
     characterOptions: { bornName: 'Synthetic', bornAt: '2026-12-09T00:00:00.000Z' }, evaluationProvider: provider,
   });
-  t.after(() => host.disposeAll());
-  const sessionId = 'sess-host-growth';
-  const events = makeCompletedTurnEvents({ userText: 'We observed Orion together', assistantText: 'I enjoyed the synthetic observation.' });
-  host.sessionStore.set(sessionId, { header: { id: sessionId, origin: 'web' }, inheritedEventCount: 0, events });
-  host.emitSync('session/created', { id: sessionId, header: { id: sessionId, origin: 'web' } });
-  host.emitSync('session/event', { id: sessionId }, events.at(-1));
-  await adapter.drainPendingWrites();
-  await adapter.drainEvaluation();
-  const core = adapter.getCore();
-  assert.ok(calls > 0);
-  assert.equal((await core.extractionStatus())[0].status, 'pending');
-  fail = false;
-  await adapter.drainEvaluation();
-  const tasks = await core.extractionStatus();
-  assert.equal(tasks.length, 1);
-  assert.equal(tasks[0].status, 'done');
-  assert.equal(tasks[0].event_ids.length, 2);
-  const view = { workspaceId: 'default', routeView: 'local', now: '2026-12-09T02:00:00.000Z' };
-  const episodes = await core.recall('Orion', view);
-  assert.equal(episodes.length, 1);
-  const before = await core.exportDossier(view);
-  assert.match(JSON.stringify(before.state), /Orion/);
-  const built = buildCharacterTurnFromL0({ session: { id: sessionId, origin: 'web' }, events, turnNumber: 1, workspaceId: 'default' });
-  const change = structuredClone(built.turn);
-  change.occurred_at = view.now;
-  await core.appendOwnerEvent(change, {
-    type: 'amendment', payload: { target_event_id: episodes[0].id, op: 'retract', by: 'user', reason: 'Synthetic withdrawal', patch: null },
-    source_kind: 'user_stated', evidence: [makeEvidence(change.messages[0])], depends_on: [], derived_from: [], resolves: [], facts: [],
-  }, 'synthetic-host-withdrawal');
-  assert.equal((await core.recall('Orion', view)).length, 0);
-  assert.doesNotMatch(JSON.stringify((await core.exportDossier(view)).state), /Orion/);
-  const previousCalls = calls;
-  await adapter.drainEvaluation();
-  assert.equal(calls, previousCalls);
-  assert.deepEqual(await core.extractionStatus(), tasks);
+  try {
+    const sessionId = 'sess-host-growth';
+    const events = makeCompletedTurnEvents({ userText: 'We observed Orion together', assistantText: 'I enjoyed the synthetic observation.' });
+    host.sessionStore.set(sessionId, { header: { id: sessionId, origin: 'web' }, inheritedEventCount: 0, events });
+    host.emitSync('session/created', { id: sessionId, header: { id: sessionId, origin: 'web' } });
+    host.emitSync('session/event', { id: sessionId }, events.at(-1));
+    await adapter.drainPendingWrites();
+    await adapter.drainEvaluation();
+    const core = adapter.getCore();
+    assert.ok(calls > 0);
+    assert.equal((await core.extractionStatus())[0].status, 'pending');
+    fail = false;
+    await adapter.drainEvaluation();
+    const tasks = await core.extractionStatus();
+    assert.equal(tasks.length, 1);
+    assert.equal(tasks[0].status, 'done');
+    assert.equal(tasks[0].event_ids.length, 3);
+    const view = { workspaceId: 'default', routeView: 'local', now: '2026-12-09T02:00:00.000Z' };
+    const episodes = await core.recall('Orion', view);
+    assert.equal(episodes.length, 1);
+    const before = await core.exportDossier(view);
+    assert.match(JSON.stringify(before.state), /Orion/);
+    assert.ok(before.state.active_emotions.some(item => item.label === '开心'));
+    assert.ok(before.state.active_emotions.some(item => item.label === '担心'));
+    assert.equal(before.state.relationship.narrative.length, 1);
+    assert.equal(before.state.interests.find(item => item.topic === 'Orion').count, 1);
+    const later = await core.state({ ...view, now: '2026-12-19T02:00:00.000Z' });
+    assert.ok(later.active_emotions.length < before.state.active_emotions.length);
+    // Use the real receiver and the same adapter dispatch path, not a direct core chat.
+    async function sendFromFreshSession(id) {
+      const signal = new AbortController().signal;
+      const agent = { id, turn: 1 };
+      const modelSelection = { provider: host.providerId, model: 'loopback-model' };
+      await host.runAsyncWaterfall('agent/pre-step', { agent, turn: 1, step: 1, signal, modelSelection,
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'What do you remember?' }], source: { kind: 'user', rpcId: 'rpc-next' } }] });
+      const context = host.contexts.get(CHARACTER_CONTEXT_NAME).text({ agent, scope: agent, signal, modelSelection });
+      assert.match(context, /<character_state_note/);
+      const prep = await host.llm.prepareCall({ ...modelSelection, sessionId: id });
+      for await (const _ of prep.stream({ ...modelSelection, sessionId: id, signal, messages: [{ role: 'user', content: context }] })) {}
+      return JSON.parse(sink.received.at(-1).body);
+    }
+    const wireBefore = await sendFromFreshSession('sess-growth-next-before');
+    assert.match(JSON.stringify(wireBefore.messages), /Synthetic shared Orion appraisal|Synthetic observation uncertainty/);
+    const built = buildCharacterTurnFromL0({ session: { id: sessionId, origin: 'web' }, events, turnNumber: 1, workspaceId: 'default' });
+    const change = structuredClone(built.turn);
+    change.occurred_at = view.now;
+    await core.appendOwnerEvent(change, {
+      type: 'amendment', payload: { target_event_id: episodes[0].id, op: 'retract', by: 'user', reason: 'Synthetic withdrawal', patch: null },
+      source_kind: 'user_stated', evidence: [makeEvidence(change.messages[0])], depends_on: [], derived_from: [], resolves: [], facts: [],
+    }, 'synthetic-host-withdrawal');
+    assert.equal((await core.recall('Orion', view)).length, 0);
+    assert.doesNotMatch(JSON.stringify((await core.exportDossier(view)).state), /Orion/);
+    assert.equal((await core.state(view)).active_emotions.length, 0);
+    const wireAfter = await sendFromFreshSession('sess-growth-next-after');
+    assert.doesNotMatch(JSON.stringify(wireAfter.messages), /Synthetic shared Orion appraisal|Synthetic observation uncertainty/);
+    const previousCalls = calls;
+    await adapter.drainEvaluation();
+    assert.equal(calls, previousCalls);
+    assert.deepEqual(await core.extractionStatus(), tasks);
+  } finally {
+    await host.disposeAll();
+  }
 });
