@@ -223,7 +223,8 @@ export class CharacterCore {
   // Trusted host/owner diary-only entry point. Reuses the S3 marker and local
   // projection; does not expose or enable activity scheduling/granting.
   async writeDailyDiary(workspaceId, day) {
-    return sandboxActivities(this.#store, () => this.#l1(), workspaceId).writeDiary(day);
+    const diary = await sandboxActivities(this.#store, () => this.#l1(), workspaceId).writeDiary(day);
+    return { sealed: diary !== null };
   }
 
   async readVisibleDiaries(options = {}) {
