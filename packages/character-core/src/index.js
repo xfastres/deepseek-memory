@@ -431,6 +431,10 @@ export class CharacterCore {
   }
 
   async drain(provider, { hostKey = null } = {}) {
+    return this.#drain(provider, hostKey, true);
+  }
+
+  async #drain(provider, hostKey, reportStatus) {
     if (provider !== undefined) {
       validateProvider(provider);
       requireThat(typeof provider.extract === 'function', 'Provider.extract is required');
@@ -438,8 +442,13 @@ export class CharacterCore {
     if (hostKey !== null) requireThat(provider?.kind === 'fixture', 'host evaluation requires explicit fixture Provider');
     const tasks = await this.#store.withStore(async (cache, lock) => {
       const cursor = await this.#cursor();
-      const selected = Object.values(cursor.turns).filter(task => hostKey === null ? !task.anchorEventId && !task.anchorOwnerKey :
-        task.anchorEventId && task.key === hostKey);
+      // Host task keys are the cursor's own keys. Do not enumerate the whole
+      // historical cursor once for every host evaluation.
+      const selected = hostKey === null
+        ? Object.values(cursor.turns).filter(task => !task.anchorEventId && !task.anchorOwnerKey)
+        : Object.hasOwn(cursor.turns, hostKey)
+          ? [cursor.turns[hostKey]].filter(task => task?.anchorEventId && task.key === hostKey)
+          : [];
       for (const task of selected) {
         if (!task.anchorEventId || !['pending', 'prepared'].includes(task.status)) continue;
         requireThat(turnFingerprint(task.turn) === task.fingerprint, 'extraction cursor evidence mismatch');
@@ -453,7 +462,7 @@ export class CharacterCore {
       return selected;
     });
     for (const task of tasks.filter(item => item.status === 'prepared')) await this.#commitExtracted(task.key);
-    if (!provider) return this.extractionStatus();
+    if (!provider) return reportStatus ? this.extractionStatus() : undefined;
     const pending = tasks.filter(item => item.status === 'pending' &&
       (item.turn.sensitivity === 'normal' || provider.kind === 'fixture'));
     for (const task of pending) {
@@ -490,7 +499,7 @@ export class CharacterCore {
         for (const item of prepared) await this.#commitExtracted(item.key);
       }
     }
-    return this.extractionStatus();
+    return reportStatus ? this.extractionStatus() : undefined;
   }
 
   // Each host task is isolated so a failed fixture or invalid candidate does not
@@ -522,7 +531,9 @@ export class CharacterCore {
     });
     let failed = invalidIntents;
     for (const hostKey of keys) {
-      try { await this.drain(provider, { hostKey }); }
+      // The caller needs one final aggregate status, not a complete list after
+      // every task. All task-level commits still re-read and validate the cursor.
+      try { await this.#drain(provider, hostKey, false); }
       catch { failed += 1; }
     }
     return { failed, tasks: await this.extractionStatus() };
