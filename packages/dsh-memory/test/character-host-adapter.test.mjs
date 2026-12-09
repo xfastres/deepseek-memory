@@ -533,6 +533,13 @@ test('[Isolated test host] L0 completed turns preserve exact event_seq and quote
   assert.equal(built.primaryUser.eventSeq, 1);
   assert.equal(makeEvidence(built.primaryUser.message, built.primaryUser.quoteSpan).event_seq, 1);
 
+  // An exact greeting is ignored, without treating other messages as understood.
+  const greetingSession = 'sess-greeting';
+  const greetingEvents = makeCompletedTurnEvents({ turn: 1, startSeq: 0, userText: '你好', rpcId: 'rpc-greeting' });
+  host.sessionStore.set(greetingSession, { header: { id: greetingSession, origin: 'web' }, inheritedEventCount: 0, events: greetingEvents });
+  assert.deepEqual(await adapter.recordCompletedTurn(greetingSession, 1), { recorded: false, reason: 'trivial-greeting' });
+  assert.equal((await core.recall('Orion', { workspaceId: 'default', routeView: 'local', now: '2026-12-09T02:00:00.000Z' })).length, 1);
+
   // Incomplete turn (aborted) must NOT be recorded
   const abortedSession = 'sess-aborted';
   const abortedEvents = [

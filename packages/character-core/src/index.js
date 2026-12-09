@@ -220,6 +220,13 @@ export class CharacterCore {
     }));
   }
 
+  // Trusted host/owner diary-only entry point. Reuses the S3 marker and local
+  // projection; does not expose or enable activity scheduling/granting.
+  async writeDailyDiary(workspaceId, day) {
+    const diary = await sandboxActivities(this.#store, () => this.#l1(), workspaceId).writeDiary(day);
+    return { sealed: diary !== null };
+  }
+
   async readVisibleDiaries(options = {}) {
     const limit = Number.isInteger(options.limit) && options.limit > 0 ? Math.min(options.limit, 14) : 3;
     return this.#project(options, result => projectVisibleDiaries(result.events, result, limit));
@@ -445,12 +452,12 @@ function projectVisibleDiaries(events, projection, limit = 3) {
     if (row.type !== 'sandbox_activity' || row.workspace_id !== scope) continue;
     const p = row.payload;
     if (p.op === 'plan') {
-      tasks.set(row.event_id, { id: row.event_id, source: p.source, topic: p.topic, created: row.occurred_at, rows: [row], receiptAt: null });
+      tasks.set(row.event_id, { id: row.event_id, source: p.source, topic: p.topic, created: row.occurred_at, rows: [row], receiptAt: null, receiptId: null });
     } else {
       const task = tasks.get(p.task_id);
       if (!task) continue;
       task.rows.push(row);
-      if (p.op === 'receipt') task.receiptAt = row.occurred_at;
+      if (p.op === 'receipt') { task.receiptAt = row.occurred_at; task.receiptId = row.event_id; }
     }
   }
   const visibleTasks = [...tasks.values()].filter(task =>
@@ -468,13 +475,25 @@ function projectVisibleDiaries(events, projection, limit = 3) {
       .map(task => ({ plan: task.id, source: task.source, topic: task.topic, kind: 'interest-suggestion' }));
     const plans = visibleTasks.filter(task => dayOf(task.created) === day && (!task.receiptAt || dayOf(task.receiptAt) > day))
       .map(task => ({ id: task.id, source: task.source, topic: task.topic, kind: 'planned-not-completed-on-this-day' }));
-    const body = { day, zone: marker.payload.zone ?? 'UTC', recorded_experiences, simulated_feelings, inferences, plans };
+    // A completed activity is backed by a visible receipt, not generated prose.
+    // Keep raw receipt hashes/bytes out of the host-facing summary.
+    const completed_activities = visibleTasks.filter(task => dayOf(task.receiptAt) === day)
+      .map(task => ({ id: task.receiptId, task_id: task.id, source: task.source, topic: task.topic,
+        completed_at: task.receiptAt, kind: 'receipt-backed' }));
+    const subjective_reflections = projection.usable.filter(row => onDay(row) &&
+      ['relation_note', 'opinion_event', 'interest_event'].includes(row.type))
+      .map(row => ({ id: row.event_id, kind: row.source_kind, type: row.type,
+        text: row.payload.note_text ?? row.payload.new_position ?? row.payload.position ?? row.payload.topic }));
+    const body = { day, zone: marker.payload.zone ?? 'UTC', recorded_experiences, simulated_feelings,
+      inferences, plans, completed_activities, subjective_reflections };
     const source_event_ids = [...new Set([
       marker.event_id,
       ...recorded_experiences.map(item => item.id),
       ...simulated_feelings.flatMap(item => [item.id, item.cause]),
       ...inferences.flatMap(item => [item.plan, item.source]),
       ...plans.flatMap(item => [item.id, item.source]),
+      ...completed_activities.flatMap(item => [item.id, item.task_id, item.source]),
+      ...subjective_reflections.map(item => item.id),
     ])].sort();
     return { ...body, event_id: marker.event_id, source_event_ids, revision: hash(body) };
   });

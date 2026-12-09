@@ -14,6 +14,7 @@ import {
   makeEvidence,
   sanitizeMemoryText,
 } from '../../character-core/src/index.js';
+import { isTrivialGreeting } from '../../character-core/src/extractor-validator.js';
 import { redactSecrets } from '../../memory-engine/src/security.js';
 import {
   OutboundBoundaryError,
@@ -81,8 +82,11 @@ function renderDiarySummary(diaries, maxTokens = DEFAULT_DIARY_TOKEN_BUDGET) {
   for (const diary of diaries) {
     const parts = [];
     if (diary.recorded_experiences?.length) {
-      const titles = diary.recorded_experiences.slice(0, 3).map(item => sanitizeMemoryText(item.title, 48)).join('; ');
-      parts.push(`Recorded experiences [${diary.day}]: ${titles}`);
+      const titles = diary.recorded_experiences.slice(0, 3).map(item => {
+        const label = item.kind === 'subjective' ? 'subjective' : item.kind === 'inferred' ? 'inferred' : 'recorded account';
+        return `[${label}] ${sanitizeMemoryText(item.title, 48)}`;
+      }).join('; ');
+      parts.push(`Experiences [${diary.day}]: ${titles}`);
     }
     if (diary.simulated_feelings?.length) {
       const feelings = diary.simulated_feelings.slice(0, 2)
@@ -364,6 +368,11 @@ export function createCharacterHostAdapter({
       return { recorded: false, reason: built.reason, classifications: built.classifications };
     }
 
+    if (isTrivialGreeting(built.turn)) {
+      if (sessionMeta) sessionMeta.recordedTurns.add(turnNumber);
+      emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'trivial-greeting' });
+      return { recorded: false, reason: 'trivial-greeting' };
+    }
     const primary = built.primaryUser;
     const evidence = [makeEvidence(primary.message, primary.quoteSpan)];
     const title = sliceCodePoints(primary.message.text, 100);
@@ -389,6 +398,20 @@ export function createCharacterHostAdapter({
       idempotencyKey,
     );
 
+    // Diary markers are local-only and never authorize autonomous activity.
+    // Keep the durable episode outcome separate from diary write failures.
+    const day = built.turn.occurred_at.slice(0, 10);
+    if (built.turn.sensitivity !== 'private' && day <= new Date().toISOString().slice(0, 10)) {
+      try {
+        const diary = await openedCore.writeDailyDiary(built.turn.workspace_id, day);
+        emit('character:diary-sealed', { sessionId, turn: turnNumber, day, sealed: diary.sealed });
+      } catch (error) {
+        // A subsequent eligible turn on this day or a trusted diary retry can
+        // seal it. Do not pretend the episode was not committed.
+        emit('character:diary-seal-error', { sessionId, turn: turnNumber, day,
+          error: redactSecrets(String(error?.message ?? error)) });
+      }
+    }
     if (sessionMeta) sessionMeta.recordedTurns.add(turnNumber);
     emit('character:turn-recorded', {
       sessionId,

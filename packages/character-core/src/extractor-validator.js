@@ -230,16 +230,21 @@ export function makeDraft(candidate, turn, key, recordedAt, appraiser) {
 export const turnKey = (identity, turn, version) => sha256(
   [identity.character_id, turn.session_id, String(turn.turn_seq), version].join('\0'));
 export const turnFingerprint = turn => hash(turn);
+// A narrow deterministic filter, not semantic importance classification.
+export function isTrivialGreeting(turn) {
+  const human = turn.messages.filter(message => message.speaker === 'user' && message.allowed_spans.length);
+  if (human.length !== 1 || human[0].allowed_spans.length !== 1) return false;
+  const span = human[0].allowed_spans[0];
+  const utterance = human[0].text.slice(span.start_offset, span.end_offset).replace(/\s+/gu, '').normalize('NFC');
+  return Array.from(utterance).length <= 6 && greeting.test(utterance);
+}
+
 export function classifyForProvider(turn) {
   if (turn.sensitivity === 'private') return null;
   const messages = turn.messages.map(({ text: fullText, allowed_spans, ...source }) => ({
     ...source, spans: allowed_spans.map(span => ({ ...span, text: fullText.slice(span.start_offset, span.end_offset) })),
   })).filter(message => message.spans.length);
-  const human = messages.filter(message => message.speaker === 'user');
-  if (human.length === 1 && human[0].spans.length === 1) {
-    const utterance = human[0].spans[0].text.replace(/\s+/gu, '').normalize('NFC');
-    if (Array.from(utterance).length <= 6 && greeting.test(utterance)) return null;
-  }
+  if (isTrivialGreeting(turn)) return null;
   return { ...turn, messages };
 }
 
