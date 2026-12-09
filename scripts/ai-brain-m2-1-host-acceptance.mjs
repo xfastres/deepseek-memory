@@ -12,8 +12,11 @@ import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertLoopbackNamespace, resolveLinuxHost } from './lib/linux-host-launch.mjs';
+import { markerMessages } from './lib/ai-brain-m2-2-r2-markers.mjs';
 
 const installation = process.argv[2];
+const growth = process.argv[4] === '--growth';
+if (process.argv[4] && !growth) throw new Error('unknown acceptance mode');
 const linux = process.platform === 'linux';
 if (!installation || (!linux && process.platform !== 'win32')) {
   throw new Error('Usage: node scripts/ai-brain-m2-1-host-acceptance.mjs <Windows DSH installation OR Linux @deepseek-ai/dsh dir> [absolute git path]');
@@ -79,6 +82,7 @@ writeFileSync(
 
 const wsHash = createHash('sha256').update(isolated.replaceAll('\\', '/').toLowerCase(), 'utf8').digest('hex').slice(0, 16);
 env.DSH_M2_1_WS_HASH = wsHash;
+if (growth) env.DSH_M2_2_R2_GROWTH = '1';
 
 const preload = join(isolated, 'loopback-only.cjs');
 writeFileSync(preload, `
@@ -129,6 +133,7 @@ if (preflight.status !== 0 || !preflight.stderr?.includes('loopback-only preload
 
 const memoryPluginUrl = pathToFileURL(fileURLToPath(new URL('../packages/dsh-memory/index.js', import.meta.url))).href;
 const characterPluginUrl = pathToFileURL(fileURLToPath(new URL('../packages/dsh-memory/character-host.js', import.meta.url))).href;
+const growthPluginUrl = new URL('./lib/ai-brain-m2-2-r2-fixture-plugin.mjs', import.meta.url).href;
 
 // Uninjected sibling plugin to prove Cordis DI isolation inside real DSH RC.5.
 const uninjectedProbePath = join(isolated, 'uninjected-probe.mjs');
@@ -182,6 +187,15 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
       // (remember earlier session turns remain in raw conversation history until a new session).
       const stateNotes = [...body.matchAll(/<character_state_note[^>]*>[\s\S]*?<\/character_state_note>/gu)].map(m => m[0]);
       const latestStateNote = stateNotes.at(-1) ?? '';
+      let messageEvidence = [];
+      let messageParseFailed = false;
+      if (growth) {
+        try {
+          const parsed = JSON.parse(body);
+          if (!Array.isArray(parsed.messages) || size > 2 * 1024 * 1024) throw new Error('missing messages');
+          messageEvidence = markerMessages(parsed.messages);
+        } catch { messageParseFailed = true; }
+      }
       requests.push({
         index: requests.length + 1,
         path: req.url,
@@ -194,6 +208,11 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
         latestStateNoteHasCedarLantern: /cedar lantern/i.test(latestStateNote),
         wireBodyHasAurora: /aurora borealis/i.test(body),
         wireBodyHasCedarLantern: /cedar lantern/i.test(body),
+        ...(growth ? { messageEvidence, messageParseFailed,
+          latestStateNoteHasAuroraAffect: /R2 AFFECT AURORA/u.test(latestStateNote),
+          latestStateNoteHasCedarAffect: /R2 AFFECT CEDAR/u.test(latestStateNote),
+          wireHasAuroraAffect: /R2 AFFECT AURORA/u.test(body),
+          wireHasCedarAffect: /R2 AFFECT CEDAR/u.test(body) } : {}),
       });
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const chunk = (delta, finish_reason = null) => 'data: ' + JSON.stringify({
@@ -252,7 +271,7 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
       '    - id: dsh-memory',
       '      name: ' + JSON.stringify(memoryPluginUrl),
       '    - id: dsh-character-host',
-      '      name: ' + JSON.stringify(characterPluginUrl),
+      '      name: ' + JSON.stringify(growth && profile === 'web' ? growthPluginUrl : characterPluginUrl),
       ...(profile === 'web' ? [
         '    - id: m2-1-uninjected-probe',
         '      name: ' + JSON.stringify(pathToFileURL(uninjectedProbePath).href),
@@ -362,6 +381,34 @@ const checks = {
     && boot3Headless.events.some(item => item.kind === 'headless-pre-step' && item.sourceKind === 'user' && item.hasRpcId === false),
 };
 
+// Source metadata is available at host llm/stream, not necessarily at the
+// HTTP receiver. Correlate only exact content digest + role matches; ambiguity
+// remains unknown, never guessed from keyword presence.
+function attribute(boot) {
+  const sources = boot.events.filter(event => event.kind === 'r2-message-provenance').flatMap(event => event.messages ?? []);
+  return boot.requests.map(req => ({ requestIndex: req.index, parseFailed: req.messageParseFailed,
+    messages: (req.messageEvidence ?? []).map(message => {
+      const matches = sources.filter(source => source.digest === message.digest && source.role === message.role);
+      const kinds = [...new Set(matches.map(source => source.sourceKind ?? 'unknown'))];
+      return { ...message, matchedSourceKind: kinds.length === 1 ? kinds[0] : 'unknown',
+        sourceMatchCount: matches.length };
+    }) }));
+}
+const attribution = growth ? { boot1: attribute(boot1), boot2: attribute(boot2) } : null;
+if (growth) {
+  Object.assign(checks, {
+    growthBoot1AuroraAppraised: boot1Event('boot1-s3-after-turn-1')?.appraised === true,
+    growthBoot1CedarAppraised: boot1Event('boot1-s3-after-turn-2')?.appraised === true,
+    growthNextWireHasAuroraAffect: boot1.requests[1]?.latestStateNoteHasAuroraAffect === true,
+    growthLatestContextWithdrawn: boot1.requests[2]?.latestStateNoteHasAuroraAffect === false,
+    growthRestartCedarRetained: boot2.requests[0]?.wireHasCedarAffect === true,
+    growthRestartAuroraExcluded: boot2.requests[0]?.wireHasAuroraAffect === false,
+    growthWireMessagesParsed: [...boot1.requests, ...boot2.requests].every(req => !req.messageParseFailed && req.messageEvidence.length > 0),
+    // If stale derived affect is present anywhere in the warm request, this
+    // acceptance deliberately FAILS. Original L0 aurora text is not a failure.
+    growthFullWarmWireDerivedWithdrawal: boot1.requests[2]?.wireHasAuroraAffect === false,
+  });
+}
 const allPassed = Object.values(checks).every(value => value === true || typeof value === 'string');
 
 const report = {
@@ -371,6 +418,7 @@ const report = {
   platform: metadata.platform,
   arch: metadata.arch,
   isolated,
+  ...(growth ? { growthMode: 'fixture-only', attribution } : {}),
   allPassed,
   checks,
   journalBeforeHeadless,

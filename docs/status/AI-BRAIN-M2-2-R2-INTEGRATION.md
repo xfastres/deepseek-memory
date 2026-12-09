@@ -20,3 +20,20 @@ Linux Node 24: L0 7/7, DSH Memory 432/433. Run 48254122826 job 148131497554 fail
 
 ## Second CI result (before durable-intent patch)
 Run 48254618586 Linux job 148133155906: Node 24.16.0, L0 7/7, DSH 433/433, Memory 58/58, Provider 98/98, CharacterCore 57/57: total 653/653, no failures or skips. New isolated-host fixture test with dual emotions and actual loopback HTTP passed. Windows and the subsequent intent patch require separate CI evidence.
+
+## Real DSH rerun entry and UTC diary inspection
+The existing isolated RC.5 host harness has an explicit `--growth` mode, mounting a separate programmatic FakeProvider wrapper for its exact synthetic aurora/cedar prompts. Existing M2.1 checks remain in place. New checks wait for appraisals before next turns, assert marker presence/absence in actual HTTP, and fail if stale derived affect remains anywhere in the warm post-withdrawal wire request. Per-message metadata/digests are captured at host and receiver, exact matches only; unknown attribution stays unknown. No string deletion or history mutation. This script has not run against installed RC.5 in the current environment. Until proven, use a fresh session after withdrawal; this is an operational restriction, not a verified in-code historical context repair.
+
+Windows (existing isolated runner):
+
+    $git = (Get-Command git.exe).Source
+    node scripts/ai-brain-m2-1-host-acceptance.mjs 'F:\DsspSeekHarness' $git --growth
+
+Linux: Node 24.14.1+, exact installed @deepseek-ai/dsh@0.2.2-rc.5 absolute directory, explicit Git executable, disposable loopback-only network namespace (the script refuses a non-isolated namespace). Same command with Linux paths and --growth.
+
+Local synthetic store inspection and explicit idempotent UTC diary seal (existing S3 identity required):
+
+    node packages/character-core/bin/host-experience.mjs <isolated-character-dir> <workspace-id> inspect
+    node packages/character-core/bin/host-experience.mjs <isolated-character-dir> <workspace-id> seal-day <YYYY-MM-DD>
+
+No separate diary database, scheduler, model narrative or automatic system service. Output is existing projection; command source is not yet executed. Learned interest and latest relationship reflection are now eligible for budgeted context compilation with source-event dependencies. Full regression of this change required.
