@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { CharacterCore, FakeProvider, makeEvidence } from '../src/index.js';
 
@@ -23,7 +23,10 @@ if (!directory) {
     }),
   });
   const makeTurn = text => {
-    const session_id = randomUUID();
+    // Encode 128 random bits with a bijective letter alphabet. These synthetic
+    // opaque session IDs cannot accidentally contain a phone-number digit run.
+    const session_id = 'cli-' + randomBytes(16).toString('hex')
+      .replace(/[0-9a-f]/gu, digit => 'abcdefghijklmnop'[Number.parseInt(digit, 16)]);
     return { session_id, turn_seq: 2, reason: 'completed', scope: 'workspace', workspace_id: workspaceId,
       sensitivity: 'normal', domain: 'mixed', occurred_at: new Date().toISOString(), messages: [{
         session_id, event_seq: 1, speaker: 'user', host_source: 'human_interactive', text,
@@ -42,9 +45,14 @@ if (!directory) {
       if (input === '/state') console.log(JSON.stringify(await core.state(view), null, 2));
       else if (input.startsWith('/recall ')) console.log(JSON.stringify(await core.recall(input.slice(8), view), null, 2));
       else if (input.startsWith('/withdraw ')) {
-        const turn = makeTurn(input);
+        const target = /^\/withdraw (ev-[a-f0-9]{24})$/u.exec(input)?.[1];
+        if (!target) throw new Error('Invalid withdrawal event ID');
+        // The exact command verb is admitted human evidence. Its validated
+        // opaque target stays in the structured payload; the core verifies the
+        // target exists and the owner operation is valid for its scope.
+        const turn = makeTurn(input.slice(0, 9));
         const id = await core.appendOwnerEvent(turn, { type: 'amendment', source_kind: 'user_stated',
-          payload: { target_event_id: input.slice(10), op: 'retract', by: 'user', reason: 'Owner requested withdrawal', patch: null },
+          payload: { target_event_id: target, op: 'retract', by: 'user', reason: 'Owner requested withdrawal', patch: null },
           evidence: [makeEvidence(turn.messages[0])], facts: [], depends_on: [], derived_from: [], resolves: [] }, randomUUID());
         console.log(id);
       } else if (input.startsWith('/')) console.error('Unknown command');
