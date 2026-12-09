@@ -26,6 +26,34 @@ const sensitiveMeta = ['provider', 'model', 'prompt_version', 'calibration_versi
 const externallyTrusted = ['amendment', 'trait_consolidation', 'opinion_event'];
 const withScope = turn => ({ workspaceId: turn.workspace_id, routeView: 'local', domain: turn.domain, now: turn.occurred_at });
 const now = () => new Date().toISOString();
+const hostEvaluationTimeoutMs = 30_000;
+
+// Only trusted in-process fixture evaluators use this path. A fixture may
+// ignore cancellation; the abandoned promise must never publish its result.
+// This bounds asynchronous waits, not synchronous JS execution.
+async function extractHostFixture(provider, requests, signal, timeoutMs) {
+  signal?.throwIfAborted();
+  const controller = new AbortController();
+  let timer, onAbort;
+  const cancelled = new Promise((_, reject) => {
+    const stop = error => {
+      controller.abort(error);
+      reject(error);
+    };
+    onAbort = () => stop(signal.reason ?? new Error('host evaluation cancelled'));
+    signal?.addEventListener('abort', onAbort, { once: true });
+    timer = setTimeout(() => stop(new Error('host evaluation timed out')), timeoutMs);
+  });
+  try {
+    return await Promise.race([cancelled, Promise.resolve().then(() => {
+      controller.signal.throwIfAborted();
+      return provider.extract(requests, { signal: controller.signal });
+    })]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
 
 function validateProvider(provider) {
   requireThat(provider && ['fixture', 'loopback'].includes(provider.kind) && provider.meta &&
@@ -434,7 +462,8 @@ export class CharacterCore {
     return this.#drain(provider, hostKey, true);
   }
 
-  async #drain(provider, hostKey, reportStatus) {
+  async #drain(provider, hostKey, reportStatus, { signal, timeoutMs = hostEvaluationTimeoutMs } = {}) {
+    signal?.throwIfAborted();
     if (provider !== undefined) {
       validateProvider(provider);
       requireThat(typeof provider.extract === 'function', 'Provider.extract is required');
@@ -461,7 +490,10 @@ export class CharacterCore {
       }
       return selected;
     });
-    for (const task of tasks.filter(item => item.status === 'prepared')) await this.#commitExtracted(task.key);
+    for (const task of tasks.filter(item => item.status === 'prepared')) {
+      signal?.throwIfAborted();
+      await this.#commitExtracted(task.key);
+    }
     if (!provider) return reportStatus ? this.extractionStatus() : undefined;
     const pending = tasks.filter(item => item.status === 'pending' &&
       (item.turn.sensitivity === 'normal' || provider.kind === 'fixture'));
@@ -478,7 +510,9 @@ export class CharacterCore {
           const anchor = pendingByKey.get(item.key)?.anchorEventId;
           return anchor ? { ...item, anchor_event_id: anchor } : item;
         }));
-        const result = await provider.extract(requests);
+        const result = hostKey === null ? await provider.extract(requests)
+          : await extractHostFixture(provider, requests, signal, timeoutMs);
+        signal?.throwIfAborted();
         requireThat(Array.isArray(result) && result.length === batch.length &&
           new Set(result.map(output => output?.key)).size === result.length, 'invalid Provider batch response');
         const prepared = result.map(output => {
@@ -491,12 +525,16 @@ export class CharacterCore {
         });
         await this.#store.withStore(async (_cache, lock) => {
           const cursor = await this.#cursor();
+          signal?.throwIfAborted();
           for (const item of prepared) {
             if (cursor.turns[item.key]?.status === 'pending') cursor.turns[item.key] = item;
           }
           await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
         });
-        for (const item of prepared) await this.#commitExtracted(item.key);
+        for (const item of prepared) {
+          signal?.throwIfAborted();
+          await this.#commitExtracted(item.key);
+        }
       }
     }
     return reportStatus ? this.extractionStatus() : undefined;
@@ -504,7 +542,11 @@ export class CharacterCore {
 
   // Each host task is isolated so a failed fixture or invalid candidate does not
   // block later tasks. Failed pending/prepared tasks remain available for retry.
-  async drainHostEvaluations(provider) {
+  async drainHostEvaluations(provider, { signal, timeoutMs = hostEvaluationTimeoutMs } = {}) {
+    requireThat(signal === undefined || signal instanceof AbortSignal, 'invalid host evaluation signal');
+    requireThat(Number.isInteger(timeoutMs) && timeoutMs >= 1 && timeoutMs <= 120_000,
+      'invalid host evaluation timeout');
+    signal?.throwIfAborted();
     validateProvider(provider);
     requireThat(provider.kind === 'fixture' && typeof provider.extract === 'function',
       'host evaluation requires explicit fixture Provider');
@@ -531,9 +573,10 @@ export class CharacterCore {
     });
     let failed = invalidIntents;
     for (const hostKey of keys) {
+      if (signal?.aborted) break;
       // The caller needs one final aggregate status, not a complete list after
       // every task. All task-level commits still re-read and validate the cursor.
-      try { await this.#drain(provider, hostKey, false); }
+      try { await this.#drain(provider, hostKey, false, { signal, timeoutMs }); }
       catch { failed += 1; }
     }
     return { failed, tasks: await this.extractionStatus() };
