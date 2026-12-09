@@ -45,6 +45,7 @@ export async function runExperience(report = () => {}) {
         assistant: 'I would like to explore a different way to map the comet.'
       });
       input.turn_seq = 3 + i * 3;
+      input.messages.forEach((message, index) => { message.event_seq = 1 + i * 3 + index; });
       // Persist the episode first so dependent candidates reference its actual S3 ID.
       const [episode] = await extract(input, 'm22-episode@1', [
         candidate(input, 'episode', { title: topic + ' stage ' + (i+1),
@@ -56,13 +57,13 @@ export async function runExperience(report = () => {}) {
       assert.deepEqual(await extract(input, 'm22-episode@1', [], 'fixture-a'), [episode]);
       const emotions = [{ label: '开心', valence_tier: 2, arousal_tier: 2,
         cause_text: 'Synthetic shared mapping success', cause_kind: 'shared_experience' }];
-      if (i === 2) emotions.push({ label: '担心', valence_tier: -1, arousal_tier: 2,
+      if (i === 2) emotions.push({ label: '担心', valence_tier: -2, arousal_tier: 2,
         cause_text: 'Synthetic uncertainty in our mapping experiment', cause_kind: 'task' });
       const derived = { derived_from: [episode] };
       await extract(input, 'm22-appraise@1', [
         candidate(input, 'appraisal', { episode_id: episode, emotions,
           trait_evidences: [{ trait: 'openness', polarity: 1, magnitude_tier: 3,
-            reason: 'Synthetic example of exploring alternatives', self_quote_seq: 2 }] }, derived),
+            reason: 'Synthetic example of exploring alternatives', self_quote_seq: input.messages[1].event_seq }] }, derived),
         candidate(input, 'interest_event', { topic: 'comet atlas', action: i ? 'deepen' : 'spark',
           intensity_tier: 3, origin: 'shared' }, derived),
         candidate(input, 'relation_note', { op: 'note_update', note_text: 'I value our shared mapping experiment.' }, derived)
@@ -74,6 +75,8 @@ export async function runExperience(report = () => {}) {
       ], 'fixture-b');
       await core.writeDailyDiary(WORKSPACE, time.slice(0, 10));
     }
+    // Sealing is a real-clock journal write; evaluate after all markers exist.
+    view.now = new Date().toISOString();
     const formed = await core.state(view);
     assert.ok(formed.growth_candidates.some(item => item.trait === 'openness'));
     assert.deepEqual(formed.traits, initial.traits);
@@ -112,7 +115,7 @@ export async function runExperience(report = () => {}) {
       after240Hours: later.active_emotions, sameState: true });
     // Explicit trusted owner correction, not an automatic model permission.
     await control(core, 'm22-withdraw-latest', episodes[2], 'retract', null, {
-      workspaceId: WORKSPACE, time: at(0), session: 'owner-correction'
+      workspaceId: WORKSPACE, time: view.now, session: 'owner-correction'
     });
     const corrected = await core.state(view);
     assert.ok(!corrected.active_emotions.some(item => item.cause_event_id === episodes[2]));
