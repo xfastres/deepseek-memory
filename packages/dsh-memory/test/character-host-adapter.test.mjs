@@ -23,6 +23,7 @@ import {
 } from '../host/message-provenance.js';
 import { syncL1ToCharacter } from '../host/l1-character-sync.js';
 import { OutboundBoundaryError } from '../host/inference-guard.js';
+import { writeSettings } from '../host/settings.js';
 
 const ROOT_DIR = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const CHARACTER_CORE_MODULE = pathToFileURL(join(ROOT_DIR, 'packages/character-core/src/index.js')).href;
@@ -1362,4 +1363,182 @@ test('[Isolated test host][Real OS subprocess][Real HTTP receiver] Use Cases B &
   }
 
   await host2.disposeAll();
+});
+
+test('[Isolated test host][Fixture Provider] completed L0 turn queues anchored growth, survives retry and retracts dependencies', async t => {
+  const dir = await tempDir(t, 'm2-2-r2-');
+  const sink = await startLoopbackHttpSink(t);
+  const host = createIsolatedDshHost({ dataDir: dir, baseURL: sink.baseURL });
+  await host.settingsPromise;
+  applyMemory(host.makePluginCtx('dsh-memory', ['webServer', 'tools', 'systemPrompt', 'llm', 'sessionQuery']), { dataDir: dir });
+  let calls = 0;
+  let fail = true;
+  const provider = {
+    kind: 'fixture',
+    meta: { provider: 'synthetic', model: 'fixture', prompt_version: 'host-eval@1', calibration_version: null },
+    async extract(batch) {
+      calls += 1;
+      if (fail) throw new Error('synthetic provider failure');
+      return batch.map(({ key, turn, anchor_event_id }) => {
+        assert.ok(anchor_event_id);
+        const messages = turn.messages;
+        assert.ok(messages.some(message => message.speaker === 'assistant'));
+        const message = messages.find(item => item.speaker === 'user');
+        const span = message.spans[0];
+        const evidence = [makeEvidence({ ...message, text: span.text }, { start_offset: 0, end_offset: span.text.length })];
+        return { key, candidates: [{
+          type: 'appraisal', payload: { episode_id: anchor_event_id, emotions: [
+            { label: '开心', valence_tier: 2, arousal_tier: 2, cause_text: 'Synthetic shared Orion appraisal', cause_kind: 'shared_experience' },
+            { label: '担心', valence_tier: -2, arousal_tier: 2, cause_text: 'Synthetic observation uncertainty', cause_kind: 'task' },
+          ] },
+          source_kind: 'subjective', evidence, depends_on: [], derived_from: [], resolves: [], facts: [],
+        }, {
+          type: 'interest_event', payload: { topic: 'Orion', action: 'spark', intensity_tier: 2, origin: 'shared' },
+          source_kind: 'subjective', evidence, depends_on: [], derived_from: [], resolves: [], facts: [],
+        }, {
+          type: 'relation_note', payload: { op: 'note_update', note_text: 'We observed Orion together.' },
+          source_kind: 'subjective', evidence, depends_on: [], derived_from: [], resolves: [], facts: [],
+        }] };
+      });
+    },
+  };
+  const adapter = applyCharacterHost(host.makePluginCtx('dsh-character-host', characterInject), {
+    dataDir: dir, characterDir: join(dir, 'character-core'),
+    characterOptions: { bornName: 'Synthetic', bornAt: '2026-12-09T00:00:00.000Z' }, evaluationProvider: provider,
+  });
+  try {
+    const sessionId = 'sess-host-growth';
+    const events = makeCompletedTurnEvents({ userText: 'We observed Orion together', assistantText: 'I enjoyed the synthetic observation.' });
+    host.sessionStore.set(sessionId, { header: { id: sessionId, origin: 'web' }, inheritedEventCount: 0, events });
+    host.emitSync('session/created', { id: sessionId, header: { id: sessionId, origin: 'web' } });
+    host.emitSync('session/event', { id: sessionId }, events.at(-1));
+    await adapter.drainPendingWrites();
+    await adapter.drainEvaluation();
+    const core = adapter.getCore();
+    assert.ok(calls > 0);
+    assert.equal((await core.extractionStatus())[0].status, 'pending');
+    fail = false;
+    await adapter.drainEvaluation();
+    const tasks = await core.extractionStatus();
+    assert.equal(tasks.length, 1);
+    assert.equal(tasks[0].status, 'done');
+    assert.equal(tasks[0].event_ids.length, 3);
+    const view = { workspaceId: 'default', routeView: 'local', now: '2026-12-09T02:00:00.000Z' };
+    const episodes = await core.recall('Orion', view);
+    assert.equal(episodes.length, 1);
+    const before = await core.exportDossier(view);
+    assert.match(JSON.stringify(before.state), /Orion/);
+    assert.ok(before.state.active_emotions.some(item => item.label === '开心'));
+    assert.ok(before.state.active_emotions.some(item => item.label === '担心'));
+    assert.equal(before.state.relationship.narrative.length, 1);
+    assert.equal(before.state.interests.find(item => item.topic === 'Orion').count, 1);
+    const later = await core.state({ ...view, now: '2026-12-19T02:00:00.000Z' });
+    assert.ok(later.active_emotions.length < before.state.active_emotions.length);
+    // Use the real receiver and the same adapter dispatch path, not a direct core chat.
+    async function sendFromFreshSession(id) {
+      const signal = new AbortController().signal;
+      const agent = { id, turn: 1 };
+      const modelSelection = { provider: host.providerId, model: 'loopback-model' };
+      await host.runAsyncWaterfall('agent/pre-step', { agent, turn: 1, step: 1, signal, modelSelection,
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'What do you remember?' }], source: { kind: 'user', rpcId: 'rpc-next' } }] });
+      const context = host.contexts.get(CHARACTER_CONTEXT_NAME).text({ agent, scope: agent, signal, modelSelection });
+      assert.match(context, /<character_state_note/);
+      const prep = await host.llm.prepareCall({ ...modelSelection, sessionId: id });
+      for await (const _ of prep.stream({ ...modelSelection, sessionId: id, signal, messages: [{ role: 'user', content: context }] })) {}
+      return JSON.parse(sink.received.at(-1).body);
+    }
+    const wireBefore = await sendFromFreshSession('sess-growth-next-before');
+    assert.match(JSON.stringify(wireBefore.messages), /Synthetic shared Orion appraisal|Synthetic observation uncertainty/);
+    const built = buildCharacterTurnFromL0({ session: { id: sessionId, origin: 'web' }, events, turnNumber: 1, workspaceId: 'default' });
+    const change = structuredClone(built.turn);
+    change.occurred_at = view.now;
+    await core.appendOwnerEvent(change, {
+      type: 'amendment', payload: { target_event_id: episodes[0].id, op: 'retract', by: 'user', reason: 'Synthetic withdrawal', patch: null },
+      source_kind: 'user_stated', evidence: [makeEvidence(change.messages[0])], depends_on: [], derived_from: [], resolves: [], facts: [],
+    }, 'synthetic-host-withdrawal');
+    assert.equal((await core.recall('Orion', view)).length, 0);
+    assert.doesNotMatch(JSON.stringify((await core.exportDossier(view)).state), /Orion/);
+    assert.equal((await core.state(view)).active_emotions.length, 0);
+    const wireAfter = await sendFromFreshSession('sess-growth-next-after');
+    assert.doesNotMatch(JSON.stringify(wireAfter.messages), /Synthetic shared Orion appraisal|Synthetic observation uncertainty/);
+    const previousCalls = calls;
+    await adapter.drainEvaluation();
+    assert.equal(calls, previousCalls);
+    assert.deepEqual(await core.extractionStatus(), tasks);
+  } finally {
+    await host.disposeAll();
+  }
+});
+
+test('[Isolated test host] the existing automatic memory setting pauses S3 capture without reading completed turns', { timeout: 10_000 }, async t => {
+  const dir = await tempDir(t, 'm2-memory-off-');
+  const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const bornAt = day + 'T00:00:00.000Z';
+  const fixtureOffset = Date.parse(bornAt) - Date.parse('2026-12-09T00:00:00.000Z');
+  const charDir = join(dir, 'character-core');
+  const host = createIsolatedDshHost({ dataDir: dir, baseURL: 'http://127.0.0.1:9/v1' });
+  await host.settingsPromise;
+  const applySettings = enabled => writeSettings(dir, { enabled, inferencePolicy: 'local-only', autoAccept: false });
+  await applySettings(false);
+  applyMemory(host.makePluginCtx('dsh-memory', ['webServer', 'tools', 'systemPrompt', 'llm', 'sessionQuery']), { dataDir: dir });
+  const adapter = applyCharacterHost(host.makePluginCtx('dsh-character-host', characterInject), {
+    dataDir: dir, characterDir: charDir,
+    characterOptions: { bornName: 'Synthetic', bornAt },
+  });
+  let resume = () => {};
+  try {
+    const query = host.services.get('sessionQuery');
+    const realRead = query.readSession;
+    let reads = 0, pauseRead = null;
+    query.readSession = async id => {
+      reads++;
+      if (pauseRead) await pauseRead;
+      return realRead(id);
+    };
+    const complete = (sessionId, userText) => {
+      const events = makeCompletedTurnEvents({ userText }).map(event => ({ ...event, time: event.time + fixtureOffset }));
+      host.sessionStore.set(sessionId, { header: { id: sessionId, origin: 'web' }, inheritedEventCount: 0, events });
+      host.emitSync('session/created', { id: sessionId, header: { id: sessionId, origin: 'web' } });
+      host.emitSync('session/event', { id: sessionId }, events.at(-1));
+    };
+
+    complete('sess-paused', 'Synthetic claim about a paper lighthouse');
+    await adapter.drainPendingWrites();
+    assert.equal(reads, 0);
+    assert.equal(adapter.getCore(), null);
+    assert.deepEqual(await adapter.recordCompletedTurn('sess-paused', 1),
+      { recorded: false, reason: 'memory-disabled' });
+    assert.equal(reads, 0);
+
+    // A positive branch proves the setting is a pause, not a disabled adapter.
+    await applySettings(true);
+    complete('sess-enabled', 'Synthetic claim about a paper sailboat');
+    await adapter.drainPendingWrites();
+    const core = adapter.getCore();
+    const view = { workspaceId: 'default', routeView: 'local', now: new Date().toISOString() };
+    assert.equal((await core.recall('sailboat', view)).length, 1);
+
+    // If the user changes the setting during an ordinary L0 read, the
+    // completed read itself is not admission to capture a new S3 record.
+    await applySettings(true);
+    pauseRead = new Promise(resolve => { resume = resolve; });
+    let readStarted;
+    const started = new Promise(resolve => { readStarted = resolve; });
+    const instrumentedRead = query.readSession;
+    query.readSession = id => {
+      readStarted();
+      return instrumentedRead(id);
+    };
+    complete('sess-paused-during-read', 'Synthetic claim about a paper sundial');
+    await started;
+    await applySettings(false);
+    resume();
+    await adapter.drainPendingWrites();
+    assert.equal((await core.recall('sundial', view)).length, 0);
+    assert.equal((await core.recall('lighthouse', view)).length, 0);
+    assert.equal((await core.readVisibleDiaries(view)).flatMap(item => item.recorded_experiences).length, 1);
+  } finally {
+    resume();
+    await host.disposeAll();
+  }
 });

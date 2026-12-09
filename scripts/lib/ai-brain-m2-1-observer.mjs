@@ -6,6 +6,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CharacterCore, makeEvidence } from '../../packages/character-core/src/index.js';
+import { markerMessages } from './ai-brain-m2-2-r2-markers.mjs';
 
 export const inject = ['llm', 'sessions', 'sessionController', 'systemPrompt'];
 
@@ -58,7 +59,15 @@ async function waitForEpisode(characterDir, needle, timeoutMs = 4000) {
         routeView: 'local',
         now: new Date().toISOString(),
       });
-      if (hits.length > 0) return { identity: state, episode: hits[0] };
+      if (hits.length > 0) {
+        if (process.env.DSH_M2_2_R2_GROWTH !== '1') return { identity: state, episode: hits[0] };
+        const projected = await core.state({ workspaceId: 'ws-' + process.env.DSH_M2_1_WS_HASH,
+          routeView: 'local', now: new Date().toISOString() });
+        const marker = needle === 'aurora' ? 'R2 AFFECT AURORA' : 'R2 AFFECT CEDAR';
+        const appraised = projected.active_emotions.some(item =>
+          item.cause_event_id === hits[0].id && item.cause.includes(marker));
+        if (appraised) return { identity: state, episode: hits[0], appraised };
+      }
     } finally {
       await core.close();
     }
@@ -115,6 +124,10 @@ export function apply(ctx) {
   let armedRetract = null;
 
   ctx.on('llm/stream', (options, next) => {
+    if (process.env.DSH_M2_2_R2_GROWTH === '1') {
+      evidence('r2-message-provenance', { sessionId: options?.sessionId ?? null,
+        messages: markerMessages(options?.messages ?? []) });
+    }
     if (!armedRetract || options?.sessionId !== armedRetract.sessionId) {
       return next();
     }
@@ -191,6 +204,7 @@ async function runBoot1(ctx, armRetract) {
   evidence('boot1-s3-after-turn-1', {
     characterId: aurora?.identity?.character_id ?? null,
     episodeId: aurora?.episode?.id ?? null,
+    ...(process.env.DSH_M2_2_R2_GROWTH === '1' ? { appraised: aurora?.appraised === true } : {}),
   });
 
   // Turn 2: Record durable experience #2 (cedar lantern — survives into Boot 2 cold restart)
@@ -205,6 +219,7 @@ async function runBoot1(ctx, armRetract) {
   const lantern = await waitForEpisode(characterDir, 'cedar');
   evidence('boot1-s3-after-turn-2', {
     episodeId: lantern?.episode?.id ?? null,
+    ...(process.env.DSH_M2_2_R2_GROWTH === '1' ? { appraised: lantern?.appraised === true } : {}),
   });
 
   // Turn 3 (Use Case C INSIDE real DSH RC.5): Prompt compiles aurora borealis via "northern lake",

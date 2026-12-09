@@ -127,6 +127,7 @@ export function createCharacterHostAdapter({
   securityContext,
   characterDir,
   characterOptions = {},
+  evaluationProvider = null,
   l1SyncSource = null,
   ledgerRoot = null,
   gitCommand,
@@ -137,6 +138,12 @@ export function createCharacterHostAdapter({
 } = {}) {
   if (!ctx) throw new Error('DSH plugin context is required');
   if (!securityContext?.inferenceGuard) throw new Error('dshMemorySecurity context is required');
+  // Trusted programmatic fixture injection only. No real model, endpoint or
+  // automatic outbound inference is configured through this adapter.
+  if (evaluationProvider !== null && (evaluationProvider.kind !== 'fixture' ||
+      typeof evaluationProvider.extract !== 'function')) {
+    throw new Error('host evaluation requires explicit fixture Provider');
+  }
 
   const {
     inferenceGuard,
@@ -166,6 +173,8 @@ export function createCharacterHostAdapter({
   const dispatchedBySignal = new WeakMap();
   const dispatchedBySession = new Map();
   const pendingWrites = new Set();
+  let evaluationTail = Promise.resolve();
+  const evaluationAbort = new AbortController();
   const disposers = [];
 
   const emit = (kind, fields = {}) => {
@@ -198,6 +207,7 @@ export function createCharacterHostAdapter({
         await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
         core = opened;
         emit('character:opened', { characterId: identity.character_id, bornName: identity.born_name });
+        scheduleEvaluation(opened);
         return opened;
       })().finally(() => { opening = null; });
     }
@@ -332,10 +342,20 @@ export function createCharacterHostAdapter({
     return null;
   }
 
+  function captureEnabled() {
+    try {
+      return !closed && getSettings()?.enabled === true;
+    } catch {
+      return false;
+    }
+  }
+
   async function recordCompletedTurn(sessionId, turnNumber, { sensitivity = 'normal', domain = 'mixed' } = {}) {
     if (closed || typeof sessionId !== 'string' || !POSITIVE_INT(turnNumber)) {
       return { recorded: false, reason: 'adapter-closed-or-invalid-turn' };
     }
+    const pause = { recorded: false, reason: 'memory-disabled' };
+    if (!captureEnabled()) return pause;
     const sessionMeta = sessions.get(sessionId);
     if (sessionMeta?.origin === 'subagent') {
       emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'subagent-session' });
@@ -345,12 +365,16 @@ export function createCharacterHostAdapter({
       return { recorded: false, reason: 'already-recorded' };
     }
 
-    const openedCore = await ensureOpen();
+    // The settings may change during an L0 read. Do not open S3 or capture a
+    // new event just because a read started while collection was enabled.
     const snapshot = await loadL0Snapshot(sessionId);
+    if (!captureEnabled()) return pause;
     if (!snapshot) {
       emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'l0-snapshot-unavailable' });
       return { recorded: false, reason: 'l0-snapshot-unavailable' };
     }
+    const openedCore = await ensureOpen();
+    if (!captureEnabled()) return pause;
 
     const built = buildCharacterTurnFromL0({
       session: snapshot.session,
@@ -378,6 +402,17 @@ export function createCharacterHostAdapter({
     const title = sliceCodePoints(primary.message.text, 100);
     const summary = sliceCodePoints(primary.message.text, 240);
     const idempotencyKey = makeTurnIdempotencyKey(sessionId, turnNumber, primary.eventSeq);
+    const shouldEvaluate = evaluationProvider && built.turn.sensitivity === 'normal';
+    let evaluationQueued = false;
+    if (shouldEvaluate) {
+      try {
+        await openedCore.queueCompleted(built.turn, 'host-eval@1', { anchorOwnerKey: idempotencyKey });
+        evaluationQueued = true;
+      } catch {
+        emit('character:evaluation-queue-error', { sessionId, turn: turnNumber });
+      }
+    }
+    if (!captureEnabled()) return pause;
     const eventId = await openedCore.appendOwnerEvent(
       built.turn,
       {
@@ -398,10 +433,12 @@ export function createCharacterHostAdapter({
       idempotencyKey,
     );
 
+    if (evaluationQueued) scheduleEvaluation(openedCore);
+
     // Diary markers are local-only and never authorize autonomous activity.
     // Keep the durable episode outcome separate from diary write failures.
     const day = built.turn.occurred_at.slice(0, 10);
-    if (built.turn.sensitivity !== 'private' && day <= new Date().toISOString().slice(0, 10)) {
+    if (captureEnabled() && built.turn.sensitivity !== 'private' && day <= new Date().toISOString().slice(0, 10)) {
       try {
         const diary = await openedCore.writeDailyDiary(built.turn.workspace_id, day);
         emit('character:diary-sealed', { sessionId, turn: turnNumber, day, sealed: diary.sealed });
@@ -412,7 +449,9 @@ export function createCharacterHostAdapter({
           error: redactSecrets(String(error?.message ?? error)) });
       }
     }
-    if (sessionMeta) sessionMeta.recordedTurns.add(turnNumber);
+    // A queue persistence failure does not erase the base episode or its diary;
+    // do not mark the turn as handled in memory, so a repeated event can retry.
+    if (sessionMeta && (!shouldEvaluate || evaluationQueued)) sessionMeta.recordedTurns.add(turnNumber);
     emit('character:turn-recorded', {
       sessionId,
       turn: turnNumber,
@@ -427,7 +466,22 @@ export function createCharacterHostAdapter({
       sessionId,
       turn: turnNumber,
       workspaceId: built.turn.workspace_id,
+      ...(shouldEvaluate ? { evaluationQueued } : {}),
     };
+  }
+
+  function scheduleEvaluation(openedCore) {
+    if (!evaluationProvider || !captureEnabled()) return evaluationTail;
+    evaluationTail = evaluationTail.then(async () => {
+      if (!captureEnabled()) return;
+      try {
+        const result = await openedCore.drainHostEvaluations(evaluationProvider, { signal: evaluationAbort.signal });
+        emit('character:evaluation-drained', { failed: result.failed, taskCount: result.tasks.length });
+      } catch {
+        emit('character:evaluation-drain-error');
+      }
+    });
+    return evaluationTail;
   }
 
   function scheduleWrite(promiseFactory) {
@@ -763,7 +817,7 @@ export function createCharacterHostAdapter({
           });
           return;
         }
-        if (sessionId && POSITIVE_INT(turnNumber)) {
+        if (sessionId && POSITIVE_INT(turnNumber) && captureEnabled()) {
           scheduleWrite(() => recordCompletedTurn(sessionId, turnNumber));
         }
       }));
@@ -774,6 +828,7 @@ export function createCharacterHostAdapter({
     if (disposed) return;
     closed = true;
     disposed = true;
+    evaluationAbort.abort(new Error('character host closing'));
     for (const off of disposers.splice(0).reverse()) {
       try { off(); } catch {}
     }
@@ -782,6 +837,7 @@ export function createCharacterHostAdapter({
     if (opening) {
       try { await opening; } catch {}
     }
+    await evaluationTail;
     if (core) {
       try {
         await core.checkpoint({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() });
@@ -801,6 +857,7 @@ export function createCharacterHostAdapter({
     syncL1,
     recordCompletedTurn,
     drainPendingWrites: () => Promise.allSettled([...pendingWrites]),
+    drainEvaluation: async () => scheduleEvaluation(await ensureOpen()),
     getCore: () => core,
     status: () => ({
       closed,
