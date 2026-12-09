@@ -24,6 +24,12 @@ const heads = cache => ({ journal_seq: cache.events.length,
   journal_head_hash: cache.events.at(-1)?.hash ?? cache.root.birth_hash });
 const sensitiveMeta = ['provider', 'model', 'prompt_version', 'calibration_version'];
 const externallyTrusted = ['amendment', 'trait_consolidation', 'opinion_event'];
+const localOwnerView = workspaceId => ({ workspaceId, routeView: 'local', domain: 'companion' });
+const isLocalOwnerEpisode = (row, workspaceId) => row && row.scope === 'workspace' &&
+  row.workspace_id === workspaceId && row.sensitivity === 'local_only' &&
+  row.appraiser_meta.provider === hostMeta.provider &&
+  (row.type === 'episode' && row.source_kind === 'user_stated' ||
+    row.type === 'correction_episode' && row.source_kind === 'user_corrected');
 const withScope = turn => ({ workspaceId: turn.workspace_id, routeView: 'local', domain: turn.domain, now: turn.occurred_at });
 const now = () => new Date().toISOString();
 
@@ -67,11 +73,21 @@ export class CharacterCore {
   }
 
   // The caller is a trusted owner adapter. Provider output uses a separate entry point.
-  async appendOwnerEvent(turnInput, candidateInput, idempotencyKey, { authorizeGlobalExperience = false } = {}) {
+  async appendOwnerEvent(turnInput, candidateInput, idempotencyKey,
+    { authorizeGlobalExperience = false, requireVisibleLocalEpisode } = {}) {
     const turn = validateTurn(turnInput);
     requireThat(identifier(idempotencyKey), 'invalid idempotency key');
     const candidate = validateCandidate(candidateInput, turn, { owner: true, authorizeGlobalExperience });
     return this.#store.withStore(async (cache, lock) => {
+      if (requireVisibleLocalEpisode !== undefined) {
+        requireThat(identifier(requireVisibleLocalEpisode) && turn.scope === 'workspace' &&
+          turn.sensitivity === 'local_only', 'invalid local episode precondition');
+        // The menu selection may have gone stale in another process. Check under
+        // the existing append lock so a rejected follow-up never becomes a write.
+        const result = project(cache.root, cache.events, await this.#l1(), localOwnerView(turn.workspace_id));
+        requireThat(isLocalOwnerEpisode(result.episodes.get(requireVisibleLocalEpisode), turn.workspace_id),
+          'selected local episode unavailable');
+      }
       const [id] = await this.#append(cache, lock, turn, [candidate], ['owner:' + idempotencyKey], hostMeta);
       return id;
     });
@@ -302,6 +318,22 @@ export class CharacterCore {
       await release();
       throw error;
     }
+  }
+
+  // Trusted local owner UI. Read from the same visibility projection as recall;
+  // never return superseded, withdrawn, provider-generated or other workspace rows.
+  async readLocalOwnerEpisodes(workspaceId) {
+    requireThat(identifier(workspaceId), 'invalid local episode workspace');
+    return this.#project(localOwnerView(workspaceId), ({ usable }) =>
+      usable.filter(row => isLocalOwnerEpisode(row, workspaceId)).map(row => {
+        const corrected = row.type === 'correction_episode';
+        const proof = row.evidence.filter(ref => ref.speaker === 'user')
+          .map(ref => ({ quote: ref.quote, session_id: ref.session_id }));
+        return { id: row.event_id, corrected, occurred_at: row.occurred_at,
+          title: corrected ? null : row.payload.title,
+          text: corrected ? row.payload.corrected_understanding : row.payload.summary,
+          previous: corrected ? row.payload.target_event_id : row.derived_from[0] ?? null, proof };
+      }));
   }
 
   async recall(query, options = {}) {
