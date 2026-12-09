@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: [Unit] message provenance strictly admits only verified interactive user messages and rejects all non-human/unverified sources
+ok 1 - [Unit] message provenance strictly admits only verified interactive user messages and rejects all non-human/unverified sources
+  ---
+  duration_ms: 5.363756
+  type: 'test'
+  ...
+# Subtest: [Isolated test host] L0 completed turns preserve exact event_seq and quote_sha256 without fabricating evidence or exposing write tools
+ok 2 - [Isolated test host] L0 completed turns preserve exact event_seq and quote_sha256 without fabricating evidence or exposing write tools
+  ---
+  duration_ms: 51.239753
+  type: 'test'
+  ...
+# Subtest: [Isolated test host] L1 Git sync handles ADD, UPDATE, SUPERSEDE, MERGE, RETRACT, PRIVATIZE, UNDO, and unverifiable fail-closed states
+ok 3 - [Isolated test host] L1 Git sync handles ADD, UPDATE, SUPERSEDE, MERGE, RETRACT, PRIVATIZE, UNDO, and unverifiable fail-closed states
+  ---
+  duration_ms: 1081.798689
+  type: 'test'
+  ...
+# Subtest: [Isolated test host] Cordis DI blocks uninjected/root/post-dispose access, enforces budget/epistemic labels, and propagates retraction to diary summaries
+ok 4 - [Isolated test host] Cordis DI blocks uninjected/root/post-dispose access, enforces budget/epistemic labels, and propagates retraction to diary summaries
+  ---
+  duration_ms: 122.170922
+  type: 'test'
+  ...
+# Subtest: [Isolated test host][Real HTTP receiver] final outbound guard enforces route binding across PiAiAdapter, DeepSeekAdapter, unknown adapters, bypasses, and mid-flight route switches
+ok 5 - [Isolated test host][Real HTTP receiver] final outbound guard enforces route binding across PiAiAdapter, DeepSeekAdapter, unknown adapters, bypasses, and mid-flight route switches
+  ---
+  duration_ms: 55.207779
+  type: 'test'
+  ...
+# Subtest: [Isolated test host][Real HTTP receiver] Use Cases A & C prove compile -> withdrawal -> final guard -> outbound:retracted-before-send -> 0 HTTP requests (S3 and L1)
+ok 6 - [Isolated test host][Real HTTP receiver] Use Cases A & C prove compile -> withdrawal -> final guard -> outbound:retracted-before-send -> 0 HTTP requests (S3 and L1)
+  ---
+  duration_ms: 325.213235
+  type: 'test'
+  ...
+# Subtest: [Isolated test host][Real OS subprocess][Real HTTP receiver] Use Cases B & D verify cross-process retraction, concurrent writers, session dispose, abort, cold restart, and races
+ok 7 - [Isolated test host][Real OS subprocess][Real HTTP receiver] Use Cases B & D verify cross-process retraction, concurrent writers, session dispose, abort, cold restart, and races
+  ---
+  duration_ms: 410.579021
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2187.186942

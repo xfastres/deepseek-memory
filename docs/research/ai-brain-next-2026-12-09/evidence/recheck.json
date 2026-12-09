@@ -1,0 +1,143 @@
+{
+  "source": "09c5472a9ccadf11c203a9725565f1979730ef8a",
+  "verifiedSourceBlobs": 18,
+  "node": "v24.22.3",
+  "platform": "linux/x64",
+  "timeUTC": "2026-12-09T11:53:19.573Z",
+  "mechanism": "repository synthetic CLI / FakeProvider; real filesystem; new OS processes; no actual model or host",
+  "commands": [
+    {
+      "pid": 14,
+      "exit": 0
+    },
+    {
+      "pid": 26,
+      "exit": 0
+    },
+    {
+      "pid": 38,
+      "exit": 0
+    },
+    {
+      "pid": 50,
+      "exit": 0
+    },
+    {
+      "pid": 62,
+      "exit": 0
+    },
+    {
+      "pid": 74,
+      "exit": 0
+    },
+    {
+      "pid": 86,
+      "exit": 0
+    },
+    {
+      "pid": 98,
+      "exit": 0
+    }
+  ],
+  "rows": {
+    "treatment": {
+      "seed": "我们把蓝瓷铃挂到了窗边，约定给它取名铜梨七号。",
+      "seedReply": "Synthetic reply. Use /recall to see indexed experiences.",
+      "identity": "ch-19f5b0ea0eaab654",
+      "queries": {
+        "identicalCue": {
+          "query": "蓝瓷铃",
+          "hits": 1,
+          "recalledMarker": true,
+          "compiledMarker": true,
+          "evidenceInPrompt": 1,
+          "matchedSummaries": [
+            "我们把蓝瓷铃挂到了窗边，约定给它取名铜梨七号。"
+          ]
+        },
+        "sharedParaphrase": {
+          "query": "之前那个会响的小玩意叫什么？",
+          "hits": 0,
+          "recalledMarker": false,
+          "compiledMarker": false,
+          "evidenceInPrompt": 0,
+          "matchedSummaries": []
+        },
+        "generic": {
+          "query": "我们上次一起做了什么？",
+          "hits": 1,
+          "recalledMarker": true,
+          "compiledMarker": true,
+          "evidenceInPrompt": 1,
+          "matchedSummaries": [
+            "我们把蓝瓷铃挂到了窗边，约定给它取名铜梨七号。"
+          ]
+        },
+        "neutral": {
+          "query": "今天午餐吃什么？",
+          "hits": 0,
+          "recalledMarker": false,
+          "compiledMarker": false,
+          "evidenceInPrompt": 0,
+          "matchedSummaries": []
+        }
+      },
+      "activeEmotions": 0,
+      "interests": 2,
+      "relationshipNotes": 0,
+      "identityStableAcrossProcesses": true,
+      "reply": "Synthetic reply. Use /recall to see indexed experiences."
+    },
+    "control": {
+      "seed": "我们把绿纸船放到了橱柜，约定给它取名石杏三号。",
+      "seedReply": "Synthetic reply. Use /recall to see indexed experiences.",
+      "identity": "ch-b54249777cf4610b",
+      "queries": {
+        "identicalCue": {
+          "query": "蓝瓷铃",
+          "hits": 0,
+          "recalledMarker": false,
+          "compiledMarker": false,
+          "evidenceInPrompt": 0,
+          "matchedSummaries": []
+        },
+        "sharedParaphrase": {
+          "query": "之前那个会响的小玩意叫什么？",
+          "hits": 0,
+          "recalledMarker": false,
+          "compiledMarker": false,
+          "evidenceInPrompt": 0,
+          "matchedSummaries": []
+        },
+        "generic": {
+          "query": "我们上次一起做了什么？",
+          "hits": 1,
+          "recalledMarker": false,
+          "compiledMarker": false,
+          "evidenceInPrompt": 1,
+          "matchedSummaries": [
+            "我们把绿纸船放到了橱柜，约定给它取名石杏三号。"
+          ]
+        },
+        "neutral": {
+          "query": "今天午餐吃什么？",
+          "hits": 0,
+          "recalledMarker": false,
+          "compiledMarker": false,
+          "evidenceInPrompt": 0,
+          "matchedSummaries": []
+        }
+      },
+      "activeEmotions": 0,
+      "interests": 2,
+      "relationshipNotes": 0,
+      "identityStableAcrossProcesses": true,
+      "reply": "Synthetic reply. Use /recall to see indexed experiences."
+    }
+  },
+  "comparison": {
+    "sameFixedReply": true,
+    "markerInTreatmentReply": false,
+    "markerInControlReply": false
+  }
+}

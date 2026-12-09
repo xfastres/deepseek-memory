@@ -1,0 +1,66 @@
+{
+  "runtime": "v24.22.3",
+  "platform": "linux",
+  "arch": "x64",
+  "case": "warm local store, one known workspace, immutable during sample; both paths use real local store, locks and projections",
+  "not_measured": "DSH full request/model generation, concurrent write latency, production auth/traffic",
+  "reports": [
+    {
+      "events": 100,
+      "iterations_each": 32,
+      "serial": {
+        "p50_ms": 2.6422,
+        "p95_ms": 4.5112,
+        "p99_ms": 5.2004
+      },
+      "single_snapshot": {
+        "p50_ms": 1.5517,
+        "p95_ms": 2.1846,
+        "p99_ms": 2.2691
+      },
+      "p95_ratio": 2.07,
+      "outputs_deep_equal": true,
+      "compiled_context_estimated_tokens": 297,
+      "diary_days": 1,
+      "network_requests": 0
+    },
+    {
+      "events": 1000,
+      "iterations_each": 32,
+      "serial": {
+        "p50_ms": 8.2307,
+        "p95_ms": 9.229,
+        "p99_ms": 9.2791
+      },
+      "single_snapshot": {
+        "p50_ms": 5.8448,
+        "p95_ms": 7.6256,
+        "p99_ms": 9.1132
+      },
+      "p95_ratio": 1.21,
+      "outputs_deep_equal": true,
+      "compiled_context_estimated_tokens": 297,
+      "diary_days": 1,
+      "network_requests": 0
+    },
+    {
+      "events": 5000,
+      "iterations_each": 32,
+      "serial": {
+        "p50_ms": 33.6791,
+        "p95_ms": 43.3733,
+        "p99_ms": 51.0722
+      },
+      "single_snapshot": {
+        "p50_ms": 30.0131,
+        "p95_ms": 34.7528,
+        "p99_ms": 35.8019
+      },
+      "p95_ratio": 1.25,
+      "outputs_deep_equal": true,
+      "compiled_context_estimated_tokens": 299,
+      "diary_days": 1,
+      "network_requests": 0
+    }
+  ]
+}

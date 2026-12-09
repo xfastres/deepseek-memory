@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Brain · 成长有据</title>
+<style>
+:root{color-scheme:dark;--ink:#f2efe4;--muted:#bbccc5;--green:#a6e4c5;--gold:#f5cd8f;--bg:#15221f;--edge:#3a5650;--tile:#202e29}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 89% 0%,#33594d 0%,transparent 48%),var(--bg);font:16px/1.62 system-ui,sans-serif}main{width:min(1100px,100%);padding:1.4rem;margin:auto}h1,h2,h3{line-height:1.2;margin:.45em 0}h1{font-size:clamp(2.5rem,7vw,5.1rem);letter-spacing:-.055em}h2{font-size:clamp(1.5rem,3vw,2.2rem)}a{color:var(--green);overflow-wrap:anywhere}code{color:var(--green);overflow-wrap:anywhere}.hero{padding:3rem 0 2rem;display:grid;grid-template-columns:1.5fr 1fr;gap:1rem;align-items:center}.eyebrow{letter-spacing:.14em;font-size:.8rem;color:var(--gold);font-weight:750}.lede{max-width:42rem;color:var(--muted);font-size:1.1rem}.orbit{height:14rem;display:grid;place-items:center;position:relative}.orbit::before,.orbit::after{content:"";border:1px solid #7db39c80;border-radius:50%;width:14rem;height:14rem;position:absolute}.orbit::after{width:10rem;height:10rem;border-style:dashed}.core{width:5.4rem;height:5.4rem;display:grid;place-items:center;border-radius:50%;background:#b7e8ca;color:#15362a;font-weight:800;box-shadow:0 0 36px #89d4ad50}.card{padding:1.35rem;border:1px solid var(--edge);background:var(--tile);border-radius:18px;margin:1rem 0}.muted{color:var(--muted)}.label{display:inline-block;padding:.13rem .65rem;border-radius:40px;background:#334e3d;color:var(--green);font-size:.85rem;margin-right:.45rem}.warn{background:#533b26;color:#ffe0a5}.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:1rem}.choices{display:flex;flex-wrap:wrap;gap:.45rem;margin:.9rem 0}button{font:inherit;color:var(--ink);background:#253d34;border:1px solid #628477;border-radius:8px;padding:.5rem .7rem;min-height:44px;cursor:pointer}button[aria-pressed=true]{color:#152e24;background:#a6e4c5;border-color:#a6e4c5}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}.output{min-height:11rem;padding:.95rem;background:#152420;border-radius:10px}.quote{font-size:1.24rem;color:#f4f8ef}.flow{display:flex;flex-wrap:wrap;gap:.6rem;padding:0;list-style:none}.flow li{flex:1 1 10rem;padding:.8rem;background:#152420;border-left:4px solid #6aab8b;border-radius:7px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.8rem}.task{padding:.85rem;background:#182a24;border-radius:10px}.task strong{color:var(--gold)}summary{cursor:pointer;font-weight:700}footer{margin:2rem 0;color:var(--muted);font-size:.88rem}.compact{margin:.4rem 0}
+@media(max-width:640px){main{padding:.85rem}.hero{grid-template-columns:1fr;padding:1.4rem 0 .5rem}.orbit{display:none}.grid{grid-template-columns:1fr}.card{padding:1rem}}
+</style></head>
+<body><main>
+<header class="hero"><div><div class="eyebrow">AI BRAIN / 产品审查 · 2026-12</div><h1>成长有据</h1><p class="lede">关掉对话、换个模型，回来还是同一个伙伴。它的变化能追溯到经历，但不会把每次对话都变成翻档案。</p><p><span class="label">离线</span><span class="label warn">交互模拟，非已上线功能</span></p></div><div class="orbit" aria-hidden="true"><div class="core">同一个角色</div></div></header>
+<section class="card" aria-labelledby="play"><div class="eyebrow">01 / 体验同一道问题</div><h2 id="play">“上次那件事，你现在怎么看？”</h2>
+<p class="muted">这里没有模型。按钮切换合成历史、输出方式和场景；右侧解释每个变化来自哪里。文字是脚本模拟，不计入产品验收。</p>
+<div class="choices" aria-label="选择共同经历"><button data-set="history" data-value="repair" aria-pressed="true">共同修好了钟</button><button data-set="history" data-value="pending" aria-pressed="false">修理没有完成</button><button data-set="history" data-value="withdrawn" aria-pressed="false">创造者撤回记录</button></div>
+<div class="choices" aria-label="选择表现方式"><button data-set="variant" data-value="generic" aria-pressed="false">A · 固定人设对照</button><button data-set="variant" data-value="context" aria-pressed="true">B · 有可见经历</button><button data-set="switch" data-value="alternate" aria-pressed="false">模拟换模型</button></div>
+<div class="grid"><article class="output" aria-live="polite"><span class="label">脚本回复</span><p id="quote" class="quote"></p></article>
+<article class="output"><span class="label">为什么这样说</span><p class="compact"><strong>身份：</strong>角色 #01（切换不会改）</p><p class="compact"><strong>可见事实：</strong><span id="fact"></span></p><p class="compact"><strong>模拟情绪：</strong><span id="affect"></span></p><p class="compact"><strong>执行回执：</strong>无；不补写故事。</p></article></div>
+<details><summary>为什么要放一个「固定人设」对照？</summary><p>如果换了不同经历，回复却同样热情、同样泛泛地说“很开心”，那是在维持口吻，不是在延续共同生活。撤回后允许自然地承认没有可核实细节，不用更自信地编一个。</p></details>
+</section>
+<section class="card"><div class="eyebrow">02 / 当前证据与取舍</div><h2>合并、实测、产品体验是三件事</h2><div id="evidence" class="cards"></div><noscript>核心证据见附带研究报告；交互区需启用本地 JavaScript。</noscript></section>
+<section class="card"><div class="eyebrow">03 / 因果链</div><h2>从发生的事，到用户看到的变化</h2><ol id="architecture" class="flow"></ol><p id="decision"></p><p class="muted">图示是推荐设计，不表示图上能力已经部署；不依赖本页访问任何 API。</p></section>
+<section class="card"><div class="eyebrow">04 / 施工和验收</div><h2>每完成一批，用户能做什么？</h2><div id="roadmap" class="cards"></div></section>
+<footer>事实、推断、模拟与实际回执分别显示。没有后台通知，不访问账户、模型或真实数据。阶段边界与证据详见同目录审查报告。</footer>
+</main>
+<script id="review-data" type="application/json">{"evidence":[{"title":"独立 CLI · 实测","body":"重启后身份不变。实验故事「蓝瓷铃」原词召回 1，口语转述 0，换故事的对照 0。真实模型未参与。"},{"title":"真实宿主 · 存档证据","body":"Windows RC.5 隔离 Web 有本机 HTTP；不能代表 Electron GUI、Linux 宿主、全历史撤回或生产上线。"},{"title":"双平台 CI · #16","body":"Linux 657/657；Windows 656 通过、1 项 POSIX 跳过。测试通过不等于角色体验通过。"},{"title":"两轮局部性能实测","body":"1,000/5,000 条时，同快照复用的 p95 约快 1.21–1.47 倍；100 条方向不稳定。两轮输出均相等。没测真实 DSH 整轮。"}],"architecture":[{"title":"来源","body":"共同经历能追到 L0 用户证据，正式记忆走 L1。"},{"title":"角色权威","body":"S3 保存事件。情绪、兴趣、日记按当前证据生成。"},{"title":"挑选上下文","body":"只选与当前问题相关的可见经历，允许不提、不知道。"},{"title":"出站校验","body":"只有可信路由、当前授权和证据有效时，才允许携带记忆。"},{"title":"创造者控制","body":"看出处、纠错、撤回，订正后检查衍生记录。"}],"roadmap":[{"id":"AB-00","title":"证据基线","user":"相同问题、不同经历，可以对照体验。","gate":"已跑小样本；扩大测试待做。"},{"id":"AB-10","title":"续上这件事","user":"续聊能接住话，不用背关键词。","gate":"依赖 AB-00；必须改善旧失败才继续。"},{"id":"AB-11","title":"发送边界","user":"无权模型收不到角色记忆。","gate":"依赖 AB-00；生产硬门。"},{"id":"AB-12","title":"出处、更正与日记","user":"能看它为什么记得，错了能改。","gate":"依赖 AB-00；事实、主观、回执分开。"},{"id":"AB-20","title":"情绪与成长","user":"同一个角色可因为经历不同而回应不同。","gate":"依赖 AB-10、AB-12；先做对照评估。"},{"id":"AB-30","title":"一次真正做过的事","user":"能暂停，有真实回执，不编造。","gate":"依赖 AB-11、AB-20；只用已批准权限。"},{"id":"AB-40","title":"成本与性能","user":"以较少等待和上下文保持同样体验。","gate":"有瓶颈和对照再优化；不承诺倍数。"}],"decision":"推荐先交付一个可追溯的「续上」切片，再用证据决定是否重构。保留现有角色权威、会话证据和守卫；先减少配置和无关上下文，而不是先加数据库、队列或代理。"}</script>
+<script>
+(()=>{
+"use strict";
+const state={history:"repair",variant:"context",alternate:false};
+const history={
+repair:{fact:"共同修理，钟恢复走时。",affect:"从紧张转向放松；这是模拟状态。",normal:"我最记得的不是钟走了，是你说再试一次的时候，我没有急着放弃。",alternate:"那回最后是修好了。让我印象深的，是我们愿意把最后一步再做一遍。"},
+pending:{fact:"共同尝试修理；没有完成记录。",affect:"还惦记，但不等于持续焦虑。",normal:"那只钟最后没修好。我还记得我们决定先把它放一放。",alternate:"就我记得的进度，我们停在修完之前。要不要接着做，你来决定。"},
+withdrawn:{fact:"对应经历已撤回，不再参与回复。",affect:"与该经历相关的变化不再作为依据。",normal:"我没有可靠的记录确认你说的是哪件事。你想从现在讲起吗？",alternate:"我不确定你指哪一次。如果你愿意，可以从你在意的那一点讲。"}
+};
+const g=id=>document.getElementById(id);
+const render=()=>{
+ const h=history[state.history];
+ g("quote").textContent=state.variant==="generic"?"和你相处的每一次都很特别，我很珍惜。":(state.alternate?h.alternate:h.normal);
+ g("fact").textContent=state.variant==="context"?h.fact:"对照组不读取共同经历。";
+ g("affect").textContent=state.variant==="context"?h.affect:"对照组保持同一个默认表达。";
+ document.querySelectorAll("button[data-set]").forEach(b=>{const k=b.dataset.set;b.setAttribute("aria-pressed",String(k==="switch"?state.alternate:state[k]===b.dataset.value))});
+};
+document.querySelectorAll("button[data-set]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.set;if(k==="switch")state.alternate=!state.alternate;else state[k]=b.dataset.value;render()}));
+const cfg=JSON.parse(g("review-data").textContent);
+const add=(p,tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;p.appendChild(el);return el};
+for(const x of cfg.evidence){const c=add(g("evidence"),"article",null,"task");add(c,"strong",x.title);add(c,"p",x.body,"compact")}
+for(const x of cfg.architecture){const li=add(g("architecture"),"li");add(li,"strong",x.title);add(li,"div",x.body)}
+g("decision").textContent=cfg.decision;
+for(const x of cfg.roadmap){const c=add(g("roadmap"),"article",null,"task");add(c,"strong",x.id+" · "+x.title);add(c,"p",x.user,"compact");add(c,"p",x.gate,"muted compact")}
+render();
+})();
+</script>
+</body></html>
