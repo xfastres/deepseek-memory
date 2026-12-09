@@ -40,3 +40,8 @@ No separate diary database, scheduler, model narrative or automatic system servi
 
 ## Scope and validation notes
 Workspace-scoped inspection omits cursor metadata from other workspaces (legacy terminal tasks without scope are hidden). Added repeated UTC day sealing/withdrawal and scoped cursor assertions. The CLI does not provide a real-model narrative; it reads the current S3 projection. Model approval remains separately blocked: no cloud evaluator exists in this increment; select provider/endpoint/model, approve synthetic-only prompt schema, request and output token hard caps and a price-verified cost ceiling, no retries/fallback, guarded route and temporary credential lifecycle before building or running the real-model acceptance path.
+
+## Subsequent CI and compatibility repair
+Linux run 48255099942 (job 148134747348, 4de3a62531b312127f42cd122a29d9e79047019a): 654/654 passed, zero failures/skips, including durable intent recovery. Linux run 48255410497 (job 148135787958, 026b8661f2ae2198eff0766c9d22d5dd72a6ee33): L0 7/7, DSH 433/433, Memory 58/58, Provider 98/98, CharacterCore 58/59. Existing P0 XML-budget test failed because the minimal projection omits `usable`. Repair treats absent usable evidence as empty, excludes learned interests without source evidence, and retains innate interests. Original tests are unchanged; final candidate CI must be verified separately.
+
+Remaining exit gates: real RC.5 run, full warm-history derived context withdrawal, OS process crash before base episode append (L0 replay), semantic episode understanding, repeated real-host growth-candidate evidence, narrative diary generation, bounded evaluator lifecycle, and actual guarded real-model runner. These are not claimed complete. No real-model calls or main merge.

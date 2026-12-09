@@ -114,14 +114,16 @@ export function compileContext(projection, query = '', options = {}) {
       describe(`Shared experience [${epistemicTag(experience.source_kind)}]`, experience.payload.summary, 120),
       [experience.event_id]);
   }
+  const visibleEvents = Array.isArray(projection.usable) ? projection.usable : [];
   for (const [index, item] of state.interests.filter(item => item.floor > 0 || item.count > 0 && item.score >= 0.32).slice(0, 5).entries()) {
-    const dependencies = projection.usable.filter(row => row.type === 'interest_event' &&
+    const dependencies = visibleEvents.filter(row => row.type === 'interest_event' &&
       row.payload.topic.toLowerCase() === item.topic.toLowerCase()).map(row => row.event_id);
+    if (item.origin !== 'innate' && dependencies.length === 0) continue;
     add('card', 2, 'interest-' + index, describe('Interest [inferred]', item.topic, 32), dependencies);
   }
   const lastReflection = state.relationship.narrative.filter(item => item.op === 'note_update').at(-1);
   if (lastReflection) {
-    const source = projection.usable.find(row => row.event_id === lastReflection.id);
+    const source = visibleEvents.find(row => row.event_id === lastReflection.id);
     if (source) add('card', 2, 'relationship-reflection',
       describe('Relationship reflection [' + epistemicTag(source.source_kind) + ']', lastReflection.text, 80), [source.event_id]);
   }
