@@ -9,6 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CharacterCore } from '../src/index.js';
+import { hash } from '../src/rules.js';
+import { add } from '../fixtures/synthetic.js';
+import { detectPII } from '../../memory-engine/src/security.js';
 
 const cli = fileURLToPath(new URL('../bin/character-cli.mjs', import.meta.url));
 const loopbackWorker = fileURLToPath(new URL('../fixtures/loopback-lifecycle-worker.mjs', import.meta.url));
@@ -164,6 +167,48 @@ test('real 127.0.0.1 transport on a warm S3 child reflects a separately complete
     }
     await cold?.close();
     await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('synthetic CLI withdraws an actual PII-shaped opaque event ID without weakening prose scanning', {
+  timeout: 25_000,
+}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 's3-cli-opaque-id-'));
+  let core;
+  try {
+    core = await CharacterCore.open(directory, { bornAt: '2026-01-01T00:00:00.000Z' });
+    const { birth_hash } = await core.identity();
+    let key, target;
+    // Find a real content-addressed event ID that collides with the unchanged
+    // detector. The journal birth hash remains random, as in production.
+    for (let i = 0; i < 100_000; i++) {
+      const candidate = 'opaque-fixture-' + i;
+      const id = 'ev-' + hash([birth_hash, 'owner:' + candidate]).slice(0, 24);
+      if (detectPII('/withdraw ' + id) === 'cn-mobile') {
+        key = candidate;
+        target = id;
+        break;
+      }
+    }
+    assert.ok(target, 'find a synthetic event ID that triggers the original rule');
+    assert.equal(await add(core, 'Opaque fixture experience', { workspaceId: workspace.workspaceId, key }), target);
+    await core.close();
+    core = undefined;
+    const result = await runCli(directory, ['/withdraw ' + target, '/quit']);
+    const rows = (await readFile(join(directory, 'journal.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+    const amendment = rows.find(row => row.type === 'amendment' && row.payload.target_event_id === target);
+    assert.ok(amendment);
+    assert.ok(result.stdout.includes(amendment.event_id));
+    assert.equal(amendment.evidence[0].quote, '/withdraw');
+    assert.match(amendment.evidence[0].session_id, /^cli-[a-p]{32}$/u);
+    // The exact same digit pattern still triggers the unchanged detector.
+    assert.equal(detectPII('contact ' + target), 'cn-mobile');
+    await assert.rejects(runCli(directory, ['/withdraw ' + target + ' extra', '/quit']), /Invalid withdrawal event ID/u);
+    core = await CharacterCore.open(directory);
+    assert.deepEqual(await core.recall('Opaque fixture', workspace), []);
+  } finally {
+    await core?.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
