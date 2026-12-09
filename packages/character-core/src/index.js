@@ -395,13 +395,13 @@ export class CharacterCore {
       }
       const existingAnchor = anchorOwnerKey ? cache.byKey.get('owner:' + anchorOwnerKey)?.event_id : anchorEventId;
       const anchor = { ...(existingAnchor ? { anchorEventId: existingAnchor } : {}), ...(anchorOwnerKey ? { anchorOwnerKey } : {}) };
-      const task = { key, fingerprint, turn, extractorVersion, ...anchor };
+      const task = { key, fingerprint, turn, extractorVersion, ...anchor, workspace_id: turn.workspace_id };
       if (existingAnchor) this.#hostAnchor(cache, task);
       const eligible = providerBatches([task]).length && (!existingAnchor || await this.#hostAnchorUsable(cache, task));
       // Persist evaluation intent BEFORE the owner append. An intent cannot create
       // an episode: only an already committed, verified S3 owner row can bind it.
       cursor.turns[key] = eligible ? { ...task, status: anchorOwnerKey && !existingAnchor ? 'awaiting_anchor' : 'pending' } :
-        { key, fingerprint, ...anchor, status: 'skipped', event_ids: [] };
+        { key, fingerprint, ...anchor, workspace_id: turn.workspace_id, status: 'skipped', event_ids: [] };
       await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
       return key;
     });
@@ -417,7 +417,7 @@ export class CharacterCore {
       requireThat(Array.isArray(task.candidates) && task.candidates.length <= 16, 'invalid extraction candidates');
       if (task.anchorEventId && !await this.#hostAnchorUsable(cache, task)) {
         cursor.turns[key] = { key, fingerprint: task.fingerprint, anchorEventId: task.anchorEventId,
-          ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), status: 'cancelled', event_ids: [] };
+          ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), workspace_id: task.turn.workspace_id, status: 'cancelled', event_ids: [] };
         await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
         return;
       }
@@ -425,7 +425,7 @@ export class CharacterCore {
         ? this.#hostCandidate(candidate, task) : validateCandidate(candidate, turn));
       const event_ids = await this.#append(cache, lock, turn, candidates, candidates.map((_, index) => key + ':' + index), task.appraiser);
       cursor.turns[key] = { key, fingerprint: task.fingerprint, ...(task.anchorEventId ? { anchorEventId: task.anchorEventId } : {}),
-        ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), status: 'done', event_ids };
+        ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), workspace_id: turn.workspace_id, status: 'done', event_ids };
       await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
     });
   }
@@ -445,7 +445,7 @@ export class CharacterCore {
         requireThat(turnFingerprint(task.turn) === task.fingerprint, 'extraction cursor evidence mismatch');
         if (!await this.#hostAnchorUsable(cache, task)) {
           cursor.turns[task.key] = { key: task.key, fingerprint: task.fingerprint, anchorEventId: task.anchorEventId,
-            ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), status: 'cancelled', event_ids: [] };
+            ...(task.anchorOwnerKey ? { anchorOwnerKey: task.anchorOwnerKey } : {}), workspace_id: task.turn.workspace_id, status: 'cancelled', event_ids: [] };
           task.status = 'cancelled';
           await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
         }
@@ -512,7 +512,7 @@ export class CharacterCore {
           const bound = { ...task, anchorEventId: anchor.event_id };
           cursor.turns[task.key] = await this.#hostAnchorUsable(cache, bound) ? { ...bound, status: 'pending' } :
             { key: task.key, fingerprint: task.fingerprint, anchorEventId: anchor.event_id,
-              anchorOwnerKey: task.anchorOwnerKey, status: 'cancelled', event_ids: [] };
+              anchorOwnerKey: task.anchorOwnerKey, workspace_id: task.turn.workspace_id, status: 'cancelled', event_ids: [] };
           changed = true;
         } catch { invalidIntents += 1; }
       }
@@ -528,9 +528,12 @@ export class CharacterCore {
     return { failed, tasks: await this.extractionStatus() };
   }
 
-  async extractionStatus() {
-    return this.#store.withStore(async () => Object.values((await this.#cursor()).turns).map(({ key, status, event_ids }) =>
-      ({ key, status, event_ids: event_ids ?? [] })));
+  async extractionStatus({ workspaceId } = {}) {
+    requireThat(workspaceId === undefined || identifier(workspaceId), 'invalid extraction status workspace');
+    return this.#store.withStore(async () => Object.values((await this.#cursor()).turns)
+      // Legacy terminal cursor rows without a workspace are omitted from scoped views.
+      .filter(task => workspaceId === undefined || (task.workspace_id ?? task.turn?.workspace_id) === workspaceId)
+      .map(({ key, status, event_ids }) => ({ key, status, event_ids: event_ids ?? [] })));
   }
 
   async chat(provider, turnInput, query, options = {}) {

@@ -56,6 +56,19 @@ test('host intent survives reopen and never creates an owner episode or sends wi
     assert.equal(calls, 1);
     assert.equal((await core.extractionStatus()).find(item => item.key === secondKey).status, 'cancelled');
     assert.equal((await core.recall('atlas', { workspaceId: 'A', now: at(5) }))[0].id, anchor);
+    assert.equal((await core.extractionStatus({ workspaceId: 'A' })).length, 2);
+    assert.deepEqual(await core.extractionStatus({ workspaceId: 'B' }), []);
+    // Independent explicit UTC trigger is idempotent and dynamically projects
+    // source-linked reflections rather than creating a second diary database.
+    await core.writeDailyDiary('A', '2026-01-01');
+    const firstDiary = await core.readVisibleDiaries({ workspaceId: 'A', routeView: 'local', now: new Date().toISOString() });
+    await core.writeDailyDiary('A', '2026-01-01');
+    const secondDiary = await core.readVisibleDiaries({ workspaceId: 'A', routeView: 'local', now: new Date().toISOString() });
+    assert.equal(firstDiary.length, 1);
+    assert.deepEqual(firstDiary, secondDiary);
+    assert.ok(firstDiary[0].source_event_ids.includes(anchor));
+    assert.ok(!firstDiary[0].source_event_ids.includes(secondAnchor));
+    assert.deepEqual(await core.readVisibleDiaries({ workspaceId: 'B', routeView: 'local' }), []);
   } finally {
     if (core) await core.close();
     await rm(path, { recursive: true, force: true });

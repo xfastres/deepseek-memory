@@ -18,5 +18,5 @@ try {
   console.log(JSON.stringify({ evidenceLevel: 'local S3 projection; not model experience',
     identity: dossier.state.identity, state: dossier.state, episodes: dossier.episodes,
     diaryTrigger, diaries: await core.readVisibleDiaries({ ...view, limit: 14 }),
-    evaluationTasks: await core.extractionStatus() }, null, 2));
+    evaluationTasks: await core.extractionStatus({ workspaceId }) }, null, 2));
 } finally { await core.close(); }

@@ -37,3 +37,6 @@ Local synthetic store inspection and explicit idempotent UTC diary seal (existin
     node packages/character-core/bin/host-experience.mjs <isolated-character-dir> <workspace-id> seal-day <YYYY-MM-DD>
 
 No separate diary database, scheduler, model narrative or automatic system service. Output is existing projection; command source is not yet executed. Learned interest and latest relationship reflection are now eligible for budgeted context compilation with source-event dependencies. Full regression of this change required.
+
+## Scope and validation notes
+Workspace-scoped inspection omits cursor metadata from other workspaces (legacy terminal tasks without scope are hidden). Added repeated UTC day sealing/withdrawal and scoped cursor assertions. The CLI does not provide a real-model narrative; it reads the current S3 projection. Model approval remains separately blocked: no cloud evaluator exists in this increment; select provider/endpoint/model, approve synthetic-only prompt schema, request and output token hard caps and a price-verified cost ceiling, no retries/fallback, guarded route and temporary credential lifecycle before building or running the real-model acceptance path.
