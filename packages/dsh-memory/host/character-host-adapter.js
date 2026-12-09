@@ -398,11 +398,19 @@ export function createCharacterHostAdapter({
       idempotencyKey,
     );
 
-    // Seal the UTC date only; the diary body is recomputed from visible S3
-    // evidence on every read. A failure can be retried without duplicating
-    // the episode because its existing idempotency key is unchanged.
-    if (built.turn.sensitivity !== 'private') {
-      await openedCore.writeDailyDiary(built.turn.workspace_id, built.turn.occurred_at.slice(0, 10));
+    // Diary markers are local-only and never authorize autonomous activity.
+    // Keep the durable episode outcome separate from diary write failures.
+    const day = built.turn.occurred_at.slice(0, 10);
+    if (built.turn.sensitivity !== 'private' && day <= new Date().toISOString().slice(0, 10)) {
+      try {
+        const diary = await openedCore.writeDailyDiary(built.turn.workspace_id, day);
+        emit('character:diary-sealed', { sessionId, turn: turnNumber, day, sealed: diary.sealed });
+      } catch (error) {
+        // A subsequent eligible turn on this day or a trusted diary retry can
+        // seal it. Do not pretend the episode was not committed.
+        emit('character:diary-seal-error', { sessionId, turn: turnNumber, day,
+          error: redactSecrets(String(error?.message ?? error)) });
+      }
     }
     if (sessionMeta) sessionMeta.recordedTurns.add(turnNumber);
     emit('character:turn-recorded', {
