@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - 'packages/dsh-memory/**'
+      - 'packages/l0-conversation/**'
       - 'packages/memory-engine/**'
       - 'packages/provider-git-ledger/**'
       - 'packages/character-core/**'
+      - 'scripts/**'
       - '.github/workflows/ai-brain-s0-regression.yml'
   push:
-    branches: [feat/ai-brain-s0-security]
+    branches: [feat/ai-brain-s0-security, feat/ai-brain-m2-host-integration]
 jobs:
   regression:
     strategy:
@@ -27,6 +29,9 @@ jobs:
           node-version: '24.16.0'
       - name: Install provider SDK test dependencies
         run: npm install --prefix packages/provider-git-ledger --ignore-scripts --no-audit --no-fund
+        shell: bash
+      - name: Run L0 conversation tests
+        run: node --test packages/l0-conversation/test/*.test.js
         shell: bash
       - name: Run DSH memory tests
         run: node --test packages/dsh-memory/test/*.test.mjs

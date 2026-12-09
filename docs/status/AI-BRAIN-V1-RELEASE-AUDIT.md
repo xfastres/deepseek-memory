@@ -1,5 +1,8 @@
 # AI Brain V1 · 独立发布审查
 
+> [!NOTE]
+> **当前仓库状态更新（2026-12-09）：** 下文为 V1 合并前的历史独立发布审查记录，原文与证据完整保留，不再代表当前 `main` 分支状态。截至 `origin/main` HEAD `54c42ee5030f828f3a5cae4316d613d594446997`，PR #13（S0-1～S0-4 安全加固，merge commit `6a25e7451c325ab2195d51a9f79dc0209766bdf4`）与 PR #12（V1 独立角色内核与 S3 存储，merge commit `54c42ee5030f828f3a5cae4316d613d594446997`）均已合并进入 `main`。当前 M2.1 真实 DSH 宿主集成状态见 [AI-BRAIN-M2-1-INTEGRATION.md](AI-BRAIN-M2-1-INTEGRATION.md)。
+
 **BLOCKED，未合并 main。** 合并授权以通过真实宿主、安全和验收门槛为前提；此次不满足。没有扩大模型、费用、工具或隐私授权，也未纳入 S0-5。
 
 ## 实际远端与候选

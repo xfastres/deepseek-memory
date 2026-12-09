@@ -490,7 +490,7 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
     if (signals.size === 0) activeSignalsBySession.delete(sessionId);
   }
 
-  async function verifyCompiledBeforeSend({ sessionIds, signal }) {
+  async function verifyCompiledBeforeSend({ sessionIds, signal, sharedFences }) {
     if (closed || !app) return;
     const ids = [...new Set((Array.isArray(sessionIds) ? sessionIds : [])
       .filter(id => typeof id === 'string' && id.length > 0))];
@@ -509,8 +509,14 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
     }
     if (compiled.memoryIds.size === 0) return;
 
-    await app.service.open();
-    const fence = await app.service.acquireVisibilityFence();
+    let fence = sharedFences?.get('l1');
+    let ownsFence = false;
+    if (!fence) {
+      await app.service.open();
+      fence = await app.service.acquireVisibilityFence();
+      ownsFence = true;
+      sharedFences?.set('l1', fence);
+    }
     try {
       if (signal.aborted || compiled.signal?.aborted) throw new OutboundBoundaryError();
       const ui = app.service.createUiContext({ workspaceId: compiled.workspaceId ?? null });
@@ -536,9 +542,12 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
         throw err;
       }
       // The caller releases this only after the adapter has begun transport and yielded its first result.
-      return fence.release;
+      return ownsFence ? fence.release : undefined;
     } catch (error) {
-      await fence.release();
+      if (ownsFence) {
+        sharedFences?.delete('l1');
+        await fence.release();
+      }
       throw error;
     }
   }
@@ -551,7 +560,31 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
   const turnContextRegistry = createTurnContextRegistry({
     getService: () => getApp().service, getSettings: settings, getEvidence: () => getApp().evidence, inferenceGuard,
   });
-  const sharedSecurity = Object.freeze({ inferenceGuard, turnContextRegistry });
+  const sharedSecurity = Object.freeze({
+    inferenceGuard,
+    turnContextRegistry,
+    getSettings: () => settings(),
+    servicesGuarded: () => !closed && servicesGuarded(),
+    getTurnSignalBinding: signal => {
+      if (closed || !(signal instanceof AbortSignal) || signal.aborted) return null;
+      const bound = turnBySignal.get(signal);
+      return bound ? Object.freeze({ ...bound }) : null;
+    },
+    getL1SyncSource: () => {
+      if (closed) throw new Error('dsh-memory has been unloaded');
+      const currentApp = getApp();
+      return Object.freeze({
+        dataDir,
+        ledgerRoot: join(dataDir, 'ledger'),
+        open: () => currentApp.service.open(),
+        sync: () => currentApp.service.sync(),
+        acquireVisibilityFence: () => currentApp.service.acquireVisibilityFence(),
+      });
+    },
+    emitTrace: (kind, fields) => {
+      if (!closed) trace.emit(kind, fields);
+    },
+  });
   liveSecurityContexts.add(sharedSecurity);
   hostSecurityContexts.set(ctx, sharedSecurity);
   if (typeof ctx.provide === 'function') {

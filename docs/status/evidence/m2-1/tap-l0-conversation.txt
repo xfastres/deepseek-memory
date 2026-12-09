@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: preview is verbatim direct-user text, truncates for display, and excludes injected context
+ok 1 - preview is verbatim direct-user text, truncates for display, and excludes injected context
+  ---
+  duration_ms: 2.7049
+  type: 'test'
+  ...
+# Subtest: today combines only main-session turns from the local day and retains failed reads as warnings
+ok 2 - today combines only main-session turns from the local day and retains failed reads as warnings
+  ---
+  duration_ms: 3.4212
+  type: 'test'
+  ...
+# Subtest: completed turns retain exact evidence range and are the only default extraction candidates
+ok 3 - completed turns retain exact evidence range and are the only default extraction candidates
+  ---
+  duration_ms: 3.2546
+  type: 'test'
+  ...
+# Subtest: date grouping uses turn start in Asia/Shanghai, including a UTC date boundary
+ok 4 - date grouping uses turn start in Asia/Shanghai, including a UTC date boundary
+  ---
+  duration_ms: 3.6576
+  type: 'test'
+  ...
+# Subtest: inherited events are not duplicated as new turns
+ok 5 - inherited events are not duplicated as new turns
+  ---
+  duration_ms: 1.4089
+  type: 'test'
+  ...
+# Subtest: main timeline excludes delegated sessions but retains their separate raw source
+ok 6 - main timeline excludes delegated sessions but retains their separate raw source
+  ---
+  duration_ms: 0.4212
+  type: 'test'
+  ...
+# Subtest: nested or mismatched turn boundaries fail instead of creating false completed turns
+ok 7 - nested or mismatched turn boundaries fail instead of creating false completed turns
+  ---
+  duration_ms: 0.9191
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 206.9476

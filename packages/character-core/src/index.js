@@ -5,7 +5,7 @@ import { assertNoSensitiveText, makeDraft, providerBatches, turnFingerprint, tur
   validateCandidate, validateTurn } from './extractor-validator.js';
 import { project, semanticStateHash, validateAgainstHistory } from './projection.js';
 import { compileContext, recallEpisodes } from './context-compiler.js';
-import { emptyL1, l1Index, reconcileL1 } from './l1-sync.js';
+import { activeL1Invalidations, emptyL1, l1Index, reconcileL1 } from './l1-sync.js';
 import { canonical, hash, identifier, normalizeView, requireThat, RULE_SET_V1, timestamp } from './rules.js';
 
 export { compileContext, estimateTokens, sanitizeMemoryText } from './context-compiler.js';
@@ -85,6 +85,20 @@ export class CharacterCore {
     } catch {
       return emptyL1();
     }
+  }
+
+  async l1SyncState() {
+    return this.#store.withStore(async () => {
+      const saved = await this.#l1();
+      const active = activeL1Invalidations(saved);
+      return {
+        last_l1_head: saved.last_l1_head,
+        sync_status: saved.sync_status,
+        verified_at: saved.verified_at,
+        invalidation_count: saved.invalidations.length,
+        active_invalidations: [...active.values()].map(record => structuredClone(record)),
+      };
+    });
   }
 
   async reconcileL1(sync, verifiedAt = now()) {
@@ -183,7 +197,11 @@ export class CharacterCore {
     return this.#store.withStore(async cache => {
       const l1 = await this.#l1();
       const result = project(cache.root, cache.events, l1, view);
-      result.journal_revision = heads(cache).journal_seq;
+      const head = heads(cache);
+      result.journal_revision = head.journal_seq;
+      result.journal_head_hash = head.journal_head_hash;
+      result.l1_head = l1.last_l1_head;
+      result.events = cache.events;
       return operation(result);
     });
   }
@@ -193,7 +211,90 @@ export class CharacterCore {
   }
 
   async compile(query = '', options = {}) {
-    return this.#project(options, result => compileContext(result, query, { ...result.view, tokenMeter: options.tokenMeter }));
+    return this.#project(options, result => ({
+      ...compileContext(result, query, { ...result.view, tokenMeter: options.tokenMeter }),
+      journal_seq: result.journal_revision,
+      journal_head_hash: result.journal_head_hash,
+      l1_sync_status: result.l1_sync_status,
+      l1_head: result.l1_head,
+    }));
+  }
+
+  async readVisibleDiaries(options = {}) {
+    const limit = Number.isInteger(options.limit) && options.limit > 0 ? Math.min(options.limit, 14) : 3;
+    return this.#project(options, result => projectVisibleDiaries(result.events, result, limit));
+  }
+
+  async acquireVisibilityFence() {
+    const { cache, release } = await this.#store.acquireReadFence();
+    try {
+      const l1 = await this.#l1();
+      const head = heads(cache);
+      return {
+        character_id: cache.root.character_id,
+        journal_seq: head.journal_seq,
+        journal_head_hash: head.journal_head_hash,
+        l1_head: l1.last_l1_head,
+        l1_sync_status: l1.sync_status,
+        checkCompiled(compiled) {
+          const baseView = normalizeView(compiled?.view ?? {});
+          // Evaluate visibility at current send time (never behind any newly committed
+          // withdrawal/correction recorded between prompt compilation and transport dispatch).
+          let liveNow = now();
+          if (baseView.now > liveNow) liveNow = baseView.now;
+          for (const row of cache.events) {
+            if ((row.type === 'amendment' || row.type === 'correction_episode') && row.occurred_at > liveNow) {
+              liveNow = row.occurred_at;
+            }
+          }
+          const view = { ...baseView, now: liveNow };
+          const live = project(cache.root, cache.events, l1, view);
+          live.journal_revision = head.journal_seq;
+          if (compiled?.l1_sync_status === 'synced' && live.l1_sync_status !== 'synced') {
+            return { valid: false, reason: 'l1-sync-degraded', retracted_event_ids: [] };
+          }
+          const usableIds = new Set(live.usable.map(row => row.event_id));
+          const expectedIds = Array.isArray(compiled?.compiled_event_ids) ? compiled.compiled_event_ids : [];
+          const retractedEventIds = expectedIds.filter(id => !usableIds.has(id) || !live.active.has(id));
+          if (retractedEventIds.length > 0) {
+            return { valid: false, reason: 'event-retracted-or-hidden', retracted_event_ids: retractedEventIds };
+          }
+          if (Array.isArray(compiled?.diary_revisions) && compiled.diary_revisions.length > 0) {
+            const liveDiaries = projectVisibleDiaries(cache.events, live, Math.max(3, compiled.diary_revisions.length));
+            const liveByDay = new Map(liveDiaries.map(entry => [entry.day, entry.revision]));
+            const changedDays = compiled.diary_revisions
+              .filter(item => liveByDay.get(item.day) !== item.revision)
+              .map(item => item.day);
+            if (changedDays.length > 0) {
+              return { valid: false, reason: 'diary-visibility-changed', retracted_event_ids: [], changed_days: changedDays };
+            }
+          }
+          if (compiled?.journal_head_hash !== head.journal_head_hash || compiled?.l1_head !== l1.last_l1_head) {
+            const recomputed = compileContext(live, compiled?.query ?? '', view);
+            const recomputedSet = new Set(recomputed.compiled_event_ids);
+            const missingIds = expectedIds.filter(id => !recomputedSet.has(id));
+            if (missingIds.length > 0) {
+              return { valid: false, reason: 'compiled-context-invalidated', retracted_event_ids: missingIds };
+            }
+            if ((compiled?.segments?.card && recomputed.segments.card !== compiled.segments.card)
+                || (compiled?.segments?.note && recomputed.segments.note !== compiled.segments.note)) {
+              return { valid: false, reason: 'compiled-context-changed', retracted_event_ids: [] };
+            }
+          }
+          return {
+            valid: true,
+            journal_seq: head.journal_seq,
+            journal_head_hash: head.journal_head_hash,
+            l1_head: l1.last_l1_head,
+            l1_sync_status: live.l1_sync_status,
+          };
+        },
+        release,
+      };
+    } catch (error) {
+      await release();
+      throw error;
+    }
   }
 
   async recall(query, options = {}) {
@@ -328,6 +429,55 @@ export class CharacterCore {
     const key = await this.queueCompleted(turn);
     return { reply, extraction: 'queued', key };
   }
+}
+
+function projectVisibleDiaries(events, projection, limit = 3) {
+  const scope = projection.view.workspaceId;
+  if (!scope) return [];
+  const markers = projection.usable
+    .filter(row => row.type === 'sandbox_diary' && row.workspace_id === scope && projection.active.has(row.event_id))
+    .sort((left, right) => String(right.payload?.day ?? '').localeCompare(String(left.payload?.day ?? '')))
+    .slice(0, limit);
+  if (!markers.length) return [];
+  const usableIds = new Set(projection.usable.map(row => row.event_id));
+  const tasks = new Map();
+  for (const row of events) {
+    if (row.type !== 'sandbox_activity' || row.workspace_id !== scope) continue;
+    const p = row.payload;
+    if (p.op === 'plan') {
+      tasks.set(row.event_id, { id: row.event_id, source: p.source, topic: p.topic, created: row.occurred_at, rows: [row], receiptAt: null });
+    } else {
+      const task = tasks.get(p.task_id);
+      if (!task) continue;
+      task.rows.push(row);
+      if (p.op === 'receipt') task.receiptAt = row.occurred_at;
+    }
+  }
+  const visibleTasks = [...tasks.values()].filter(task =>
+    projection.episodes.has(task.source) && task.rows.every(row => usableIds.has(row.event_id)));
+  const dayOf = stamp => String(stamp ?? '').slice(0, 10);
+  return markers.map(marker => {
+    const day = marker.payload.day;
+    const onDay = row => row.workspace_id === scope && dayOf(row.occurred_at) === day;
+    const recorded_experiences = [...projection.episodes.values()].filter(onDay)
+      .map(row => ({ id: row.event_id, kind: row.source_kind, title: row.payload.title }));
+    const simulated_feelings = projection.usable
+      .filter(row => row.type === 'appraisal' && onDay(row) && projection.episodes.has(row.payload.episode_id))
+      .map(row => ({ id: row.event_id, cause: row.payload.episode_id, labels: row.payload.emotions.map(item => item.label) }));
+    const inferences = visibleTasks.filter(task => dayOf(task.created) === day)
+      .map(task => ({ plan: task.id, source: task.source, topic: task.topic, kind: 'interest-suggestion' }));
+    const plans = visibleTasks.filter(task => dayOf(task.created) === day && (!task.receiptAt || dayOf(task.receiptAt) > day))
+      .map(task => ({ id: task.id, source: task.source, topic: task.topic, kind: 'planned-not-completed-on-this-day' }));
+    const body = { day, zone: marker.payload.zone ?? 'UTC', recorded_experiences, simulated_feelings, inferences, plans };
+    const source_event_ids = [...new Set([
+      marker.event_id,
+      ...recorded_experiences.map(item => item.id),
+      ...simulated_feelings.flatMap(item => [item.id, item.cause]),
+      ...inferences.flatMap(item => [item.plan, item.source]),
+      ...plans.flatMap(item => [item.id, item.source]),
+    ])].sort();
+    return { ...body, event_id: marker.event_id, source_event_ids, revision: hash(body) };
+  });
 }
 
 function makeSnapshot(cache, l1, view, state) {

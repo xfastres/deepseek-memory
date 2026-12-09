@@ -6,11 +6,12 @@
   "description": "A working-memory timeline grounded in DSH Session evidence, with a Host route as the channel for future storage.",
   "exports": {
     ".": "./index.js",
+    "./character-host": "./character-host.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
+  "files": ["index.js", "character-host.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {

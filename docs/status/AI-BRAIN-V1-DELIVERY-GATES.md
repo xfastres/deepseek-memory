@@ -1,5 +1,8 @@
 # AI Brain V1 工程交付判定
 
+> [!NOTE]
+> **当前仓库状态更新（2026-12-09）：** 本文件保留 V1 合并前的阶段交付判定原文。PR #13（S0-1～S0-4，merge commit `6a25e7451c325ab2195d51a9f79dc0209766bdf4`）与 PR #12（V1 S3 独立角色内核，merge commit `54c42ee5030f828f3a5cae4316d613d594446997`）已正式合并至 `origin/main`。当前 M2.1 真实宿主集成与安全闭环进展见 [AI-BRAIN-M2-1-INTEGRATION.md](AI-BRAIN-M2-1-INTEGRATION.md)。
+
 > 后续独立复跑的精确提交、锁哈希和当前发布裁决见 [V1 独立发布审查](AI-BRAIN-V1-RELEASE-AUDIT.md)。下列数量是原阶段记录。
 
 **V1 尚未完成。** 以下是实跑过的 S3 合成数据闭环与 S0 隔离候选，不是实装 DSH 角色体验，也不满足生产 M2 准入。Linux 是主开发与验收环境；Windows 仅补平台专属项。

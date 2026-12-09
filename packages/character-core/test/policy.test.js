@@ -157,3 +157,35 @@ test('P0 and serialized XML budgets survive long names, 8000 ASCII and pseudo-ro
   assert.throws(() => compileContext(projection(base.identity), '', { ...view, tokenMeter: () => 1000 }), /exceeds budget/);
   assert.throws(() => compileContext(projection(base.identity), '', { ...view, workspaceId: 'B' }), /mismatch/);
 });
+
+test('canonical L1 Git ledger memory IDs pass validation while ephemeral session handles stay rejected, and visibility fence catches retractions', async t => {
+  const { core } = await repository(t);
+  const canonicalId = 'M-20261209-a1b2c3d4';
+  const linked = await add(core, 'canonical_l1_episode', {}, {}, { facts: [canonicalId] });
+  for (const ephemeral of ['M', 'M123', 'M_1', 'M.1', 'M-1', 'M#1~nonce-1']) {
+    await assert.rejects(add(core, 'bad-' + ephemeral.replace(/[^a-z0-9]/gi, ''), {}, {}, { facts: [ephemeral] }));
+  }
+  await sync(core, null, head('1'), []);
+  const syncState = await core.l1SyncState();
+  assert.equal(syncState.last_l1_head, head('1'));
+  assert.equal(syncState.sync_status, 'synced');
+  const activeView = { ...view, l1Head: head('1') };
+  const compiled = await core.compile('canonical', activeView);
+  assert.ok(compiled.compiled_event_ids.includes(linked));
+  assert.equal(compiled.l1_sync_status, 'synced');
+  const fenceOk = await core.acquireVisibilityFence();
+  try {
+    assert.equal(fenceOk.checkCompiled({ ...compiled, query: 'canonical', view: activeView }).valid, true);
+  } finally {
+    await fenceOk.release();
+  }
+  await sync(core, head('1'), head('2'), [change('mc-retract', 'RETRACT', [canonicalId], head('2'))]);
+  const fenceRetracted = await core.acquireVisibilityFence();
+  try {
+    const check = fenceRetracted.checkCompiled({ ...compiled, query: 'canonical', view: { ...view, l1Head: head('2') } });
+    assert.equal(check.valid, false);
+    assert.ok(check.retracted_event_ids.includes(linked));
+  } finally {
+    await fenceRetracted.release();
+  }
+});

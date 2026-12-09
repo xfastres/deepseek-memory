@@ -1,5 +1,8 @@
 # M2-Pre · Windows DSH 0.2.2-rc.5 真实宿主探针
 
+> [!NOTE]
+> **当前仓库状态更新（2026-12-09）：** 下文为 PR #12 / #13 合并前的历史 M2-Pre 探针原始证据，全文完整保留。当前基线已完成 PR #13（`6a25e745`）与 PR #12（`54c42ee5`）合并；M2.1 已在真实安装的 DSH `0.2.2-rc.5` 上消除 `outbound:guard-unavailable` 并完成真实宿主集成、最终出站路由绑定及编译后发送前撤回阻断验收，详见 [AI-BRAIN-M2-1-INTEGRATION.md](AI-BRAIN-M2-1-INTEGRATION.md)。
+
 运行日期 2026-12-07。使用本机安装的 Windows x64 Electron/DSH 运行时与隔离的合成输入。模型响应由本轮新建的 HTTP 回环接收器返回固定 SSE，不调用模型服务。Web 轮由实际 Web profile 的 `sessionController` 在宿主进程内发起，执行原生 agent 和 session 路径。浏览器及 RPC 网络传输不属于本轮覆盖面。
 
 ## 安装与复现

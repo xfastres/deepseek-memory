@@ -1,0 +1,476 @@
+{
+  "evidenceGrade": [
+    "Real DSH 0.2.2-rc.5",
+    "Real HTTP receiver (127.0.0.1)",
+    "Real OS subprocesses",
+    "Loopback-only preload"
+  ],
+  "installation": "F:\\DsspSeekHarness",
+  "desktopVersion": "0.2.2-rc.5",
+  "platform": "win32",
+  "arch": "x64",
+  "isolated": "<temp>/ai-brain-m2-1-ZI9R88",
+  "allPassed": true,
+  "checks": {
+    "realDshVersion": "0.2.2-rc.5",
+    "cordisUninjectedDenied": true,
+    "guardUnavailableZero": true,
+    "boot1HttpCountExact3": true,
+    "boot1Turn1InjectedContractCardState": true,
+    "boot1Turn2WireBodyRecalledAurora": true,
+    "boot1Turn3CompiledBeforeWithdraw": true,
+    "boot1Turn3WithdrawnAfterCompile": true,
+    "boot1Turn3BlockedWithZeroHttp": true,
+    "boot1Turn4PostRetractWireBodyClean": true,
+    "boot1RemoteBlockedUnderLocalOnly": true,
+    "boot2ColdRestartPreservedIdentity": true,
+    "boot2ColdRestartRecalledLanternExcludedAurora": true,
+    "headlessCliZeroS3Writes": true
+  },
+  "journalBeforeHeadless": 5,
+  "journalAfterHeadless": 5,
+  "boot1": {
+    "mode": "boot1",
+    "profile": "web",
+    "exit": 130,
+    "timedOut": false,
+    "journalLinesAfter": 4,
+    "requests": [
+      {
+        "index": 1,
+        "path": "/v1/chat/completions",
+        "method": "POST",
+        "bytes": 47166,
+        "hasCharacterContract": true,
+        "hasCharacterCard": true,
+        "hasCharacterState": true,
+        "latestStateNoteHasAurora": false,
+        "latestStateNoteHasCedarLantern": false,
+        "wireBodyHasAurora": true,
+        "wireBodyHasCedarLantern": false
+      },
+      {
+        "index": 2,
+        "path": "/v1/chat/completions",
+        "method": "POST",
+        "bytes": 49476,
+        "hasCharacterContract": true,
+        "hasCharacterCard": true,
+        "hasCharacterState": true,
+        "latestStateNoteHasAurora": true,
+        "latestStateNoteHasCedarLantern": false,
+        "wireBodyHasAurora": true,
+        "wireBodyHasCedarLantern": true
+      },
+      {
+        "index": 3,
+        "path": "/v1/chat/completions",
+        "method": "POST",
+        "bytes": 54116,
+        "hasCharacterContract": true,
+        "hasCharacterCard": true,
+        "hasCharacterState": true,
+        "latestStateNoteHasAurora": false,
+        "latestStateNoteHasCedarLantern": true,
+        "wireBodyHasAurora": true,
+        "wireBodyHasCedarLantern": true
+      }
+    ],
+    "events": [
+      {
+        "kind": "cordis-uninjected-probe",
+        "denied": true
+      },
+      {
+        "kind": "request-headers-passed",
+        "at": "2026-12-09T03:24:10.937Z",
+        "provider": "probe-loopback",
+        "model": "probe-model",
+        "exactLoopbackRoute": true,
+        "sessionId": "m2-1-web-boot1"
+      },
+      {
+        "kind": "boot1-turn-1",
+        "at": "2026-12-09T03:24:11.103Z",
+        "reason": "completed",
+        "messages": [
+          {
+            "seq": 9,
+            "sourceKind": "user",
+            "hasRpcId": true,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": true,
+            "hasCompass": false
+          },
+          {
+            "seq": 10,
+            "sourceKind": "runtime-context",
+            "hasRpcId": false,
+            "hasCharacterCard": true,
+            "hasCharacterState": true,
+            "hasAurora": false,
+            "hasCompass": false
+          },
+          {
+            "seq": 11,
+            "sourceKind": "skill-catalog",
+            "hasRpcId": false,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": false,
+            "hasCompass": false
+          },
+          {
+            "seq": 12,
+            "sourceKind": "time-context",
+            "hasRpcId": false,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": false,
+            "hasCompass": false
+          }
+        ]
+      },
+      {
+        "kind": "boot1-s3-after-turn-1",
+        "at": "2026-12-09T03:24:11.155Z",
+        "characterId": "ch-0f39a7e31b7a434b",
+        "episodeId": "ev-d409fa23decfbc11ff1bed70"
+      },
+      {
+        "kind": "request-headers-passed",
+        "at": "2026-12-09T03:24:11.551Z",
+        "provider": "probe-loopback",
+        "model": "probe-model",
+        "exactLoopbackRoute": true,
+        "sessionId": "m2-1-web-boot1"
+      },
+      {
+        "kind": "boot1-turn-2",
+        "at": "2026-12-09T03:24:11.591Z",
+        "reason": "completed",
+        "messages": [
+          {
+            "seq": 23,
+            "sourceKind": "user",
+            "hasRpcId": true,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": false,
+            "hasCompass": true
+          },
+          {
+            "seq": 24,
+            "sourceKind": "runtime-context",
+            "hasRpcId": false,
+            "hasCharacterCard": true,
+            "hasCharacterState": true,
+            "hasAurora": true,
+            "hasCompass": false
+          }
+        ]
+      },
+      {
+        "kind": "boot1-s3-after-turn-2",
+        "at": "2026-12-09T03:24:11.613Z",
+        "episodeId": "ev-8753b44e2f2e7f7b7679a0d8"
+      },
+      {
+        "kind": "pre-send-window-entered",
+        "at": "2026-12-09T03:24:11.844Z",
+        "sessionId": "m2-1-web-boot1",
+        "compiledContainsTarget": true
+      },
+      {
+        "kind": "withdrawal-committed-after-compile",
+        "at": "2026-12-09T03:24:11.864Z",
+        "targetEventId": "ev-d409fa23decfbc11ff1bed70",
+        "amendmentEventId": "ev-b957679b76cf91f0856eb9ca"
+      },
+      {
+        "kind": "boot1-turn-3-blocked",
+        "at": "2026-12-09T03:24:12.123Z",
+        "reason": "error",
+        "messages": [
+          {
+            "seq": 32,
+            "sourceKind": "user",
+            "hasRpcId": true,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": false,
+            "hasCompass": false
+          },
+          {
+            "seq": 33,
+            "sourceKind": "runtime-context",
+            "hasRpcId": false,
+            "hasCharacterCard": true,
+            "hasCharacterState": true,
+            "hasAurora": true,
+            "hasCompass": true
+          }
+        ]
+      },
+      {
+        "kind": "request-headers-passed",
+        "at": "2026-12-09T03:24:12.604Z",
+        "provider": "probe-loopback",
+        "model": "probe-model",
+        "exactLoopbackRoute": true,
+        "sessionId": "m2-1-web-boot1"
+      },
+      {
+        "kind": "boot1-turn-4-post-retract",
+        "at": "2026-12-09T03:24:12.626Z",
+        "reason": "completed",
+        "messages": [
+          {
+            "seq": 41,
+            "sourceKind": "user",
+            "hasRpcId": true,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": false,
+            "hasCompass": false
+          },
+          {
+            "seq": 42,
+            "sourceKind": "runtime-context",
+            "hasRpcId": false,
+            "hasCharacterCard": true,
+            "hasCharacterState": true,
+            "hasAurora": false,
+            "hasCompass": true
+          }
+        ]
+      },
+      {
+        "kind": "boot1-remote-blocked",
+        "at": "2026-12-09T03:24:12.627Z",
+        "blocked": true,
+        "code": "REMOTE_TAINT_BLOCKED"
+      }
+    ],
+    "traceSummary": {
+      "total": 33,
+      "guardUnavailable": 0,
+      "characterOpened": 1,
+      "characterInjected": 4,
+      "characterRecorded": 3,
+      "retractedBeforeSend": [
+        {
+          "source": "character-core",
+          "sessionId": "m2-1-web-boot1",
+          "turn": 3,
+          "reason": "event-retracted-or-hidden",
+          "retractedEventIds": [
+            "ev-d409fa23decfbc11ff1bed70"
+          ],
+          "changedDays": [],
+          "seq": 23,
+          "at": "2026-12-09T03:24:12.082Z",
+          "kind": "outbound:retracted-before-send"
+        }
+      ],
+      "outboundBlocked": [
+        {
+          "code": "REMOTE_TAINT_BLOCKED",
+          "modelLocality": "remote",
+          "inferencePolicy": "local-only",
+          "sessionId": "m2-1-web-boot1",
+          "purpose": null,
+          "seq": 31,
+          "at": "2026-12-09T03:24:12.626Z",
+          "kind": "outbound:blocked"
+        }
+      ]
+    },
+    "stderr": "m2-1-acceptance: loopback-only preload active"
+  },
+  "boot2": {
+    "mode": "boot2",
+    "profile": "web",
+    "exit": 130,
+    "timedOut": false,
+    "journalLinesAfter": 5,
+    "requests": [
+      {
+        "index": 1,
+        "path": "/v1/chat/completions",
+        "method": "POST",
+        "bytes": 47366,
+        "hasCharacterContract": true,
+        "hasCharacterCard": true,
+        "hasCharacterState": true,
+        "latestStateNoteHasAurora": false,
+        "latestStateNoteHasCedarLantern": true,
+        "wireBodyHasAurora": false,
+        "wireBodyHasCedarLantern": true
+      }
+    ],
+    "events": [
+      {
+        "kind": "cordis-uninjected-probe",
+        "denied": true
+      },
+      {
+        "kind": "boot2-identity",
+        "at": "2026-12-09T03:24:16.923Z",
+        "characterId": "ch-0f39a7e31b7a434b",
+        "lineageId": "5ac5b715-ba2a-42a3-a8a1-92828d0ecce0"
+      },
+      {
+        "kind": "request-headers-passed",
+        "at": "2026-12-09T03:24:18.287Z",
+        "provider": "probe-loopback",
+        "model": "probe-model",
+        "exactLoopbackRoute": true,
+        "sessionId": "m2-1-web-boot2"
+      },
+      {
+        "kind": "boot2-turn-1",
+        "at": "2026-12-09T03:24:18.468Z",
+        "reason": "completed",
+        "messages": [
+          {
+            "seq": 9,
+            "sourceKind": "user",
+            "hasRpcId": true,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": false,
+            "hasCompass": false
+          },
+          {
+            "seq": 10,
+            "sourceKind": "runtime-context",
+            "hasRpcId": false,
+            "hasCharacterCard": true,
+            "hasCharacterState": true,
+            "hasAurora": false,
+            "hasCompass": true
+          },
+          {
+            "seq": 11,
+            "sourceKind": "skill-catalog",
+            "hasRpcId": false,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": false,
+            "hasCompass": false
+          },
+          {
+            "seq": 12,
+            "sourceKind": "time-context",
+            "hasRpcId": false,
+            "hasCharacterCard": false,
+            "hasCharacterState": false,
+            "hasAurora": false,
+            "hasCompass": false
+          }
+        ]
+      }
+    ],
+    "traceSummary": {
+      "total": 43,
+      "guardUnavailable": 0,
+      "characterOpened": 2,
+      "characterInjected": 5,
+      "characterRecorded": 4,
+      "retractedBeforeSend": [
+        {
+          "source": "character-core",
+          "sessionId": "m2-1-web-boot1",
+          "turn": 3,
+          "reason": "event-retracted-or-hidden",
+          "retractedEventIds": [
+            "ev-d409fa23decfbc11ff1bed70"
+          ],
+          "changedDays": [],
+          "seq": 23,
+          "at": "2026-12-09T03:24:12.082Z",
+          "kind": "outbound:retracted-before-send"
+        }
+      ],
+      "outboundBlocked": [
+        {
+          "code": "REMOTE_TAINT_BLOCKED",
+          "modelLocality": "remote",
+          "inferencePolicy": "local-only",
+          "sessionId": "m2-1-web-boot1",
+          "purpose": null,
+          "seq": 31,
+          "at": "2026-12-09T03:24:12.626Z",
+          "kind": "outbound:blocked"
+        }
+      ]
+    },
+    "stderr": "m2-1-acceptance: loopback-only preload active"
+  },
+  "boot3Headless": {
+    "mode": "headless",
+    "profile": "headless",
+    "exit": 0,
+    "timedOut": false,
+    "journalLinesAfter": 5,
+    "requests": [
+      {
+        "index": 1,
+        "path": "/v1/chat/completions",
+        "method": "POST",
+        "bytes": 26854,
+        "hasCharacterContract": false,
+        "hasCharacterCard": false,
+        "hasCharacterState": false,
+        "latestStateNoteHasAurora": false,
+        "latestStateNoteHasCedarLantern": false,
+        "wireBodyHasAurora": false,
+        "wireBodyHasCedarLantern": false
+      }
+    ],
+    "events": [
+      {
+        "kind": "headless-pre-step",
+        "sourceKind": "user",
+        "hasRpcId": false
+      }
+    ],
+    "traceSummary": {
+      "total": 43,
+      "guardUnavailable": 0,
+      "characterOpened": 2,
+      "characterInjected": 5,
+      "characterRecorded": 4,
+      "retractedBeforeSend": [
+        {
+          "source": "character-core",
+          "sessionId": "m2-1-web-boot1",
+          "turn": 3,
+          "reason": "event-retracted-or-hidden",
+          "retractedEventIds": [
+            "ev-d409fa23decfbc11ff1bed70"
+          ],
+          "changedDays": [],
+          "seq": 23,
+          "at": "2026-12-09T03:24:12.082Z",
+          "kind": "outbound:retracted-before-send"
+        }
+      ],
+      "outboundBlocked": [
+        {
+          "code": "REMOTE_TAINT_BLOCKED",
+          "modelLocality": "remote",
+          "inferencePolicy": "local-only",
+          "sessionId": "m2-1-web-boot1",
+          "purpose": null,
+          "seq": 31,
+          "at": "2026-12-09T03:24:12.626Z",
+          "kind": "outbound:blocked"
+        }
+      ]
+    },
+    "stderr": "m2-1-acceptance: loopback-only preload active\ndsh: warning: 2 entries did not activate\ndsh-memory (file:///F:/deepseek-memory/.agents/worktrees/feat-ai-brain-m2-host-integration/packages/dsh-memory/index.js): pending (waiting for service: webServer)\ndsh-character-host (file:///F:/deepseek-memory/.agents/worktrees/feat-ai-brain-m2-host-integration/packages/dsh-memory/character-host.js): pending (waiting for service: dshMemorySecurity)"
+  }
+}
