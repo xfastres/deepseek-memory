@@ -115,7 +115,7 @@ export class CharacterCore {
       const base={occurred_at:occurredAt,recorded_at:now(),scope:'global',workspace_id:null,domain:'mixed',
         source_kind:'observed',appraiser_meta:meta,evidence:[],facts:[],derived_from:[],depends_on:[],resolves:[]};
       const first=journalRow({...base,type:'role_setup_identity',payload:identityPayload,
-        idempotency_key:'owner-ui:legacy-profile:identity',sensitivity:'normal',taint:'normal'},
+        idempotency_key:'owner-ui:legacy-profile:identity',sensitivity:'normal',taint:'none'},
         cache.events.length+1,heads(cache).journal_head_hash,cache.root.birth_hash);
       const second=journalRow({...base,type:'role_setup_details',payload:details,
         idempotency_key:'owner-ui:legacy-profile:details',sensitivity:'local_only',taint:'local_only',depends_on:[first.event_id]},
