@@ -897,6 +897,9 @@ export function createCharacterHostAdapter({
         });
       }
 
+      // Optional reflection must never break the normal reply if its provenance is unavailable.
+      dispatched.reflectionRoute = null;
+      try {
       if (dispatched.reflectionEnabled && reflectionStillAuthorized && routeSnapshot?.provider && routeSnapshot?.model && routeSnapshot?.endpoint) {
         const meta = sessions.get(dispatched.sessionId);
         const actual = inferenceGuard.resolveTrustedRoute(ctx, routeSnapshot);
@@ -915,6 +918,7 @@ export function createCharacterHostAdapter({
           }
         }
       }
+      } catch { emit('character:reflection-route-unavailable',{sessionId:dispatched.sessionId,turn:dispatched.turn}); }
       return releaseOwned;
     } catch (error) {
       await releaseOwned();

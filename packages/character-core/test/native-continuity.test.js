@@ -88,3 +88,31 @@ test('continuity revisions cannot branch from a superseded note or resolve an al
     note(fourth, d, 'open_question', 'Map', 'Map question resolved again', {status:'resolved', supersedes:two.event_ids[0]})
   ], meta), /continuity question already resolved/u);
 });
+
+test('new cloud reflections need explicit permission and never promote old local sources', async t => {
+  const { core } = await repository(t);
+  const first = turn('We chose the cedar design.', {time:at(1),session:'cloud-first'});
+  const id = await owner(core,first,1);
+  const newNote = note(first,id,'decision','Design','Cedar chosen for prototype');
+  const result = await core.ingestHostModelEvaluation(first,id,[newNote],meta,{
+    reflection:{visibility:'cloud',eventIds:[],memoryIds:[]},authorize:()=>true,
+  });
+  assert.equal(result.status,'done');
+  const enabled={...remote,roleReflection:true};
+  assert.match((await core.compile('',enabled)).xml,/Cedar chosen for prototype/u);
+  assert.doesNotMatch((await core.compile('',remote)).xml,/Cedar chosen for prototype/u);
+  const second=turn('We also discussed a violet design.',{time:at(2),session:'local-source'});
+  const secondId=await owner(core,second,2);
+  const localResult=await core.ingestHostModelEvaluation(second,secondId,[note(second,secondId,'topic','Design','Violet local idea')],meta);
+  assert.doesNotMatch((await core.compile('',enabled)).xml,/Violet local idea/u);
+  const third=turn('We reviewed the next option.',{time:at(3),session:'cloud-third'});
+  const thirdId=await owner(core,third,3);
+  await assert.rejects(core.ingestHostModelEvaluation(third,thirdId,[note(third,thirdId,'topic','Review','Next option')],meta,{
+    reflection:{visibility:'cloud',eventIds:localResult.event_ids,memoryIds:[]},authorize:()=>true,
+  }),/reflection source unavailable/u);
+  await assert.rejects(core.ingestHostModelEvaluation(third,thirdId,[note(third,thirdId,'topic','Review','Next option')],meta,{
+    reflection:{visibility:'cloud',eventIds:[],memoryIds:[]},authorize:()=>false,
+  }),/authorization unavailable/u);
+  await control(core,'withdraw-cloud-source',id,'retract',null,{time:at(4)});
+  assert.doesNotMatch((await core.compile('',enabled)).xml,/Cedar chosen for prototype/u);
+});

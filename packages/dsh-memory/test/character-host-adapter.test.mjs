@@ -1672,3 +1672,44 @@ test('[Isolated host] standard onboarding does not capture or inject before owne
     assert.match(await next('after-activation'),/Character: 小满/u);
   }finally{await ctx.disposeLocal();await mem.disposeLocal();}
 });
+
+test('[Isolated host] live model tool proposals commit only after a completed turn and reach next-session context', {timeout:15000},async t=>{
+  const dir=await tempDir(t,'role-reflection-live-');
+  const sink=await startLoopbackHttpSink(t);
+  const host=createIsolatedDshHost({dataDir:dir,baseURL:sink.baseURL});
+  await host.settingsPromise;
+  await writeSettings(dir,{enabled:true,inferencePolicy:'local-only',roleReflection:true});
+  const mem=host.makePluginCtx('dsh-memory',['webServer','tools','systemPrompt','llm','sessionQuery']);
+  applyMemory(mem,{dataDir:dir});
+  const ctx=host.makePluginCtx('dsh-character-host',characterInject);
+  const adapter=applyCharacterHost(ctx,{dataDir:dir,characterDir:join(dir,'character-core'),
+    characterOptions:{bornName:'Echo',bornAt:'2026-12-09T00:00:00.000Z'},now:()=>new Date('2026-12-09T02:00:00.000Z')});
+  try {
+    const id='reflection-session',header={id,origin:'web'};
+    const userText='We selected a cedar lantern for the prototype.';
+    const events=makeCompletedTurnEvents({userText});
+    for(const event of events.filter(row=>row.type==='assistant/message'))event.data.message.source.provider=host.providerId;
+    host.sessionStore.set(id,{header,inheritedEventCount:0,events});
+    host.emitSync('session/created',{id,header});
+    const agent={id,turn:1},signal=new AbortController().signal,modelSelection={provider:host.providerId,model:'loopback-model'};
+    await host.runAsyncWaterfall('agent/pre-step',{agent,turn:1,step:1,signal,modelSelection,messages:[
+      {role:'user',content:[{type:'text',text:userText}],source:{kind:'user',rpcId:'rpc-reflect'}}]});
+    const prompt=host.contexts.get(CHARACTER_CONTEXT_NAME).text({agent,scope:agent,signal,modelSelection});
+    const tool=host.tools.get('role_reflect');assert.ok(tool);
+    const args={notes:[{kind:'decision',topic:'Prototype',summary:'Cedar lantern selected',user_quote:userText}],
+      feeling:{label:'开心',valence_tier:1,arousal_tier:1,cause_text:'A joint choice',user_quote:userText}};
+    assert.equal((await tool.execute(args,{agent,turn:1,signal,callId:'reflection-early'})).ok,false);
+    const prep=await host.llm.prepareCall({...modelSelection,sessionId:id});
+    for await(const _ of prep.stream({...modelSelection,sessionId:id,signal,messages:[{role:'user',content:prompt}]})){}
+    assert.equal((await tool.execute(args,{agent,turn:1,signal,callId:'reflection-call'})).ok,true);
+    assert.equal((await tool.execute(args,{agent,turn:1,signal,callId:'reflection-duplicate'})).ok,false);
+    const core=await adapter.open();
+    assert.doesNotMatch((await core.compile('',{workspaceId:'default',routeView:'local',now:'2026-12-09T02:00:00.000Z'})).xml,/Cedar lantern selected/u);
+    host.emitSync('session/event',{id},events.at(-1));
+    await adapter.drainPendingWrites();
+    const next=await core.compile('',{workspaceId:'default',routeView:'local',now:'2026-12-09T02:00:00.000Z'});
+    assert.match(next.xml,/Cedar lantern selected/u);
+    assert.match(next.xml,/开心/u);
+    assert.doesNotMatch((await core.compile('',{workspaceId:'default',routeView:'remote',roleReflection:true,now:'2026-12-09T02:00:00.000Z'})).xml,/Cedar lantern selected/u);
+  } finally {await ctx.disposeLocal();await mem.disposeLocal();}
+});
