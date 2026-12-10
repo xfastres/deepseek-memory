@@ -106,7 +106,7 @@ export function compileContext(projection, query = '', options = {}) {
   const pieces = [];
   const add = (segment, priority, key, text, eventIds = []) => pieces.push({ segment, priority, key, text, eventIds });
   add('contract', 0, 'contract', contract);
-  add('card', 0, 'identity', `Character: ${sanitizeMemoryText(name ?? 'AI Brain', 32)}\nID: ${id}\nOrigin: creator`);
+  add('card', 0, 'identity', `Character: ${sanitizeMemoryText(name ?? 'AI Brain', 32)}\nID: ${id}\nOrigin: creator`,identity.profile_source_id?[identity.profile_source_id]:[]);
   if (identity.initial_context?.relationship_note) add('card', 1, 'origin-context',
     describe('Initial relationship', identity.initial_context.relationship_note, 120));
   add('card', 1, 'personality', 'Personality [inferred]: ' + Object.entries(state.traits).map(([key, value]) =>

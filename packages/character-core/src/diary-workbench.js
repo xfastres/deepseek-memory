@@ -211,9 +211,15 @@ export function readWorkbenchProjection(result,{day,before,limit=18,timeZone=utc
   const episodes=[...result.episodes.values()].filter(row=>row.workspace_id===workspaceId).sort(newest);
   const recents=rows.filter(row=>reflection(row)).sort(newest);
   const state=result.state;
+  const details=result.usable.find(row=>row.type==='role_setup_details')?.payload;
   const character={name:state.identity.display_name, intro:null,
     emotion:state.active_emotions[0]?.label ?? null,
-    focus:boundedText(recents.find(row=>row.type==='interest_event')?.payload.topic) || null};
+    focus:boundedText(recents.find(row=>row.type==='interest_event')?.payload.topic) || null,
+    relationship:state.identity.initial_context.relationship_note,
+    ...(details?{look:details.look,background:details.background,voiceGuides:details.voiceGuides}:{}),
+    interests:state.interests.filter(item=>item.floor>0).slice(0,5).map(item=>item.topic),
+    opinions:state.opinions.slice(-4).map(item=>({topic:item.topic,position:item.position}))};
+  const legacyProfileRecorded=result.events.some(row=>['rename_character','role_setup_identity'].includes(row.type));
   const days=page.map(m=>({day:m.payload.day,zone:m.payload.zone ?? utc,recordedAt:m.recorded_at}));
   const episodeIds=new Set(episodes.map(row=>row.event_id));
   const linkedEpisodes=new Set(recents.flatMap(row=>references(row)).filter(id=>episodeIds.has(id)));
@@ -251,5 +257,5 @@ export function readWorkbenchProjection(result,{day,before,limit=18,timeZone=utc
       return [{day:calendarDay(row.occurred_at,diary.zone),...source(row,titleOf(row))}];
     });
   }
-  return {character,archive:{days,nextBefore:hasMore?days.at(-1).day:null},diary,experiences,growth};
+  return {character,legacyProfileRecorded,archive:{days,nextBefore:hasMore?days.at(-1).day:null},diary,experiences,growth};
 }

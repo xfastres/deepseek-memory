@@ -548,14 +548,18 @@ export function createCharacterHostAdapter({
   async function awaitPriorTurnWrites(workspaceId, signal) {
     const writes = [...(pendingTurnsByWorkspace.get(workspaceId) ?? [])];
     if (!writes.length || signal.aborted) return;
-    let cancel;
+    let cancel,timer;
     const aborted = new Promise(resolve=>{
       cancel=resolve;
       signal.addEventListener('abort',cancel,{once:true});
       if(signal.aborted)cancel();
     });
-    try { await Promise.race([Promise.allSettled(writes),aborted]); }
-    finally { signal.removeEventListener('abort',cancel); }
+    // A failed or stuck L0 reader must not freeze the primary chat.
+    const deadline=new Promise(resolve=>{timer=setTimeout(()=>resolve('timeout'),3000);});
+    try {
+      const outcome=await Promise.race([Promise.allSettled(writes),aborted,deadline]);
+      if(outcome==='timeout')emit('character:continuity-wait-timeout',{workspaceId});
+    } finally { clearTimeout(timer);signal.removeEventListener('abort',cancel); }
   }
 
   async function prepareContextForPreStep(payload) {
@@ -798,7 +802,17 @@ export function createCharacterHostAdapter({
 
   async function createRole(body) {
     if (!workspaceIsVisible() || !requireExplicitBirth) throw Object.assign(new Error('role setup unavailable'),{code:'character-workspace-unavailable'});
-    const birthOptions = roleBirthOptions(body);
+    const {mode='create',...fields}=body;
+    if(!['create','complete-legacy'].includes(mode))throw Object.assign(new Error('invalid role setup'),{code:'invalid-role-setup'});
+    const birthOptions = roleBirthOptions(fields);
+    if(mode==='complete-legacy'){
+      const opened=await ensureOpen({existingOnly:true});
+      try{return await opened.completeLegacyProfile(birthOptions,now().toISOString());}
+      catch(error){
+        if(String(error?.message).includes('legacy setup not available'))throw Object.assign(new Error('legacy setup not available'),{code:'role-exists-or-busy'});
+        throw error;
+      }
+    }
     if (core || opening) throw Object.assign(new Error('role already exists or is opening'),{code:'role-exists-or-busy'});
     try {
       await ensureOpen({birthOptions:{...birthOptions,bornAt:now().toISOString()}});
@@ -834,10 +848,12 @@ export function createCharacterHostAdapter({
         timeZone, now:now().toISOString(), l1Head:fence.head, requireVerifiedL1:true,
       });
       if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
-      return {...value,character:{...value.character,bornAt:identity.born_at,
+      const legacySetupAvailable=requireExplicitBirth&&identity.born_name==='AI Brain'&&identity.first_words==='Hello.'&&
+        !value.legacyProfileRecorded&&value.character.name==='AI Brain';
+      return {...value,legacySetupAvailable,character:{bornAt:identity.born_at,
         firstWords:identity.first_words,relationship:identity.initial_context.relationship_note,
         look:identity.initial_context.look_desc,background:identity.initial_context.background_note,
-        voiceGuides:identity.constitution.voice_guides}};
+        voiceGuides:identity.constitution.voice_guides,...value.character}};
     } finally {
       await fence.release();
       if (!workspaceIsVisible()) throw new Error('character workspace unavailable');

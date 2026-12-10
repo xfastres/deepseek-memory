@@ -7,6 +7,7 @@ window.__ModuleLoader__.load({
     const NS = '@local/dsh-memory';
     const PANEL = 'memory';
     const zh = {
+      wbLegacySetup:'补全角色档案',wbLegacyHint:'保留这个角色原有的记忆、身份和诞生时间，只补充它的设定。',wbLegacyConfirm:'保存角色档案',wbProfileInterests:'兴趣',wbProfileOpinions:'观点',
       wbProfile:'角色档案', wbBirthTitle:'一个新的开始', wbBirthIntro:'创造一个独特的角色。它的经历、性格和故事，将在未来逐渐形成。', wbBirthStart:'开始创造', wbBirthName:'角色名称', wbBirthPersonality:'初始性格', wbBirthNatural:'不预设，自然成长', wbBirthWarm:'温柔细腻', wbBirthCurious:'好奇活泼', wbBirthIndependent:'理性独立', wbBirthCustom:'自定义', wbBirthLook:'外貌描述（可选）', wbBirthBackground:'背景与初始想象（可选）', wbBirthStyle:'表达风格（可选）', wbBirthRelation:'初始关系', wbBirthCreator:'你始终是角色的创造者。其他关系可以在相处中变化。', wbBirthFriend:'朋友', wbBirthFamily:'家人', wbBirthPartner:'虚拟伴侣', wbBirthConfirm:'让角色诞生', wbBirthError:'暂时无法创建角色，请检查填写内容或刷新重试。', wbBirthBusy:'正在创建…', wbBornAt:'诞生日期', wbFirstWords:'出生寄语', wbChatHint:'现在可以返回聊天，与这个角色开始交流。',
       wbDiary:'日记', wbShared:'共同经历', wbGrowth:'成长轨迹', wbManage:'记忆管理', wbAdvanced:'高级诊断', wbLocale:'zh-CN',
       wbDates:'日记归档', wbLatest:'返回最新日记', wbChooseDate:'选择日期', wbGo:'前往', wbOlder:'更早的日期', wbNewer:'较近的日期', wbDayDiary:'查看当天日记',
@@ -99,6 +100,7 @@ window.__ModuleLoader__.load({
       kindConstraint: '约束记忆', kindDynamic: '动态记忆',
     };
     const en = {
+      wbLegacySetup:'Complete character profile',wbLegacyHint:'Keep this character’s existing identity, memories and birth date; only complete its profile.',wbLegacyConfirm:'Save character profile',wbProfileInterests:'Interests',wbProfileOpinions:'Views',
       wbProfile:'Character profile', wbBirthTitle:'A new beginning', wbBirthIntro:'Create a unique character. Its experiences, personality and story will develop over time.', wbBirthStart:'Start creating', wbBirthName:'Character name', wbBirthPersonality:'Initial personality', wbBirthNatural:'Let it develop naturally', wbBirthWarm:'Warm and gentle', wbBirthCurious:'Curious and lively', wbBirthIndependent:'Rational and independent', wbBirthCustom:'Custom', wbBirthLook:'Appearance (optional)', wbBirthBackground:'Background and initial ideas (optional)', wbBirthStyle:'Voice style (optional)', wbBirthRelation:'Initial relationship', wbBirthCreator:'You are always the creator. Other relationships may evolve over time.', wbBirthFriend:'Friend', wbBirthFamily:'Family', wbBirthPartner:'Virtual partner', wbBirthConfirm:'Create character', wbBirthError:'Could not create the character. Check the fields or refresh and try again.', wbBirthBusy:'Creating…', wbBornAt:'Birth date', wbFirstWords:'Birth greeting', wbChatHint:'Return to chat to begin talking with your character.',
       wbDiary:'Diary', wbShared:'Shared experiences', wbGrowth:'Growth', wbManage:'Manage memories', wbAdvanced:'Diagnostics', wbLocale:'en',
       wbDates:'Diary archive', wbLatest:'Back to latest diary', wbChooseDate:'Choose a date', wbGo:'Go', wbOlder:'Earlier dates', wbNewer:'Newer dates', wbDayDiary:'Read that day’s diary',
@@ -1622,6 +1624,8 @@ window.__ModuleLoader__.load({
       if (!ws || !ws.character || !Array.isArray(ws.archive?.days) ||
         !Array.isArray(ws.experiences) || !Array.isArray(ws.growth)) throw hostError('unexpected');
       const character = Object.fromEntries(['name', 'intro', 'emotion', 'focus','bornAt','firstWords','relationship','look','background'].map(key => [key, copy(ws.character[key])]));
+      character.interests=Array.isArray(ws.character.interests)?ws.character.interests.filter(copy).slice(0,5):[];
+      character.opinions=Array.isArray(ws.character.opinions)?ws.character.opinions.filter(x=>copy(x?.topic)&&copy(x?.position)).slice(0,4):[];
       const rows = (items, field) => items.filter(item => civilDay(item?.day) && copy(item[field])).map(item => ({
         day: item.day, text: item[field], kind: copy(item.kind), id: copy(item.id),
         sourceIds: Array.isArray(item.sourceIds) ? item.sourceIds.filter(copy) : [],
@@ -1631,7 +1635,7 @@ window.__ModuleLoader__.load({
       if (diary != null && (!civilDay(diary.day) || !Array.isArray(diary.paragraphs) || !diary.paragraphs.every(copy))) {
         throw hostError('unexpected');
       }
-      return { character, days, nextBefore: civilDay(ws.archive.nextBefore) ? ws.archive.nextBefore : null,
+      return { character, legacySetupAvailable:ws.legacySetupAvailable===true, days, nextBefore: civilDay(ws.archive.nextBefore) ? ws.archive.nextBefore : null,
         diary: !diary ? null : {day:diary.day, zone:copy(diary.zone), paragraphs:diary.paragraphs,
           recordedAt:copy(diary.recordedAt), backfilled:diary.backfilled === true,
           linkedExperiences:Array.isArray(diary.linkedExperiences) ? rows(diary.linkedExperiences, 'title') : [],
@@ -1648,6 +1652,7 @@ window.__ModuleLoader__.load({
       const [pick, setPick] = useState('');
       const [selectedSource, setSelectedSource] = useState(null);
       const [birthStep,setBirthStep]=useState(0);
+      const [legacySetup,setLegacySetup]=useState(false);
       const [birth,setBirth]=useState({name:'',preset:'natural',personality:'',look:'',background:'',style:'',relationship:'natural',relationshipNote:''});
       const [birthBusy,setBirthBusy]=useState(false);
       const [birthError,setBirthError]=useState(false);
@@ -1680,7 +1685,7 @@ window.__ModuleLoader__.load({
       }, [toolsArea]);
       const current = result?.key === requestKey ? result : null;
       const view = current?.view, story = view?.diary;
-      const setup = current?.setup === true;
+      const setup = current?.setup === true || (legacySetup && view?.legacySetupAvailable===true);
       const birthField=(key,label,max,required=false)=>h('label',{key},t(label),
         h('input',{value:birth[key],maxLength:max,required,disabled:birthBusy,onChange:e=>setBirth(old=>({...old,[key]:e.target.value}))}));
       const birthSelect=(key,label,options)=>h('label',{key},t(label),
@@ -1691,8 +1696,8 @@ window.__ModuleLoader__.load({
         if(birthFlight.current)return;
         birthFlight.current=true;setBirthBusy(true);setBirthError(false);
         try{
-          await createHostClient(fetch).createRole({...birth,locale:t('wbLocale')});
-          setBirthStep(0);setBirth({name:'',preset:'natural',personality:'',look:'',background:'',style:'',relationship:'natural',relationshipNote:''});
+          await createHostClient(fetch).createRole({...birth,mode:legacySetup?'complete-legacy':'create',locale:t('wbLocale')});
+          setLegacySetup(false);setBirthStep(0);setBirth({name:'',preset:'natural',personality:'',look:'',background:'',style:'',relationship:'natural',relationshipNote:''});
           setArea('profile');reload();
         }catch{setBirthError(true);}
         finally{birthFlight.current=false;setBirthBusy(false);}
@@ -1704,6 +1709,7 @@ window.__ModuleLoader__.load({
       const loading = !toolsArea && !current;
       const unavailable = ['character-workspace-unavailable','not-mounted','forbidden','unauthorized'].includes(current?.error);
       const changeArea = next => {
+        if(next!==area&&!birthBusy){setLegacySetup(false);setBirthError(false);}
         if (next !== area && (toolsArea || next === 'manage' || next === 'advanced')) {
           setResult(next === 'manage' || next === 'advanced' ? {identity:person?.name ? {name:person.name} : null} : null);
         }
@@ -1755,7 +1761,7 @@ window.__ModuleLoader__.load({
             h('span', {className:'dm-dot','aria-hidden':true}),t('wbLoading')),
           h('div',{className:'dm-skeleton','aria-hidden':true}));
       } else if (setup) {
-        content=h('section',{className:'dm-wb-state dm-wb-birth'},h('h2',null,t('wbBirthTitle')),h('p',null,t('wbBirthIntro')),
+        content=h('section',{className:'dm-wb-state dm-wb-birth'},h('h2',null,t(legacySetup?'wbLegacySetup':'wbBirthTitle')),h('p',null,t(legacySetup?'wbLegacyHint':'wbBirthIntro')),
           birthStep===0?h('button',{type:'button',className:'dm-primary',onClick:()=>setBirthStep(1)},t('wbBirthStart')):
           h('form',{onSubmit:submitBirth},
             birthField('name','wbBirthName',32,true),
@@ -1765,7 +1771,8 @@ window.__ModuleLoader__.load({
             h('p',null,t('wbBirthCreator')),
             birthSelect('relationship','wbBirthRelation',[['natural','wbBirthNatural'],['friend','wbBirthFriend'],['family','wbBirthFamily'],['partner','wbBirthPartner'],['custom','wbBirthCustom']]),
             birth.relationship==='custom'?birthField('relationshipNote','wbBirthCustom',120,true):null,
-            h('button',{type:'submit',className:'dm-primary',disabled:birthBusy||!birth.name.trim()},t(birthBusy?'wbBirthBusy':'wbBirthConfirm')),
+            h('button',{type:'submit',className:'dm-primary',disabled:birthBusy||!birth.name.trim()},t(birthBusy?'wbBirthBusy':legacySetup?'wbLegacyConfirm':'wbBirthConfirm')),
+            legacySetup?h('button',{type:'button',disabled:birthBusy,onClick:()=>{setLegacySetup(false);setBirthError(false);}},t('cancel')):null,
             birthError?h('p',{role:'alert'},t('wbBirthError')):null));
       } else if (!view && !(calendar && area === 'diary')) {
         content = h('div', { className:'dm-wb-state', role:unavailable?'status':'alert' },
@@ -1776,6 +1783,8 @@ window.__ModuleLoader__.load({
           person?.bornAt?h('p',null,t('wbBornAt')+'：'+dateLabel(person.bornAt.slice(0,10),t,true)):null,
           h('p',null,t('wbBirthCreator')),person?.relationship?h('p',null,t('wbBirthRelation')+'：'+person.relationship):null,
           person?.look?h('p',null,person.look):null,person?.background?h('p',null,person.background):null,
+          person?.interests?.length?h('div',null,h('h3',null,t('wbProfileInterests')),h('p',null,person.interests.join(' · '))):null,
+          person?.opinions?.length?h('div',null,h('h3',null,t('wbProfileOpinions')),h('ul',null,person.opinions.map((item,i)=>h('li',{key:i},item.topic+'：'+item.position)))):null,
           person?.firstWords?h('div',null,h('h3',null,t('wbFirstWords')),h('p',null,person.firstWords)):null,
           h('p',null,t('wbChatHint')));
       } else if (area === 'diary') {
@@ -1829,6 +1838,7 @@ window.__ModuleLoader__.load({
             person?.intro?h('p',null,person.intro):null,
             person?.emotion||person?.focus?h('p',{className:'dm-wb-now'},[person.emotion&&t('wbMood')+person.emotion,person.focus&&t('wbFocus')+person.focus].filter(Boolean).join(' · ')):null),
           !toolsArea?h('button',{type:'button',className:'dm-wb-refresh dm-primary',disabled:loading,onClick:reload},t('refresh')):null),
+        view?.legacySetupAvailable&&!setup?h('div',{className:'dm-wb-state'},h('p',null,t('wbLegacyHint')),h('button',{type:'button',className:'dm-primary',onClick:()=>{setBirth(old=>({...old,name:person?.name||''}));setBirthStep(1);setLegacySetup(true);}},t('wbLegacySetup'))):null,
         h('nav',{className:'dm-wb-tabs','aria-label':t('panel')},...Object.keys(sections).map(tab)),
         h('div',{className:'dm-wb-pane',key:area},content));
     }

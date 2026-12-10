@@ -2,7 +2,7 @@ import { sandboxActivities } from './sandbox-activities.js';
 import { calendarDay, reconcileCalendar, readWorkbenchProjection } from './diary-workbench.js';
 export { calendarDay } from './diary-workbench.js';
 import { request } from 'node:http';
-import { CharacterStore, journalRow } from './store.js';
+import { CharacterStore, journalRow, boundedText } from './store.js';
 import { assertNoSensitiveText, makeDraft, providerBatches, turnFingerprint, turnKey,
   validateCandidate, validateTurn } from './extractor-validator.js';
 import { project, semanticStateHash, validateAgainstHistory } from './projection.js';
@@ -90,6 +90,39 @@ export class CharacterCore {
 
   async identity() {
     return this.#store.withStore(cache => structuredClone(cache.root));
+  }
+
+  // Trusted local owner action, not fabricated chat evidence or a model tool.
+  // The original root, character ID, birth timestamp and existing journal are
+  // immutable. Details remain local; only name/relationship have the same
+  // scope as the existing identity card. The single append is lock-protected.
+  async completeLegacyProfile(options, occurredAt = now()) {
+    const context=options?.initialContext;
+    const name=options?.bornName;
+    const nullable=(value,max)=>value===null||boundedText(value,max);
+    const details={look:context?.look_desc,background:context?.background_note,
+      voiceGuides:options?.constitution?.voice_guides};
+    requireThat(boundedText(name,32)&&nullable(context?.relationship_note,120)&&
+      nullable(details.look,120)&&nullable(details.background,120)&&Array.isArray(details.voiceGuides)&&
+      details.voiceGuides.length>=2&&details.voiceGuides.length<=4&&details.voiceGuides.every(x=>boundedText(x,40))&&timestamp(occurredAt),'invalid owner profile');
+    const identityPayload={display_name:name,relationship_note:context.relationship_note};
+    assertNoSensitiveText({identityPayload,details});
+    return this.#store.withStore(async(cache,lock)=>{
+      requireThat(cache.root.born_name==='AI Brain'&&cache.root.first_words==='Hello.'&&
+        !cache.events.some(row=>['rename_character','role_setup_identity'].includes(row.type))&&occurredAt>=cache.root.born_at,
+        'legacy setup not available');
+      const meta={provider:'trusted-host',model:'owner-ui',prompt_version:'role-setup@1',calibration_version:null};
+      const base={occurred_at:occurredAt,recorded_at:now(),scope:'global',workspace_id:null,domain:'mixed',
+        source_kind:'observed',appraiser_meta:meta,evidence:[],facts:[],derived_from:[],depends_on:[],resolves:[]};
+      const first=journalRow({...base,type:'role_setup_identity',payload:identityPayload,
+        idempotency_key:'owner-ui:legacy-profile:identity',sensitivity:'normal',taint:'normal'},
+        cache.events.length+1,heads(cache).journal_head_hash,cache.root.birth_hash);
+      const second=journalRow({...base,type:'role_setup_details',payload:details,
+        idempotency_key:'owner-ui:legacy-profile:details',sensitivity:'local_only',taint:'local_only',depends_on:[first.event_id]},
+        cache.events.length+2,first.hash,cache.root.birth_hash);
+      await this.#store.append(cache,lock,[first,second]);
+      return {name,bornAt:cache.root.born_at,firstWords:cache.root.first_words};
+    });
   }
 
   async close() {

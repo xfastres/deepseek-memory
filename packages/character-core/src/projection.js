@@ -307,10 +307,14 @@ export function project(root, journal, l1, options) {
   const relationship = { contract: { origin: 'creator' }, narrative: [], tension: { conflicts: [] } };
   const conflicts = new Map();
   let display_name = root.born_name;
+  let relationshipNote = root.initial_context.relationship_note;
+  let profileSource = null;
   for (const row of usable) {
     const p = row.payload, id = row.event_id;
     switch (row.type) {
       case 'rename_character': display_name = p.display_name; break;
+      case 'role_setup_identity':
+        display_name=p.display_name;relationshipNote=p.relationship_note;profileSource=id;break;
       case 'opinion_event': {
         const topic = p.topic.normalize('NFKC').toLowerCase().trim(), prior = opinions.get(topic);
         if (p.op === 'form' && !prior) opinions.set(topic, { id, topic: p.topic, position: p.position, origin: p.origin, challenges: [] });
@@ -361,7 +365,8 @@ export function project(root, journal, l1, options) {
   const state = {
     identity: { character_id: root.character_id, lineage_id: root.lineage_id, birth_hash: root.birth_hash,
       born_name: root.born_name, born_at: root.born_at, display_name, origin_relation: root.origin_relation,
-      constitution: root.constitution, initial_context: { relationship_note: root.initial_context.relationship_note } },
+      constitution: root.constitution, initial_context: { relationship_note: relationshipNote },
+      ...(profileSource?{profile_source_id:profileSource}:{}) },
     ...disposition, stablePersonalityUpdates: false, ...interests(root, usable, episodes),
     relationship, opinions: [...opinions.values()], interaction_preferences: [...preferences.values()],
     chapters, openLoops, active_emotions: affect.slots, mixed_emotion: affect.mixed,
@@ -409,7 +414,7 @@ export function validateAgainstHistory(draft, lookup, projected) {
     // A calendar marker is bookkeeping. Neither it nor a reading derived from it
     // can be promoted to experience or appraisal evidence. Owner controls may
     // still retract the marker itself through their separately validated target.
-    requireThat(!['sandbox_diary','character_diary_calendar'].includes(source?.type), 'diary cannot be used as source evidence');
+    requireThat(!['sandbox_diary','character_diary_calendar','role_setup_identity','role_setup_details'].includes(source?.type), 'bookkeeping cannot be used as source evidence');
     const effective = projected?.lineage.get(id);
     requireThat(source && source.type !== 'amendment' && source.occurred_at <= draft.occurred_at &&
       (source.scope === 'global' || source.scope === draft.scope && source.workspace_id === draft.workspace_id), 'invalid or cross-workspace dependency');

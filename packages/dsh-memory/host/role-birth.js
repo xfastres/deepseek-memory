@@ -24,7 +24,7 @@ export function roleBirthOptions(body) {
   const preset = body.preset ?? 'natural';
   const relation = body.relationship ?? 'natural';
   const locale = body.locale ?? 'zh-CN';
-  if (!Object.hasOwn(presets,preset) || !relationships.includes(relation) || !['zh-CN','en'].includes(locale)) fail();
+  if (typeof preset!=='string'||!Object.hasOwn(presets,preset) || !relationships.includes(relation) || !['zh-CN','en'].includes(locale)) fail();
   const custom = field(body.personality,40,preset==='custom');
   const look = field(body.look,120);
   const background = field(body.background,120);
