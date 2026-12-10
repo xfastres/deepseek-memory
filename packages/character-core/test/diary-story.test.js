@@ -55,3 +55,34 @@ test('a correction beats newer routine entries; an inference is never presented 
   assert.match(guess,/猜|推测/);
   assert.doesNotMatch(guess,/你说|你告诉|答应|「可能/);
 });
+
+test('two distinct dated feelings about one moment are read in order with both visible sources', async t => {
+  const {core}=await repository(t);
+  const id=await add(core,'窗边的风铃',{key:'chime',time:at(1)}, {}, {source_kind:'observed'});
+  async function feeling(key,label,valence,time) {
+    const input=turn('听见风铃',{time:at(time)});
+    return core.appendOwnerEvent(input,candidate(input,'appraisal',{episode_id:id,
+      emotions:[{label,valence_tier:valence,arousal_tier:1,cause_kind:'event',cause_text:'听见风铃'}]},
+      {derived_from:[id]}),key);
+  }
+  const early=await feeling('curious','好奇',0,2);
+  const later=await feeling('relieved','释然',1,5);
+  await mark(core);
+  let diary=await page(core);
+  assert.equal(diary.paragraphs.length,1,'both feelings belong to the same experience');
+  assert.match(diary.paragraphs[0],/风铃.*好奇.*释然/);
+  assert.ok([early,later].every(id=>diary.sources.some(row=>row.id===id)));
+  await control(core,'withdraw-later-feeling',later,'retract',null,{time:at(22)});
+  diary=await page(core);
+  assert.match(diary.paragraphs[0],/风铃.*好奇/);
+  assert.doesNotMatch(JSON.stringify(diary),/释然/);
+});
+
+test('host-generated title and summary prefixes do not extend the displayed chat excerpt', async t => {
+  const {core}=await repository(t);
+  await add(core,'一起给小灯换位置',{key:'host-shaped',time:at(2)}, {summary:'一起给小灯换位置，还有一段不在标题里的聊天内容。'}, {source_kind:'user_stated'});
+  await mark(core);
+  const diary=await page(core);
+  assert.match(diary.paragraphs[0],/一起给小灯换位置/);
+  assert.doesNotMatch(JSON.stringify(diary),/不在标题里的聊天内容/);
+});

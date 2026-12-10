@@ -144,25 +144,38 @@ function renderDay(marker, rows, episodes, visibleTasks) {
     const ref=source(row,title,kind); used.set(ref.id,ref); return ref.title;
   };
   const moments=episodes.filter(onDay).sort(storyOrder).slice(0,3);
-  const reflections=rows.filter(onDay);
+  const reflections=rows.filter(onDay); // already newest first
+  const appraisals=new Map(), narrated=new Set();
+  for (const row of reflections) {
+    if (row.type!=='appraisal' || !row.payload.emotions.length) continue;
+    const id=row.payload.episode_id, pair=appraisals.get(id);
+    if (pair) pair.earliest=row;
+    else appraisals.set(id,{latest:row,earliest:row});
+  }
   let reflectionCount=0;
   for (const moment of moments) {
     remember(moment,titleOf(moment));
     let line=episodeLine(moment);
-    // Same day is not a causal link. Only attach the newest recorded appraisal
-    // of this exact experience; unrelated reflections keep their own paragraph.
-    const feeling=reflections.find(row=>row.type==='appraisal' &&
-      row.payload.episode_id===moment.event_id && row.payload.emotions.length);
-    if (feeling) {
-      const label=remember(feeling,reflection(feeling).text,'feeling');
-      line+=' 想起这件事，我还记得当时的感受：'+asSentence(label);
+    // Only explicit links justify placing a feeling next to this episode. A
+    // changed label at a strictly later instant can show an arc; do not invent
+    // a transition between appraisals recorded at the same time.
+    const pair=appraisals.get(moment.event_id);
+    if (pair && reflectionCount<3) {
+      const {earliest,latest}=pair, first=reflection(earliest).text, last=reflection(latest).text;
+      if (reflectionCount<2 && earliest.occurred_at<latest.occurred_at && first!==last) {
+        remember(earliest,first,'feeling');
+        line+=' 一开始我记下的感受是'+first+'，后来是'+asSentence(last);
+        reflectionCount++;
+      } else line+=' 想起这件事，我还记得当时的感受：'+asSentence(last);
+      remember(latest,last,'feeling');
+      narrated.add(moment.event_id);
       reflectionCount++;
     }
     paragraphs.push(line);
   }
   for(const row of reflections) {
     if (reflectionCount===3) break;
-    if (used.has(row.event_id)) continue;
+    if (used.has(row.event_id) || row.type==='appraisal' && narrated.has(row.payload.episode_id)) continue;
     const r=reflection(row);
     if (!r?.text) continue;
     const value=remember(row,r.text,r.kind);
