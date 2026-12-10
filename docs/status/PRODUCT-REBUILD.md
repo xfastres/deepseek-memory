@@ -100,3 +100,10 @@
 - [ff47741 实装 Chromium](https://github.com/xfastres/deepseek-memory/actions/runs/48589694255) 在官方 DSH 0.2.2-rc.5 Web Profile 内完成真实侧栏点击、创建、启用、Tab/Enter 打开日记、360px 无横向溢出、查看档案、保存暂停及再打开日记；保存了 5 张合成角色的真实截图。未调用模型。Ubuntu 26.04 runner 的依赖安装缺字体，浏览器 job 改为 Ubuntu 24.04 后通过，不影响其他宿主测试。
 - 实际 360px 截图发现日记日期控件和空态之间因双栏最小高度导致不必要的间隔；窄屏取消网格行拉伸，追加实际像素间距断言。首轮响应式修复未过布局断言，后续将窄屏切为自然块级流。[8db9a27 Chromium 复验](https://github.com/xfastres/deepseek-memory/actions/runs/48591264160) 通过：360px 面板 scrollWidth 仍为 360px，日期控件到空日记标题约 47px，并通过创建、启用、键盘日记、档案及暂停恢复路径。桌面不受窄屏样式影响；[同提交已安装 Web 主链](https://github.com/xfastres/deepseek-memory/actions/runs/48591264073) 也通过。
 - 安装／撤销代码 [416504a 双平台回归](https://github.com/xfastres/deepseek-memory/actions/runs/48587511861) 的 Linux 和 Windows 均已通过，不等于 Windows 原生 Desktop。另修复压力下 Windows 组合测试的冷 Git 依赖和测试时限，本地 DSH 476/476；生产权限、请求超时、保存读回不变。
+
+### 改正误导的项目隔离提示，复验真实界面
+
+- [ce87d1d](https://github.com/xfastres/deepseek-memory/commit/ce87d1d7aa78f72ff83d20ec684e39272dfccde9) 在「此刻」明确：手动选择 DSH 项目不代表隔离角色记忆。没开放一键开聊，没有改动记忆策略或启用任何模型。README 区分不配置模型的界面预览与使用独立测试资料的试聊。
+- 同一代码提交：[实装 Chromium](https://github.com/xfastres/deepseek-memory/actions/runs/48615781039) 复验创建、显式启用、键盘进日记、360px 无横向溢出、关于与暂停；五张截图使用合成角色，浏览器未提交聊天或模型请求。[实装安装与独立回环](https://github.com/xfastres/deepseek-memory/actions/runs/48615781059) 通过，回环的模型响应是预设夹具。[S0](https://github.com/xfastres/deepseek-memory/actions/runs/48615781033) Linux / Windows 均通过，不代表原生 Windows Desktop 或真实模型已验收。
+- 原生项目绑定仍未开放。实装探针确认 Cordis 每次访问原生注册表可生成不同的 JS 引用，不能把引用差异误判为项目变更，也不能降级为仅比较 UUID。任何会话接入仍需验证可靠的宿主注册表生命周期、发布实体、会话归属与临时模式。
+- [隔离开发分支实装探针 48638898442](https://github.com/xfastres/deepseek-memory/actions/runs/48638898442) 通过 13 项宿主检查：公开生命周期中稳定读取、发布 UUID、可信顶层会话、同目录但未附属仍拒绝、归档仍有属籍但拒绝、移走目录拒绝、删除后同路径的新项目不替代旧 UUID、生命周期撤销、缺少服务时安全降级。记录仅含断言名，不使用模型和真实数据；适配器只在临时探针中，无持久绑定、正式入口或跨服务原子租约。
