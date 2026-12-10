@@ -11,6 +11,7 @@ window.__ModuleLoader__.load({
       wbInMind:'最近在意的事', wbNowEmpty:'还没有可展示的近况。', wbRecentDiary:'最近的日记',
       wbChatManual:'这里无法确认或打开角色会话。要聊聊，请从 DSH 侧栏回到你已确认的角色专属项目。',
       wbNotActive:'尚未启用角色交流', wbPaused:'角色交流已暂停', wbPausedHint:'目前不会记录新的角色交流。你仍可以翻看以前的日记。',
+      wbOpenMemorySettings:'查看自动记忆设置', wbMemorySettingsIntro:'调整自动记忆、自动接受和模型整理，不必打开诊断。',
       wbStateUnknown:'暂时无法确认角色交流状态', wbStateUnknownHint:'你仍可以查看已有的日记和档案。',
       wbManageScope:'查找、核对或纠正被记住的内容。', wbReadLocal:'读取本机今日会话', wbHideLocal:'收起会话原文',
       wbLocalScope:'这是旧版的本机时间线，不限于这个角色，也可能包含其他项目的会话。只有点开才会读取。',
@@ -84,8 +85,10 @@ window.__ModuleLoader__.load({
       proposalAccepted: '提案已接受，写入已通过账本。', proposalRejected: '提案已拒绝。', proposalFailed: '提案操作未完成：{reason}',
       proposalBefore: '当前版本', proposalAfter: '提案内容',
       candidateAcceptedByUser: '用户接受', candidateRejected: '已拒绝', candidateConflict: '冲突', candidateNoChange: '无需变化', candidateFailed: '失败',
-      settingsTitle: '自动记忆设置', settingsOn: '允许自动提取候选（总开关）', settingsAutoAccept: '允许低风险候选自动写入（默认关闭）',
-      settingsRoleReflection: '允许角色理解交流与延续话题', settingsRoleReflectionHint: '可选：角色使用当前模型整理本轮交流，可能增加模型步骤与费用。仅在当前隐私设置允许时使用新摘要；本地专属及私密记录不会因此上传。关闭后停止整理与新的摘要注入；已发给模型的内容无法追回，建议新建会话。', settingsSave: '保存设置', settingsSaved: '设置已保存。', settingsFailed: '设置保存失败，请重试。', settingsHint: '自动接受只影响证据充分、无冲突、非敏感的事实/偏好/约束；随时可关闭。',
+      settingsTitle: '自动记忆设置', settingsOn: '自动记忆总开关', settingsAutoAccept: '允许低风险候选自动写入（默认关闭）',
+      settingsScope: '总开关不只影响这个角色，也影响本机 DSH 的自动记忆。重新开启会恢复你之前启用的功能；如果已开启模型整理，恢复后可能增加模型步骤和费用。不会改变云端权限。',
+      settingsLoading: '正在读取自动记忆设置…', settingsReadFailed: '无法读取自动记忆设置。', settingsSaving:'正在保存设置…',
+      settingsRoleReflection: '允许角色理解交流与延续话题', settingsRoleReflectionHint: '可选：角色使用当前模型整理本轮交流，可能增加模型步骤与费用。仅在当前隐私设置允许时使用新摘要；本地专属及私密记录不会因此上传。关闭后停止整理与新的摘要注入；已发给模型的内容无法追回，建议新建会话。', settingsSave: '保存设置', settingsSaved: '设置已保存。', settingsFailed: '无法确认设置是否保存，请重新读取核对。', settingsHint: '自动接受只影响证据充分、无冲突、非敏感的事实/偏好/约束；随时可关闭。',
       kindWrong: '错误', kindTooBroad: '太宽泛', kindOutdated: '过期', kindMissingContext: '缺少上下文',
       kindWrongScope: '范围错误', kindDuplicate: '重复', kindShouldNotSave: '不应保存', kindDelete: '删除',
       objectedDone: '已标记有误：这条记忆会立即退出检索与注入，账本内容不变。', objectFailed: '标记失败，请重试。', reinstateDone: '已恢复使用。',
@@ -111,6 +114,7 @@ window.__ModuleLoader__.load({
       wbInMind:'A recent interest', wbNowEmpty:'No recent update to show yet.', wbRecentDiary:'Latest diary entry',
       wbChatManual:'This page cannot verify or open a character conversation. To talk, return to the dedicated character project you’ve confirmed in the DSH sidebar.',
       wbNotActive:'Character conversations are not enabled yet', wbPaused:'Character conversations are paused', wbPausedHint:'New character conversations are not being recorded. Your earlier diaries are still available.',
+      wbOpenMemorySettings:'View automatic memory settings', wbMemorySettingsIntro:'Adjust automatic memory, auto-accept and model reflection without opening diagnostics.',
       wbStateUnknown:'Could not confirm the conversation status', wbStateUnknownHint:'Existing diaries and the profile are still available.',
       wbManageScope:'Find, check or correct a memory.', wbReadLocal:'Read today’s local conversations', wbHideLocal:'Hide original conversations',
       wbLocalScope:'This legacy timeline includes local sessions, possibly from other projects, not just this character. It is only read when you open it.',
@@ -185,8 +189,10 @@ window.__ModuleLoader__.load({
       proposalAccepted: 'Proposal accepted and written through the ledger.', proposalRejected: 'Proposal rejected.', proposalFailed: 'The proposal action did not finish: {reason}',
       proposalBefore: 'Current version', proposalAfter: 'Proposed text',
       candidateAcceptedByUser: 'accepted by the user', candidateRejected: 'rejected', candidateConflict: 'conflict', candidateNoChange: 'no change needed', candidateFailed: 'failed',
-      settingsTitle: 'Automatic memory', settingsOn: 'queue extracted candidates (master switch)', settingsAutoAccept: 'write low-risk candidates without review (off by default)',
-      settingsRoleReflection: 'Allow character reflection and conversation continuity', settingsRoleReflectionHint: 'Optional: the active model may organize the current exchange, adding model steps and cost. New summaries are reused only where privacy settings permit; local-only and private records are not uploaded by this setting. Switching off stops reflection and new summary injection; previously sent data cannot be recalled. Start a new session.', settingsSave: 'Save settings', settingsSaved: 'Settings saved.', settingsFailed: 'Could not save the settings. Try again.', settingsHint: 'Auto-accept only covers evidenced, non-conflicting, non-sensitive facts, preferences and constraints. It can be switched off at any time.',
+      settingsTitle: 'Automatic memory', settingsOn: 'Automatic memory (master switch)', settingsAutoAccept: 'Write low-risk candidates without review (off by default)',
+      settingsScope: 'This master switch affects local DSH automatic memory, not just this character. Previously enabled options resume when you turn it back on. If model reflection was enabled, it may add model steps and cost again. Cloud permissions do not change.',
+      settingsLoading: 'Reading automatic memory settings…', settingsReadFailed: 'Could not read automatic memory settings.', settingsSaving:'Saving settings…',
+      settingsRoleReflection: 'Allow character reflection and conversation continuity', settingsRoleReflectionHint: 'Optional: the active model may organize the current exchange, adding model steps and cost. New summaries are reused only where privacy settings permit; local-only and private records are not uploaded by this setting. Switching off stops reflection and new summary injection; previously sent data cannot be recalled. Start a new session.', settingsSave: 'Save settings', settingsSaved: 'Settings saved.', settingsFailed: 'Could not confirm the save. Read the settings again to check.', settingsHint: 'Auto-accept only covers evidenced, non-conflicting, non-sensitive facts, preferences and constraints. It can be switched off at any time.',
       kindWrong: 'wrong', kindTooBroad: 'too broad', kindOutdated: 'outdated', kindMissingContext: 'missing context',
       kindWrongScope: 'wrong scope', kindDuplicate: 'duplicate', kindShouldNotSave: 'should not be saved', kindDelete: 'delete',
       objectedDone: 'Marked wrong: this memory leaves retrieval and injection now; the ledger is unchanged.', objectFailed: 'Could not record the objection. Try again.', reinstateDone: 'Restored.',
@@ -1614,7 +1620,7 @@ window.__ModuleLoader__.load({
 
     const sections = { now:'wbNow', diary:'wbDiary', profile:'wbProfile', shared:'wbShared', growth:'wbGrowth', manage:'wbManage', advanced:'wbAdvanced' };
     const aboutAreas = ['profile','shared','growth'];
-    const managementAreas = ['settings','manage','advanced'];
+    const managementAreas = ['settings','memory-settings','manage','advanced'];
     const kindKeys = new Map(Object.entries({feeling:'wbFeeling', interest:'wbInterest', opinion:'wbOpinion',
       relationship:'wbRelationship', user_stated:'wbStated', user_corrected:'wbCorrected', observed:'wbObserved'}));
     const civilDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value);
@@ -1751,6 +1757,7 @@ window.__ModuleLoader__.load({
         setSelectedSource(null);
         setArea(next);
       };
+      const openMemorySettings = () => changeArea('memory-settings');
       const choose = day => {
         if (!civilDay(day)) return;
         setPick('');
@@ -1794,12 +1801,16 @@ window.__ModuleLoader__.load({
       let content;
       if (area === 'settings') {
         content = h('section',{className:'dm-wb-state dm-wb-settings'},h('h2',null,t('wbSettings')),
+          h('button',{type:'button',onClick:openMemorySettings},t('settingsTitle')),
+          h('p',null,t('wbMemorySettingsIntro')),
           h('button',{type:'button',onClick:()=>changeArea('manage')},t('wbManage')),
           h('p',null,t('wbManageScope')),
           h('button',{type:'button',onClick:()=>changeArea('advanced')},t('wbAdvanced')),
           h('p',null,t('wbAdvancedIntro')));
+      } else if (area === 'memory-settings') {
+        content = h(AutomaticMemorySettings, { t });
       } else if (toolsArea) {
-        content = h(MemoryTools, { key:area, getSessions, t, area });
+        content = h(MemoryTools, { key:area, getSessions, t, area, openMemorySettings });
       } else if (loading && !(calendar && area === 'diary')) {
         content = h('div', { className:'dm-wb-state', role:'status' },
           h('p', {className:'dm-statusline','data-status':'probing'},
@@ -1830,6 +1841,7 @@ window.__ModuleLoader__.load({
           content = h('section',{className:'dm-wb-state'},
             h('h2',null,t(initial?'wbNotActive':paused?'wbPaused':'wbStateUnknown')),
             h('p',null,t(initial?'wbActivateHint':paused?'wbPausedHint':'wbStateUnknownHint')),
+            paused?h('button',{type:'button',className:'dm-refresh',onClick:openMemorySettings},t('wbOpenMemorySettings')):null,
             view.activationAvailable?h('button',{type:'button',className:'dm-primary',disabled:birthBusy,onClick:activate},t('wbActivate')):null,
             activationError&&view.activationAvailable?h('p',{role:'alert'},t('wbActivateError')):null);
         } else {
@@ -1913,7 +1925,84 @@ window.__ModuleLoader__.load({
           content));
     }
 
-    function MemoryTools({ getSessions, t, area }) {
+    function readMemorySwitches(data) {
+      const settings=data?.settings;
+      if (typeof settings?.enabled!=='boolean' || typeof settings?.autoAccept!=='boolean' ||
+          (settings.roleReflection!==undefined && typeof settings.roleReflection!=='boolean')) throw hostError('unexpected');
+      return {enabled:settings.enabled,autoAccept:settings.autoAccept,roleReflection:settings.roleReflection===true};
+    }
+
+    function AutomaticMemorySettings({ t }) {
+      const [revision,setRevision]=useState(0);
+      const [state,setState]=useState({settings:null,error:null,saved:false});
+      const [draft,setDraft]=useState(null);
+      const [saving,setSaving]=useState(false);
+      const alive=useRef(false);
+      const saveFlight=useRef(false);
+      useEffect(()=>{
+        alive.current=true;
+        return ()=>{alive.current=false;};
+      },[]);
+      useEffect(()=>{
+        let active=true;
+        const read=async()=>{
+          try {
+            const available=readMemorySwitches(await createHostClient(fetch).settings());
+            if (active) {setDraft(available);setState({settings:available,error:null,saved:false});}
+          } catch {
+            if (active) setState({settings:null,error:'settingsReadFailed',saved:false});
+          }
+        };
+        void read();
+        return ()=>{active=false;};
+      },[revision]);
+      const reload=()=>{
+        setDraft(null);setState({settings:null,error:null,saved:false});setRevision(n=>n+1);
+      };
+      const patch=state.settings&&draft?Object.fromEntries(Object.entries(draft).filter(([key,value])=>value!==state.settings[key])):{};
+      const dirty=Object.keys(patch).length>0;
+      const save=async event=>{
+        event.preventDefault();
+        if (!dirty || saveFlight.current) return;
+        saveFlight.current=true;setSaving(true);
+        try {
+          const client=createHostClient(fetch);
+          // Same owner write path as the previous diagnostics controls. Avoid
+          // fetching ledger state just to view the settings or stage a change.
+          await client.state();
+          if (!alive.current) return;
+          const applied=readMemorySwitches(await client.saveSettings(patch));
+          if (Object.entries(patch).some(([key,value])=>applied[key]!==value)) throw hostError('unexpected');
+          if (alive.current) {setDraft(applied);setState({settings:applied,error:null,saved:true});}
+        } catch {
+          if (alive.current) {setDraft(null);setState({settings:null,error:'settingsFailed',saved:false});}
+        } finally {
+          saveFlight.current=false;
+          if (alive.current) setSaving(false);
+        }
+      };
+      const control=(key,label)=>h('label',{className:'dm-setting-row'},
+        h('input',{type:'checkbox',checked:draft[key],disabled:saving || (key!=='enabled'&&!draft.enabled),
+          onChange:event=>{
+            const value=event.target.checked;
+            setDraft(previous=>previous&&{...previous,[key]:value});
+          }}),
+        h('span',null,t(label)));
+      return h('section',{className:'dm-wb-state dm-wb-memory-settings'},
+        h('h2',null,t('settingsTitle')),
+        h('p',null,t('settingsScope')),
+        state.error?h('div',null,h('p',{role:'alert'},t(state.error)),
+          h('button',{type:'button',className:'dm-refresh',onClick:reload},t('retry'))):
+          !draft?h('p',{role:'status'},t('settingsLoading')):
+          h('form',{className:'dm-settings',onSubmit:save,'aria-busy':saving},
+            control('enabled','settingsOn'),
+            control('autoAccept','settingsAutoAccept'),h('p',null,t('settingsHint')),
+            control('roleReflection','settingsRoleReflection'),h('p',null,t('settingsRoleReflectionHint')),
+            h('button',{type:'submit',className:'dm-refresh dm-primary',disabled:!dirty||saving},t('settingsSave'))),
+        (saving||(state.saved&&!dirty))?h('p',{role:'status'},t(saving?'settingsSaving':'settingsSaved')):null);
+    }
+
+    function MemoryTools({ getSessions, t, area, openMemorySettings }) {
       const advanced = area === 'advanced';
       const [showLocalHistory, setShowLocalHistory] = useState(false);
       const [state, setState] = useState({ status: 'ready', data: null, error: null });
@@ -1957,37 +2046,6 @@ window.__ModuleLoader__.load({
       const [objections, setObjections] = useState({ status: 'idle', rows: [], suppressed: [], kinds: [], reviewPending: [] });
       const [objectionKind, setObjectionKind] = useState('wrong');
       const [objectingId, setObjectingId] = useState(null);
-      /** The Host's automatic-memory switches; never assumed, always read. */
-      const [hostSettings, setHostSettings] = useState({ status: 'idle', settings: null, error: null });
-      const loadHostSettings = () => {
-        if (typeof fetch !== 'function') {
-          setHostSettings({ status: 'idle', settings: null, error: null });
-          setProposals({ status: 'idle', rows: [] });
-          return;
-        }
-        createHostClient(fetch).settings().then((data) => {
-          setHostSettings({
-            status: 'ready',
-            settings: data && typeof data === 'object' && data.settings && typeof data.settings === 'object'
-              ? { enabled: data.settings.enabled === true, autoAccept: data.settings.autoAccept === true, roleReflection: data.settings.roleReflection === true }
-              : null,
-            error: null,
-          });
-        }, () => setHostSettings({ status: 'error', settings: null, error: 'network' }));
-      };
-      const saveHostSettings = (next) => {
-        if (typeof fetch !== 'function') return;
-        createHostClient(fetch).saveSettings(next).then((data) => {
-          setHostSettings({
-            status: 'ready',
-            settings: data && typeof data === 'object' && data.settings && typeof data.settings === 'object'
-              ? { enabled: data.settings.enabled === true, autoAccept: data.settings.autoAccept === true, roleReflection: data.settings.roleReflection === true }
-              : null,
-            error: null,
-          });
-          setNotice(t('settingsSaved'));
-        }, () => setNotice(t('settingsFailed')));
-      };
       /** Open AI proposals: read-only until the user decides. */
       const [proposals, setProposals] = useState({ status: 'idle', rows: [] });
       const loadProposals = () => {
@@ -2058,7 +2116,6 @@ window.__ModuleLoader__.load({
           if (advanced) {
             loadHostQueue();
             loadChanges();
-            loadHostSettings();
           } else {
             loadObjections();
             loadProposals();
@@ -2068,7 +2125,6 @@ window.__ModuleLoader__.load({
           setLedger([]);
           setHostQueue({ status: 'idle', rows: [], error: null });
           setObjections({ status: 'idle', rows: [], suppressed: [], kinds: [] });
-          setHostSettings({ status: 'idle', settings: null, error: null });
         });
       };
       useEffect(() => { probeHost(); }, []);
@@ -2569,32 +2625,7 @@ window.__ModuleLoader__.load({
                   h('button', { type: 'button', className: 'dm-link', disabled: ledgerPending, onClick: () => reviewProposalRow(row, 'accept') }, t('proposalAccept')),
                   h('button', { type: 'button', className: 'dm-link dm-danger', disabled: ledgerPending, onClick: () => reviewProposalRow(row, 'reject') }, t('proposalReject')))))))
             : null,
-          host.status === 'ok' && hostSettings.status === 'ready' && hostSettings.settings !== null
-            ? h('section', { className: 'dm-settings' },
-              h('p', { className: 'dm-muted' }, t('settingsTitle')),
-              h('label', { className: 'dm-setting-row' },
-                h('input', {
-                  type: 'checkbox',
-                  checked: hostSettings.settings.enabled,
-                  onChange: (event) => saveHostSettings({ enabled: event.target.checked }),
-                }),
-                h('span', null, t('settingsOn'))),
-              h('label', { className: 'dm-setting-row' },
-                h('input', {
-                  type: 'checkbox',
-                  checked: hostSettings.settings.autoAccept,
-                  disabled: !hostSettings.settings.enabled,
-                  onChange: (event) => saveHostSettings({ autoAccept: event.target.checked }),
-                }),
-                h('span', null, t('settingsAutoAccept'))),
-              h('p', { className: 'dm-muted' }, t('settingsHint')),
-              h('label', { className: 'dm-setting-row' },
-                h('input', { type: 'checkbox', checked: hostSettings.settings.roleReflection,
-                  disabled: !hostSettings.settings.enabled,
-                  onChange: event => saveHostSettings({ roleReflection: event.target.checked }) }),
-                h('span', null, t('settingsRoleReflection'))),
-              h('p', { className: 'dm-muted' }, t('settingsRoleReflectionHint')))
-            : null,
+          advanced?h('button',{type:'button',className:'dm-refresh',onClick:openMemorySettings},t('wbOpenMemorySettings')):null,
           host.status === 'ok' && hostQueue.status === 'error'
             ? h('p', { className: 'dm-muted', role: 'alert' }, t('hostCandidatesError'))
             : null,

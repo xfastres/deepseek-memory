@@ -1,15 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { apply as applyMemory, getHostSecurityContext } from '../index.js';
+import { apply as applyCharacterHost } from '../character-host.js';
+import { loadSettings, writeSettings } from '../host/settings.js';
 import { add, control, repository } from '../../character-core/fixtures/synthetic.js';
+
+const fetchLoopback=globalThis.fetch;
 
 // Executes the real plugin factory, main slot, hook callbacks and event handlers,
 // not a separately rendered demo. This harness does not stand in for DSH Desktop.
-function harness(route,{allowBirth=false, locale='zh',sessionService=null}={}) {
+function harness(route,{allowBirth=false, locale='zh',sessionService=null,uiWorkspace=null}={}) {
   let state = [], effects = [], cleanups = [], cursor = 0, render, changed, pending;
   const regs = [];
   const reqs = [];
   const services = [];
   let sidebarLabel;
+  let main;
   let zh;
   let registration;
   const listeners = new Map();
@@ -27,17 +38,18 @@ function harness(route,{allowBirth=false, locale='zh',sessionService=null}={}) {
     await import('../client.js?harness='+Math.random());
     const plugin=registration.factory(()=>React);
     plugin.apply({effect(f){ f(); },locale:{register(_ns,dict){zh=dict[locale];},bind(){return (k)=>zh[k]??k;}},
-      get(service){services.push(service);return service==='sessions'?sessionService:null;},slots:{inject(_,f){f();},register(opts,fn){regs.push([opts,fn]);}}
+      get(service){services.push(service);return service==='sessions'?sessionService:service==='uiWorkspace'?uiWorkspace:null;},slots:{inject(_,f){f();},register(opts,fn){regs.push([opts,fn]);}}
     });
     sidebarLabel=regs.find(([o])=>o.name==='sidebar.panellist')[0].label();
-    mount(regs.find(([o])=>o.name==='main')[1]());
+    main=regs.find(([o])=>o.name==='main')[1];
+    mount(main());
   };
   function mount(el) {
     cleanups.forEach(f=>f?.());state=[];effects=[];cleanups=[];
     render=()=>{cursor=0;pending=[];changed=false;const tree=el.type(el.props);pending.forEach(f=>f());return tree;};
   }
   async function settle() {let tree; for(let i=0;i<15;i++){tree=render();await new Promise(resolve=>setImmediate(resolve));if(!changed)return tree;}throw Error('render did not settle');}
-  return {setup,mount,settle,reqs,listeners,services, get sidebarLabel(){return sidebarLabel;}};
+  return {setup,mount,settle,reopen:()=>mount(main()),reqs,listeners,services, get sidebarLabel(){return sidebarLabel;}};
 }
 function nodes(t){return t&&typeof t==='object'?[t,...(t.children??[]).flat(Infinity).flatMap(nodes)]:[];}
 function text(t){return t==null||typeof t==='boolean'?'':typeof t==='object'?(t.children??[]).flat(Infinity).map(text).join(' '):String(t);}
@@ -99,6 +111,31 @@ test('Now shows only fresh owner-projected state; untrusted session targets neve
   assert.doesNotMatch(text(panel),/给蓝风铃配一条绳|期待|accepted 2026/);
 });
 
+test('native Workspace capability alone never opens an unbound or temporary conversation',async()=>{
+  const calls=[];
+  const native={
+    openWorkspace:id=>calls.push(['openWorkspace',id]),
+    openSession:id=>calls.push(['openSession',id]),
+  };
+  for (const uiWorkspace of [null,native]) {
+    const h=harness(url=>{
+      const data=ws(url);
+      data.navigation={workspaceId:'11111111-2222-4333-8444-555555555555',
+        sessionId:'temporary-session',isOwner:true,url:'/other-workspace'};
+      return ok(data);
+    },{uiWorkspace});
+    await h.setup();let page=await h.settle();
+    assert.match(text(page),/无法确认或打开角色会话.*角色专属项目/);
+    assert.doesNotMatch(text(page),/11111111|temporary-session|other-workspace|和她说说话/);
+    assert.deepEqual(h.services,[]);
+    button(page,'日记').props.onClick();page=await h.settle();
+    button(page,'此刻').props.onClick();page=await h.settle();
+    assert.match(text(page),/无法确认或打开角色会话/);
+    assert.deepEqual(h.services,[]);
+  }
+  assert.deepEqual(calls,[]);
+});
+
 test('an empty day is quiet: a diary marker without a visible source is not promoted as a new entry',async()=>{
   let evidenced=false;
   const h=harness(u=>{const data=ws(u);data.character={name:'小满'};
@@ -152,6 +189,165 @@ test('paused, not yet activated and unknown host states never claim the role is 
   state=undefined;button(panel,'刷新').props.onClick();panel=await h.settle();
   assert.match(text(panel),/无法确认角色交流状态/);assert.doesNotMatch(text(panel),/stale focus|请从 DSH 侧栏/);
   assert.deepEqual(h.services,[]); // none of these states may probe other sessions
+});
+
+const reply=(body,status=200)=>({status,ok:status<400,text:async()=>JSON.stringify(body)});
+function settingsPane(h,root) {
+  const child=nodes(root).find(n=>typeof n.type==='function'&&n.type.name==='AutomaticMemorySettings');
+  assert.ok(child,'the production settings panel is mounted separately from diagnostics');
+  h.mount(child);
+}
+function switchControl(panel,label) {
+  const row=nodes(panel).find(n=>n.type==='label'&&text(n).trim()===label);
+  assert.ok(row,'missing setting: '+label);
+  return nodes(row).find(n=>n.type==='input'&&n.props.type==='checkbox');
+}
+
+test('paused recovery reads only settings first, writes only the chosen switch after Save, and re-reads Now',async()=>{
+  const operations=[];
+  let settings={enabled:false,autoAccept:false,roleReflection:false,inferencePolicy:'local-only'};
+  const h=harness((url,options)=>{
+    const route=url.pathname.split('/').at(-1), method=options.method??'GET';
+    const patch=options.body ? JSON.parse(options.body) : null;
+    operations.push({route,method,patch});
+    if(route==='workspace') {const data=ws(url);data.conversationState=settings.enabled?'active':'paused';return ok(data);}
+    if(route==='state')return reply({ok:true,writeToken:'fixture-owner-write-token',memories:[{content:'Do not render ledger content'}]});
+    if(route==='settings'&&method==='POST') {
+      assert.equal(options.headers['x-dsh-memory-token'],'fixture-owner-write-token');
+      settings={...settings,...patch};
+    }
+    return reply({ok:true,settings});
+  },{allowBirth:true});
+  await h.setup();let page=await h.settle();
+  button(page,'查看自动记忆设置').props.onClick();settingsPane(h,await h.settle());
+  page=await h.settle();
+  assert.match(text(page),/不只影响这个角色/);assert.match(text(page),/模型步骤和费用/);
+  assert.deepEqual(operations.map(x=>[x.method,x.route]),[['GET','workspace'],['GET','settings']]);
+  assert.equal(button(page,'保存设置').props.disabled,true);
+  const master=switchControl(page,'自动记忆总开关');
+  assert.equal(master.props.checked,false);master.props.onChange({target:{checked:true}});
+  page=await h.settle();
+  assert.equal(operations.length,2,'changing a checkbox does not write until Save is chosen');
+  assert.equal(button(page,'保存设置').props.disabled,false);
+  const save=nodes(page).find(n=>n.type==='form').props.onSubmit;
+  await Promise.all([save({preventDefault(){}}),save({preventDefault(){}})]);
+  page=await h.settle();
+  assert.match(text(page),/设置已保存/);
+  assert.doesNotMatch(text(page),/Do not render ledger content|fixture-owner-write-token/);
+  assert.deepEqual(operations.slice(2),[{route:'state',method:'GET',patch:null},
+    {route:'settings',method:'POST',patch:{enabled:true}}]);
+  assert.equal(settings.roleReflection,false);assert.equal(settings.inferencePolicy,'local-only');
+  assert.deepEqual(h.services,[]);
+  h.reopen();page=await h.settle();
+  assert.doesNotMatch(text(page),/角色交流已暂停|查看自动记忆设置/);
+  assert.match(text(page),/无法确认或打开角色会话/);
+  assert.equal(operations.at(-1).route,'workspace','active state re-enters from the role projection, not an optimistic setting');
+});
+
+test('settings read and ambiguous write failures are honest and recover only by re-reading',async()=>{
+  let failRead=true, settings={enabled:false,autoAccept:true,roleReflection:true};
+  const operations=[];
+  const h=harness((url,options)=>{
+    const route=url.pathname.split('/').at(-1), method=options.method??'GET';
+    operations.push(method+' '+route);
+    if(route==='workspace'){const data=ws(url);data.conversationState='paused';return ok(data);}
+    if(route==='state')return reply({ok:true,writeToken:'private-fixture-token'});
+    if(method==='POST'){
+      settings={...settings,...JSON.parse(options.body)};
+      return reply({ok:false,error:'synthetic-network-result-not-known'},503);
+    }
+    if(failRead)return reply({ok:false,error:'not-ready'},503);
+    return reply({ok:true,settings});
+  },{allowBirth:true});
+  await h.setup();let page=await h.settle();
+  button(page,'查看自动记忆设置').props.onClick();settingsPane(h,await h.settle());
+  page=await h.settle();
+  assert.match(text(page),/无法读取自动记忆设置/);
+  assert.ok(!nodes(page).some(n=>n.type==='input'));
+  failRead=false;
+  button(page,'重试').props.onClick();page=await h.settle();
+  assert.equal(switchControl(page,'自动记忆总开关').props.checked,false);
+  switchControl(page,'自动记忆总开关').props.onChange({target:{checked:true}});page=await h.settle();
+  await nodes(page).find(n=>n.type==='form').props.onSubmit({preventDefault(){}});page=await h.settle();
+  assert.match(text(page),/无法确认设置是否保存/);assert.doesNotMatch(text(page),/设置已保存/);
+  assert.ok(!nodes(page).some(n=>n.type==='input'),'the UI must not promise either state after an unknown outcome');
+  assert.equal(operations.filter(x=>x==='POST settings').length,1,'do not auto-retry a possibly-applied write');
+  button(page,'重试').props.onClick();page=await h.settle();
+  assert.equal(switchControl(page,'自动记忆总开关').props.checked,true);
+  assert.equal(switchControl(page,'允许低风险候选自动写入（默认关闭）').props.checked,true);
+  assert.equal(switchControl(page,'允许角色理解交流与延续话题').props.checked,true);
+  assert.equal(operations.filter(x=>x==='POST settings').length,1);
+});
+
+test('management reaches the same automatic memory panel without opening diagnostic or session data',async()=>{
+  const h=harness(url=>url.pathname.endsWith('/workspace')?ok(ws(url)):
+    reply({ok:true,settings:{enabled:true,autoAccept:false}}),{allowBirth:true});
+  await h.setup();let page=await h.settle();
+  button(page,'管理').props.onClick();page=await h.settle();
+  button(page,'自动记忆设置').props.onClick();settingsPane(h,await h.settle());
+  page=await h.settle();
+  assert.equal(switchControl(page,'允许角色理解交流与延续话题').props.checked,false,'omitted reflection is not an opt-in');
+  assert.deepEqual(h.reqs.map(path=>path.split('?')[0]),['api/dsh-memory/character/workspace','api/dsh-memory/settings']);
+  assert.deepEqual(h.services,[]);
+});
+
+test('paused recovery reaches the real settings handler over loopback and preserves other permissions', {timeout:10000}, async t=>{
+  const dataDir=await mkdtemp(join(tmpdir(),'role-settings-http-'));
+  t.after(()=>rm(dataDir,{recursive:true,force:true}));
+  const {path:characterDir}=await repository(t,{bornName:'小满'});
+  const before={enabled:false,inferencePolicy:'local-only',roleReflection:true,autoAccept:true};
+  await writeSettings(dataDir,before);
+  const registrations=new Map(),memoryEffects=[],characterEffects=[],requests=[];
+  const now=()=>new Date('2026-12-20T12:00:00Z');
+  const memoryCtx={effect:start=>memoryEffects.push(start()),on:()=>()=>{},
+    webServer:{register(route){registrations.set(route.path,route.handler);return ()=>registrations.delete(route.path);}}};
+  applyMemory(memoryCtx,{dataDir,now});
+  const charCtx={fiber:{runtime:{name:'dsh-character-host'}},dshMemorySecurity:getHostSecurityContext(memoryCtx),
+    effect:start=>characterEffects.push(start()),on:()=>()=>{}};
+  assert.ok(applyCharacterHost(charCtx,{dataDir,characterDir,workspaceEnabled:true,now}));
+  const server=createServer((req,res)=>{
+    const path=new URL(req.url,'http://localhost').pathname;
+    requests.push(req.method+' '+path);
+    const route=registrations.get(path);
+    if (route) return route(req,res);
+    res.writeHead(404);res.end();
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  try {
+    const base='http://127.0.0.1:'+server.address().port;
+    const h=harness((url,options)=>fetchLoopback(base+url.pathname+url.search,options),{allowBirth:true});
+    const find=async pattern=>{
+      for(let n=0;n<160;n++){
+        const page=await h.settle();
+        if (pattern.test(text(page))) return page;
+        await delay(10);
+      }
+      assert.fail('timed out waiting for '+pattern);
+    };
+    await h.setup();let page=await find(/角色交流已暂停/);
+    assert.match(text(page),/小满/);
+    button(page,'查看自动记忆设置').props.onClick();settingsPane(h,await h.settle());
+    page=await find(/保存设置/);
+    switchControl(page,'自动记忆总开关').props.onChange({target:{checked:true}});
+    page=await h.settle();
+    for(const [key,value] of Object.entries(before)) assert.equal(loadSettings(dataDir).settings[key],value);
+    assert.deepEqual(requests.map(x=>x.split('/').at(-1)),['workspace','settings']);
+    await nodes(page).find(n=>n.type==='form').props.onSubmit({preventDefault(){}});
+    await find(/设置已保存/);
+    const after=loadSettings(dataDir).settings;
+    assert.equal(after.enabled,true);
+    for(const key of ['inferencePolicy','roleReflection','autoAccept']) assert.equal(after[key],before[key]);
+    assert.deepEqual(requests,['GET /api/dsh-memory/character/workspace','GET /api/dsh-memory/settings',
+      'GET /api/dsh-memory/state','POST /api/dsh-memory/settings']);
+    h.reopen();page=await find(/无法确认或打开角色会话/);
+    assert.match(text(page),/小满/);assert.doesNotMatch(text(page),/角色交流已暂停/);
+    assert.deepEqual(h.services,[]);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise(resolve=>server.close(resolve));
+    for(const off of characterEffects.reverse()) await off?.();
+    for(const off of memoryEffects.reverse()) await off?.();
+  }
 });
 
 test('refresh failure removes identity and state, and retry shows the latest real projection', async () => {
