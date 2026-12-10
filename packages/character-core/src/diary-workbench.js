@@ -241,6 +241,15 @@ export function readWorkbenchProjection(result,{day,before,limit=18,timeZone=utc
       }
     }
     diary=renderDay(selected,recents,episodes,[...tasks.values()].filter(t=>t.valid&&t.origin));
+    // Normal chat episodes may not belong in the curated timeline. Resolve
+    // only the chosen diary's sources against the current visible episodes,
+    // without adding speculative accounts, task rows, or another workspace.
+    diary.linkedExperiences=diary.sources.flatMap(({id})=>{
+      const row=result.episodes.get(id);
+      if (!row || row.workspace_id!==workspaceId ||
+        !(row.type==='correction_episode'||humanAccount(row))) return [];
+      return [{day:calendarDay(row.occurred_at,diary.zone),...source(row,titleOf(row))}];
+    });
   }
   return {character,archive:{days,nextBefore:hasMore?days.at(-1).day:null},diary,experiences,growth};
 }

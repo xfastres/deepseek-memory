@@ -13,13 +13,16 @@ import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertLoopbackNamespace, resolveLinuxHost } from './lib/linux-host-launch.mjs';
 import { markerMessages } from './lib/ai-brain-m2-2-r2-markers.mjs';
+import { inspectRoleRequest, roleExperienceChecks, story } from './lib/ai-brain-role-experience.mjs';
 
 const installation = process.argv[2];
 const growth = process.argv[4] === '--growth';
-if (process.argv[4] && !growth) throw new Error('unknown acceptance mode');
+const experience = process.argv[4] === '--experience';
+if (process.argv[4] && !growth && !experience) throw new Error('unknown acceptance mode');
+if (experience && !process.argv[3]) throw new Error('named-role acceptance requires an explicit git executable path');
 const linux = process.platform === 'linux';
 if (!installation || (!linux && process.platform !== 'win32')) {
-  throw new Error('Usage: node scripts/ai-brain-m2-1-host-acceptance.mjs <Windows DSH installation OR Linux @deepseek-ai/dsh dir> [absolute git path]');
+  throw new Error('Usage: node scripts/ai-brain-m2-1-host-acceptance.mjs <Windows DSH installation OR Linux @deepseek-ai/dsh dir> [absolute git path] [--growth|--experience]');
 }
 if (linux) {
   assertLoopbackNamespace();
@@ -128,12 +131,14 @@ const preflight = spawnSync(executable, ['--require', preload, '--expose-interna
   cwd: isolated, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15_000, windowsHide: true,
 });
 if (preflight.status !== 0 || !preflight.stderr?.includes('loopback-only preload active')) {
-  throw new Error(`Preflight failed: exit=${preflight.status} stderr=${preflight.stderr}`);
+  const details = experience ? '' : ` stderr=${preflight.stderr}`;
+  throw new Error(`Preflight failed: exit=${preflight.status}${details}`);
 }
 
 const memoryPluginUrl = pathToFileURL(fileURLToPath(new URL('../packages/dsh-memory/index.js', import.meta.url))).href;
 const characterPluginUrl = pathToFileURL(fileURLToPath(new URL('../packages/dsh-memory/character-host.js', import.meta.url))).href;
 const growthPluginUrl = new URL('./lib/ai-brain-m2-2-r2-fixture-plugin.mjs', import.meta.url).href;
+const experiencePluginUrl = new URL('./lib/ai-brain-role-experience.mjs', import.meta.url).href;
 
 // Uninjected sibling plugin to prove Cordis DI isolation inside real DSH RC.5.
 const uninjectedProbePath = join(isolated, 'uninjected-probe.mjs');
@@ -208,6 +213,7 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
         latestStateNoteHasCedarLantern: /cedar lantern/i.test(latestStateNote),
         wireBodyHasAurora: /aurora borealis/i.test(body),
         wireBodyHasCedarLantern: /cedar lantern/i.test(body),
+        ...(experience ? {namedExperience:size<=2*1024*1024 ? inspectRoleRequest(body) : {parsed:false}} : {}),
         ...(growth ? { messageEvidence, messageParseFailed,
           latestStateNoteHasAuroraAffect: /R2 AFFECT AURORA/u.test(latestStateNote),
           latestStateNoteHasCedarAffect: /R2 AFFECT CEDAR/u.test(latestStateNote),
@@ -271,8 +277,15 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
       '    - id: dsh-memory',
       '      name: ' + JSON.stringify(memoryPluginUrl),
       '    - id: dsh-character-host',
-      '      name: ' + JSON.stringify(growth && profile === 'web' ? growthPluginUrl : characterPluginUrl),
-      ...(profile === 'web' ? [
+      '      name: ' + JSON.stringify(experience ? experiencePluginUrl : growth && profile === 'web' ? growthPluginUrl : characterPluginUrl),
+      ...(experience ? [
+        '      config:',
+        '        workspaceEnabled: true',
+        '        timeZone: Asia/Shanghai',
+        '        defaultWorkspaceId: ws-' + wsHash,
+        '        characterOptions:',
+        '          bornName: ' + JSON.stringify(story.name),
+      ] : profile === 'web' ? [
         '    - id: m2-1-uninjected-probe',
         '      name: ' + JSON.stringify(pathToFileURL(uninjectedProbePath).href),
         '    - id: m2-1-observer',
@@ -337,6 +350,26 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
   } finally {
     await new Promise(done => { sink.close(done); sink.closeAllConnections(); });
   }
+}
+
+if (experience) {
+  const boot = await runBoot({mode:'experience',profile:'web',timeoutMs:40_000});
+  const checks=roleExperienceChecks(boot);
+  const version=metadata.desktopVersion ?? linuxHost?.version ?? null;
+  const allPassed=version!==null && Object.values(checks).every(value=>value===true);
+  // Whitelist evidence fields: never include installation/home paths, raw model
+  // messages, session IDs, stderr, headers, or ephemeral browser credentials.
+  const report = JSON.stringify({
+    evidenceGrade:'Installed DSH Web host + loopback HTTP (synthetic reply); no desktop or real-model answer verification',
+    version,platform:process.platform,arch:process.arch,runnerNode:process.version,
+    allPassed,checks,
+    observations:boot.events.filter(event=>String(event.kind).startsWith('role-experience-')),
+    requests:boot.requests.map(({index,method,path,bytes,namedExperience})=>({
+      index,chatPost:method==='POST' && path==='/v1/chat/completions',bytes,namedExperience,
+    })),
+  },null,2);
+  await new Promise((resolve,reject)=>process.stdout.write(report+'\n',error=>error?reject(error):resolve()));
+  process.exit(allPassed?0:1);
 }
 
 const boot1 = await runBoot({ mode: 'boot1', profile: 'web', timeoutMs: 30_000 });

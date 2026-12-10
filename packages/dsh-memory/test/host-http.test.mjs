@@ -271,14 +271,21 @@ test('date paging and withdrawal use the S3 data on the existing DSH route', asy
     const older = await get('?before=' + first.archive.nextBefore + '&day=2026-12-02');
     assert.match(older.diary.paragraphs.join(' '), /Shoreline map/);
     assert.doesNotMatch(JSON.stringify(older.diary), /New day atlas/);
+    assert.deepEqual(older.diary.linkedExperiences.map(row => row.id), [sourceId],
+      'an ordinary conversation linked by the selected diary must be addressable');
+    assert.equal(older.experiences.some(row => row.id === sourceId), false, 'the curated timeline stays unchanged');
     const next = await get('?day=2026-12-03');
     assert.match(next.diary.paragraphs.join(' '), /New day atlas/);
+    assert.equal(next.diary.linkedExperiences.length, 1);
+    assert.equal(next.diary.linkedExperiences[0].day, '2026-12-03');
+    assert.equal(next.diary.linkedExperiences.some(row => row.id === sourceId), false, 'only the selected day supplies link targets');
     await control(core, 'withdraw-shoreline-map', sourceId, 'retract', null, {
       time: '2026-12-18T15:59:00.000Z',
     });
     const corrected = await get('?day=2026-12-02');
     assert.doesNotMatch(JSON.stringify(corrected), /Shoreline map/);
     assert.notEqual(corrected.diary.revision, older.diary.revision);
+    assert.deepEqual(corrected.diary.linkedExperiences, []);
     await writeSettings(dataDir, { enabled: false, inferencePolicy: 'local-only' });
     const paused = await get('?day=2026-12-03');
     assert.equal(paused.diary.revision, next.diary.revision, 'pausing automatic capture does not erase existing history');

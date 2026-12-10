@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { add, control, repository } from '../../character-core/fixtures/synthetic.js';
 
 // Executes the real plugin factory, main slot, hook callbacks and event handlers,
 // not a separately rendered demo. This harness does not stand in for DSH Desktop.
@@ -93,4 +94,71 @@ test('reports real read failures differently from empty history, never presents 
   await h.setup();let t=await h.settle();
   button(t,allDays[1]).props.onClick();t=await h.settle();
   assert.match(text(t),/暂时无法读取角色资料/);assert.doesNotMatch(text(t),/accepted 2026/);
+});
+
+test('a real S3 projection links an ordinary diary source without promoting it to the curated list', async t => {
+  const { core } = await repository(t, { bornName: '小满' });
+  const earlier = '2026-12-09', day = '2026-12-10';
+  const write = day => core.reconcileDailyDiary('A', { day, now:day+'T12:00:00.000Z', timeZone:'UTC' });
+  await add(core, 'Earlier afternoon sketch', {time:earlier+'T10:00:00.000Z'}, {}, {source_kind:'user_stated'});
+  const source=await add(core, 'Blue wind chime', {time:day+'T09:00:00.000Z'}, {}, {source_kind:'user_stated'});
+  await add(core, 'Speculative note', {time:day+'T10:00:00.000Z'}, {}, {source_kind:'inferred'});
+  await add(core, 'Other workspace note', {workspaceId:'B',time:day+'T10:01:00.000Z'}, {}, {source_kind:'user_stated'});
+  await write(earlier);
+  await write(day);
+  const read = d => core.readDiaryWorkbench({workspaceId:'A',routeView:'local', day:d, now:day+'T15:00:00.000Z'});
+  const before=await read(day);
+  const older=await read(earlier);
+  let latest=before;
+
+  const h=harness(u=>ok(u.searchParams.get('day')===earlier ? older : latest));
+  await h.setup(); let panel=await h.settle();
+  assert.match(text(panel),/小满/u);
+  assert.match(text(panel),/Blue wind chime/);
+  assert.doesNotMatch(text(panel),/Other workspace note/);
+  assert.ok(!nodes(panel).some(n=>n.type==='button' && text(n)==='Speculative note'));
+  button(panel,'共同经历').props.onClick(); panel=await h.settle();
+  assert.doesNotMatch(text(panel),/Blue wind chime/,'the tab alone does not promote routine entries');
+  button(panel,'日记').props.onClick(); panel=await h.settle();
+  button(panel,'Blue wind chime').props.onClick(); panel=await h.settle();
+  const selected=nodes(panel).find(n=>n.props['data-selected-source']==='true');
+  assert.ok(selected, 'the existing experience view focuses the clicked real diary source');
+  assert.match(text(selected),/Blue wind chime/);
+  assert.ok(h.reqs.at(-1).includes('day='+day),'the fresh read is pinned to the diary that was clicked');
+
+  button(panel,'日记').props.onClick(); panel=await h.settle();
+  button(panel,earlier).props.onClick(); panel=await h.settle();
+  assert.doesNotMatch(text(panel),/Blue wind chime/);
+  button(panel,'Earlier afternoon sketch').props.onClick(); panel=await h.settle();
+  assert.match(text(nodes(panel).find(n=>n.props['data-selected-source']==='true')),/Earlier afternoon sketch/);
+
+  button(panel,'日记').props.onClick(); panel=await h.settle();
+  button(panel,day).props.onClick(); panel=await h.settle();
+  await control(core,'withdraw-chime',source,'retract',null,{time:day+'T13:00:00.000Z'});
+  latest=await read(day);
+  button(panel,'Blue wind chime').props.onClick(); panel=await h.settle();
+  assert.doesNotMatch(text(panel),/Blue wind chime/);
+  assert.match(text(panel),/这条经历已不可见/);
+});
+
+test('an archived diary can return directly to the latest fresh projection', async () => {
+  let latest = 'initial';
+  const h = harness(u => ok(ws(u, latest)));
+  await h.setup();
+  let panel = await h.settle();
+  assert.match(text(panel), /initial 2026-12-20/);
+  button(panel, '更早的日期').props.onClick();
+  panel = await h.settle();
+  button(panel, '2026-12-05').props.onClick();
+  panel = await h.settle();
+  assert.match(text(panel), /initial 2026-12-05/);
+
+  latest = 'fresh';
+  button(panel, '返回最新日记').props.onClick();
+  panel = await h.settle();
+  const url = new URL(h.reqs.at(-1), 'http://example.invalid/');
+  assert.equal(url.searchParams.has('before'), false);
+  assert.equal(url.searchParams.has('day'), false);
+  assert.match(text(panel), /fresh 2026-12-20/);
+  assert.doesNotMatch(text(panel), /initial 2026-12-05|返回最新日记/);
 });

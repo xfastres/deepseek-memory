@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const PANEL = 'memory';
     const zh = {
       wbDiary:'日记', wbShared:'共同经历', wbGrowth:'成长轨迹', wbManage:'记忆管理', wbAdvanced:'高级诊断', wbLocale:'zh-CN',
-      wbDates:'日记归档', wbChooseDate:'选择日期', wbGo:'前往', wbOlder:'更早的日期', wbNewer:'较近的日期', wbDayDiary:'查看当天日记',
+      wbDates:'日记归档', wbLatest:'返回最新日记', wbChooseDate:'选择日期', wbGo:'前往', wbOlder:'更早的日期', wbNewer:'较近的日期', wbDayDiary:'查看当天日记',
       wbLoading:'正在读取角色资料…', wbUnavailable:'角色资料尚未连接', wbUnavailableHint:'此会话没有可读取的角色资料。你仍可以使用记忆管理，或在高级诊断中检查连接。',
       wbReadError:'暂时无法读取角色资料', wbReadHint:'请刷新重试。为避免展示过时的内容，这里不会保留上一页的日记。',
       wbNoDiary:'还没有可阅读的日记', wbDayEmpty:'这一天没有可阅读的日记', wbNoDiaryHint:'只有角色档案实际记录的日记才会显示。',
@@ -99,7 +99,7 @@ window.__ModuleLoader__.load({
     };
     const en = {
       wbDiary:'Diary', wbShared:'Shared experiences', wbGrowth:'Growth', wbManage:'Manage memories', wbAdvanced:'Diagnostics', wbLocale:'en',
-      wbDates:'Diary archive', wbChooseDate:'Choose a date', wbGo:'Go', wbOlder:'Earlier dates', wbNewer:'Newer dates', wbDayDiary:'Read that day’s diary',
+      wbDates:'Diary archive', wbLatest:'Back to latest diary', wbChooseDate:'Choose a date', wbGo:'Go', wbOlder:'Earlier dates', wbNewer:'Newer dates', wbDayDiary:'Read that day’s diary',
       wbLoading:'Reading the character archive…', wbUnavailable:'Character archive not connected', wbUnavailableHint:'No character archive is available to this session. You can still manage memories or check the connection in Diagnostics.',
       wbReadError:'Cannot read the character archive', wbReadHint:'Refresh to try again. An earlier diary is never substituted for a failed read.',
       wbNoDiary:'No diary entries yet', wbDayEmpty:'No diary entry available for this day', wbNoDiaryHint:'Only entries actually recorded in the character archive appear here.',
@@ -1628,6 +1628,7 @@ window.__ModuleLoader__.load({
       return { character, days, nextBefore: civilDay(ws.archive.nextBefore) ? ws.archive.nextBefore : null,
         diary: !diary ? null : {day:diary.day, zone:copy(diary.zone), paragraphs:diary.paragraphs,
           recordedAt:copy(diary.recordedAt), backfilled:diary.backfilled === true,
+          linkedExperiences:Array.isArray(diary.linkedExperiences) ? rows(diary.linkedExperiences, 'title') : [],
           sources:Array.isArray(diary.sources) ? diary.sources.filter(item => copy(item?.title))
             .map(item => ({id:copy(item.id), title:item.title})) : []},
         shared: rows(ws.experiences, 'title'), growth: rows(ws.growth, 'text') };
@@ -1689,6 +1690,11 @@ window.__ModuleLoader__.load({
             identity:person?.name ? {name:person.name} : null} });
         setRoute(old=>({...old,day}));
       };
+      const latest = () => {
+        setPick('');
+        setResult(null);
+        setRoute({ before:null, day:null, trail:[] });
+      };
       const page = older => {
         setPick('');
         if (older && view?.nextBefore) setRoute(old=>({ before:view.nextBefore,day:null,trail:[...old.trail,old.before] }));
@@ -1697,12 +1703,20 @@ window.__ModuleLoader__.load({
       const tab = key => h('button', { key, type:'button', className:'dm-wb-tab'+(key==='advanced'?' dm-quiet':''),
         'aria-current':area===key?'page':undefined, disabled:false, onClick:()=>changeArea(key) }, t(sections[key]));
       const sharedById = new Map(view?.shared.filter(row => row.id).map(row => [row.id,row]) || []);
-      const openSource = id => { setSelectedSource(id); setArea('shared'); };
-      const sourceButton = (id, title) => h('button', {type:'button', className:'dm-wb-source-link',
-        onClick:() => openSource(id)}, title);
+      const diaryById = new Map(story?.linkedExperiences.filter(row => row.id).map(row => [row.id,row]) || []);
+      const openSource = (id, day) => {
+        // Re-read the actual diary selected, even if the rolling latest day
+        // changes as the user opens its source. Never hold on to its content.
+        if (day) setRoute(old=>old.day===day?old:{...old,day});
+        setSelectedSource(id);
+        setArea('shared');
+      };
+      const sourceButton = (id, title, day) => h('button', {type:'button', className:'dm-wb-source-link',
+        onClick:() => openSource(id,day)}, title);
       const sourceList = items => items.length ? h('details', {className:'dm-wb-sources'},
         h('summary', null, t('wbSources')), h('ul', null, items.map((item,i) => h('li', {key:item.id || i},
-          item.id && sharedById.has(item.id) ? sourceButton(item.id, item.title) : item.title)))) : null;
+          item.id && (sharedById.has(item.id)||diaryById.has(item.id))
+            ? sourceButton(item.id, item.title, story.day) : item.title)))) : null;
       let content;
       if (toolsArea) {
         content = h(MemoryTools, { key:area, sessions, t, area });
@@ -1719,6 +1733,8 @@ window.__ModuleLoader__.load({
         content = h('div', { className:'dm-wb-split' },
           h('aside', {className:'dm-wb-dates','aria-label':t('wbDates')},
             h('h2',null,t('wbDates')),
+            (route.day || route.before) ? h('div',{className:'dm-wb-pages'},
+              h('button',{type:'button',onClick:latest},t('wbLatest'))) : null,
             h('form',{className:'dm-wb-jump',onSubmit:e=>{e.preventDefault();choose(pick);}},
               h('label',null,h('span',{className:'dm-wb-visually-hidden'},t('wbChooseDate')),
                 h('input',{type:'date',value:pick,'aria-label':t('wbChooseDate'),onChange:e=>setPick(e.target.value)})),
@@ -1738,10 +1754,12 @@ window.__ModuleLoader__.load({
               sourceList(story.sources))
             : h(React.Fragment,null,h('h2',null,t(route.day?'wbDayEmpty':'wbNoDiary')),h('p',null,t('wbNoDiaryHint')))));
       } else {
-        const list=view[area];
+        const linkedOnly = area==='shared' && selectedSource!==null && !sharedById.has(selectedSource)
+          ? diaryById.get(selectedSource) : null;
+        const list=linkedOnly?[linkedOnly]:view[area];
         content=h('section',{className:'dm-wb-timeline'},
           h('h2',null,t(sections[area])),
-          selectedSource && !sharedById.has(selectedSource) ? h('p',{role:'status'},t('wbSourceGone')) : null,
+          selectedSource && !linkedOnly && !sharedById.has(selectedSource) ? h('p',{role:'status'},t('wbSourceGone')) : null,
           !list.length ? h('p',null,t(area==='shared'?'wbNoShared':'wbNoGrowth')) :
           h('ol',null,list.map((row,i) => {
             const selected = area==='shared' && selectedSource!==null && row.id===selectedSource;
