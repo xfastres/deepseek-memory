@@ -29,6 +29,7 @@ const externallyTrusted = ['amendment', 'trait_consolidation', 'opinion_event'];
 const withScope = turn => ({ workspaceId: turn.workspace_id, routeView: 'local', domain: turn.domain, now: turn.occurred_at });
 const now = () => new Date().toISOString();
 const hostEvaluationTimeoutMs = 30_000;
+const nativeResultVersion = 'host-model-result@1';
 
 // Only trusted in-process fixture evaluators use this path. A fixture may
 // ignore cancellation; the abandoned promise must never publish its result.
@@ -57,12 +58,15 @@ async function extractHostFixture(provider, requests, signal, timeoutMs) {
   }
 }
 
+function validAppraiserMeta(meta) {
+  return meta && Object.keys(meta).length === sensitiveMeta.length && sensitiveMeta.every(key =>
+    Object.hasOwn(meta, key) && (typeof meta[key] === 'string' && meta[key].length > 0 &&
+      meta[key].length <= 128 || key === 'calibration_version' && meta[key] === null));
+}
+
 function validateProvider(provider) {
-  requireThat(provider && ['fixture', 'loopback'].includes(provider.kind) && provider.meta &&
-    Object.keys(provider.meta).length === sensitiveMeta.length && sensitiveMeta.every(key =>
-      Object.hasOwn(provider.meta, key) && (typeof provider.meta[key] === 'string' && provider.meta[key].length > 0 &&
-        provider.meta[key].length <= 128 || key === 'calibration_version' && provider.meta[key] === null)),
-  'explicit offline or loopback Provider required');
+  requireThat(provider && ['fixture', 'loopback'].includes(provider.kind) && validAppraiserMeta(provider.meta),
+    'explicit offline or loopback Provider required');
   assertNoSensitiveText(provider.meta);
 }
 
@@ -469,7 +473,66 @@ export class CharacterCore {
     return validateCandidate(validated, task.turn);
   }
 
+  // Trusted in-process host intake for an ALREADY obtained structured model result.
+  // This is not a Provider, dispatch API, model tool or permission grant. It
+  // never calls a model. The caller must independently authenticate provenance
+  // and authorization before invoking it; production has no native source yet.
+  async ingestHostModelEvaluation(turnInput, anchorEventId, result, appraiserInput, { signal } = {}) {
+    requireThat(signal === undefined || signal instanceof AbortSignal, 'invalid host evaluation signal');
+    signal?.throwIfAborted();
+    const turn = validateTurn(turnInput);
+    const appraiser = structuredClone(appraiserInput);
+    requireThat(validAppraiserMeta(appraiser), 'invalid host model appraiser');
+    assertNoSensitiveText(appraiser);
+    requireThat(turn.scope === 'workspace' && turn.sensitivity === 'normal' &&
+      identifier(anchorEventId) && Array.isArray(result) && result.length <= 16,
+      'invalid native host evaluation');
+    return this.#store.withStore(async (cache, lock) => {
+      signal?.throwIfAborted();
+      const key = turnKey(cache.root, turn, nativeResultVersion);
+      const fingerprint = turnFingerprint(turn);
+      const task = { key, fingerprint, turn, anchorEventId, extractorVersion: nativeResultVersion,
+        workspace_id: turn.workspace_id };
+      this.#hostAnchor(cache, task);
+      const cursor = await this.#cursor();
+      const prior = cursor.turns[key];
+      const candidates = structuredClone(result).map(candidate => this.#hostCandidate(candidate, task));
+      const result_digest = hash({ candidates, appraiser });
+      const terminal = { key, fingerprint, anchorEventId, extractorVersion: nativeResultVersion,
+        workspace_id: turn.workspace_id, result_digest };
+      if (prior) {
+        requireThat(prior.extractorVersion === nativeResultVersion && prior.fingerprint === fingerprint &&
+          prior.anchorEventId === anchorEventId && prior.result_digest === result_digest,
+          'native result idempotency conflict');
+        if (prior.status === 'done' || prior.status === 'cancelled') {
+          return { key, status: prior.status, event_ids: [...prior.event_ids] };
+        }
+        requireThat(prior.status === 'native_prepared', 'invalid native result cursor');
+      }
+      if (!await this.#hostAnchorUsable(cache, task)) {
+        cursor.turns[key] = { ...terminal, status: 'cancelled', event_ids: [] };
+        await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
+        return { key, status: 'cancelled', event_ids: [] };
+      }
+      signal?.throwIfAborted();
+      // Persist the digest before appending. A crash between journal and cursor
+      // cannot permit a different candidate batch to reuse the same turn key.
+      // No new transcript copy or model response is written to this cursor.
+      if (!prior) {
+        cursor.turns[key] = { ...terminal, status: 'native_prepared' };
+        await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
+      }
+      signal?.throwIfAborted();
+      const event_ids = await this.#append(cache, lock, turn, candidates,
+        candidates.map((_, index) => key + ':' + index), appraiser);
+      cursor.turns[key] = { ...terminal, status: 'done', event_ids };
+      await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
+      return { key, status: 'done', event_ids };
+    });
+  }
+
   async queueCompleted(turnInput, extractorVersion = 'extract@1', { anchorEventId = null, anchorOwnerKey = null } = {}) {
+    requireThat(extractorVersion !== nativeResultVersion, 'native result uses trusted host intake');
     const turn = validateTurn(turnInput);
     if (anchorOwnerKey !== null) requireThat(anchorEventId === null && identifier(anchorOwnerKey) &&
       anchorOwnerKey.startsWith('dsh-turn-') && turn.scope === 'workspace' && turn.sensitivity === 'normal',
