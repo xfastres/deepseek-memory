@@ -5,7 +5,11 @@ on:
     paths:
       - '.github/workflows/ai-brain-real-host.yml'
       - 'scripts/ai-brain-m2-1-host-acceptance.mjs'
-      - 'scripts/lib/ai-brain-role-experience.mjs'
+      - 'scripts/lib/**'
+      - 'scripts/ai-brain-profile-link.test.mjs'
+      - 'scripts/check-dsh-profile.mjs'
+      - 'README.md'
+      - 'packages/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +24,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.16.0'
+      - name: Install pinned pnpm for the profile smoke
+        run: npm install --prefix "$RUNNER_TEMP/ai-brain-pnpm" --ignore-scripts --no-audit --no-fund pnpm@11.25.0
+      - name: Test source-linked profile installation and rollback (offline)
+        shell: bash
+        run: AI_BRAIN_PNPM_CLI="$RUNNER_TEMP/ai-brain-pnpm/node_modules/pnpm/bin/pnpm.mjs" node --test scripts/ai-brain-profile-link.test.mjs
       - name: Install pinned public DSH CLI
         run: npm install --prefix "$RUNNER_TEMP/ai-brain-dsh" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.5
       - name: Run installed Web host in loopback-only network namespace

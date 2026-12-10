@@ -68,15 +68,15 @@ flowchart LR
 
 ## 要求
 
-- [DeepSeek Harness](https://github.com/deepseek-ai) 桌面 Profile（已在 DSH 0.2.x / Electron 44 上验证）
-- Node `>= 22.5`（跑测试）；Host 侧用 Electron 自带 Node
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.2.2-rc.5。已有隔离 Web 宿主验收，当前原生 Windows Desktop 的标准安装仍待复验。
+- 角色系统使用 Node 24（至少 24.14.1；CI 为 24.16.0）。另需 pnpm 来安装源码链接；Desktop Host 使用 Electron 自带 Node。
 - 本机 `git` 在 PATH 上（账本每次变更都要 commit）
 
 ## 安装到 DSH
 
 插件按 Bundle 加载，改 Host 代码后必须**重启 DSH**；只改 `client.js` 刷新页面即可。
 
-1. 在 Profile 的 `package.json` 里用 link 指向本仓库的插件目录，例如：
+1. 保留**完整仓库**：插件要加载相邻的角色、记忆引擎和账本等包，不能只复制 `packages/dsh-memory` 或把它单独打成 tarball。先关闭 DSH，备份所用 Profile 的 `package.json` 和已有的 `pnpm-lock.yaml`。在现有 dependencies 中加入源码链接，不要用示例覆盖整个文件：
 
 ```json
 {
@@ -86,12 +86,16 @@ flowchart LR
 }
 ```
 
-2. 把 `@local/dsh-memory` 加进该 Profile 的 `dsh.profile.bundles` 列表。
-3. 在 Profile 目录执行安装（使 link 生效），然后重启 DSH。
+2. 把 `@local/dsh-memory` 加进该 Profile 的 `dsh.profile.bundles` 列表，只加一次，保留其他 Bundle。
+3. 在 **Profile 目录**运行 `pnpm install`。在**仓库根目录**运行 `node scripts/check-dsh-profile.mjs "<Profile 目录>"`。看到 `Profile link OK` 后重启 DSH。此命令只读安装配置与文件，不导入插件、不读取角色，也不证明桌面已加载。
 4. 侧边栏应出现「记忆」。首次打开角色页，点「开始创造」，填写名称和可选设定，再点击「让角色诞生」。
 5. 在角色档案页确认记忆与隐私提示，点「启用角色交流」，返回聊天。日记、共同经历和成长记录都在同一角色工作台。已有角色无需重新创建。
 
 升级前如果曾手动插入 `dsh-character-host`，请移除重复插入（不要删除角色数据），改用 Bundle 内同一 id；如需自定义配置，覆盖已有 id 而不是插入第二个。当前尚未复验原生 Windows Desktop 的标准安装路径。
+
+**撤销本次安装**：关闭 DSH，只撤销本次添加的依赖和 Bundle，保留其他配置。在 Profile 目录再次运行 `pnpm install` 后重启。若原本已安装旧版，改回原链接并恢复先前的启用状态；不要覆盖后来新增的其他配置。不要删除 `dsh-memory` 数据目录、角色或账本。源码链接的撤销不等于数据格式降级，跨版本迁移仍需单独验证。
+
+要离线复核链接安装与撤销，在仓库根目录运行 `node --test scripts/ai-brain-profile-link.test.mjs`（需要 pnpm；Windows 可用 `AI_BRAIN_PNPM_CLI` 指定 pnpm 的绝对 JS 入口路径）。它只使用临时 Profile 和合成角色，不会修改现用 DSH。
 
 `packages/dsh-memory/cordis.patch.yml` 会把 Host 半边插入 composition，无需改 DSH 根配置（根 `cordis.yml` 在启动时会被写成空数组）。
 
