@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const PANEL = 'memory';
     const zh = {
       wbDiary:'日记', wbShared:'共同经历', wbGrowth:'成长轨迹', wbManage:'记忆管理', wbAdvanced:'高级诊断', wbLocale:'zh-CN',
-      wbDates:'日记归档', wbChooseDate:'选择日期', wbGo:'前往', wbOlder:'更早的日期', wbNewer:'较近的日期', wbDayDiary:'查看当天日记',
+      wbDates:'日记归档', wbLatest:'返回最新日记', wbChooseDate:'选择日期', wbGo:'前往', wbOlder:'更早的日期', wbNewer:'较近的日期', wbDayDiary:'查看当天日记',
       wbLoading:'正在读取角色资料…', wbUnavailable:'角色资料尚未连接', wbUnavailableHint:'此会话没有可读取的角色资料。你仍可以使用记忆管理，或在高级诊断中检查连接。',
       wbReadError:'暂时无法读取角色资料', wbReadHint:'请刷新重试。为避免展示过时的内容，这里不会保留上一页的日记。',
       wbNoDiary:'还没有可阅读的日记', wbDayEmpty:'这一天没有可阅读的日记', wbNoDiaryHint:'只有角色档案实际记录的日记才会显示。',
@@ -99,7 +99,7 @@ window.__ModuleLoader__.load({
     };
     const en = {
       wbDiary:'Diary', wbShared:'Shared experiences', wbGrowth:'Growth', wbManage:'Manage memories', wbAdvanced:'Diagnostics', wbLocale:'en',
-      wbDates:'Diary archive', wbChooseDate:'Choose a date', wbGo:'Go', wbOlder:'Earlier dates', wbNewer:'Newer dates', wbDayDiary:'Read that day’s diary',
+      wbDates:'Diary archive', wbLatest:'Back to latest diary', wbChooseDate:'Choose a date', wbGo:'Go', wbOlder:'Earlier dates', wbNewer:'Newer dates', wbDayDiary:'Read that day’s diary',
       wbLoading:'Reading the character archive…', wbUnavailable:'Character archive not connected', wbUnavailableHint:'No character archive is available to this session. You can still manage memories or check the connection in Diagnostics.',
       wbReadError:'Cannot read the character archive', wbReadHint:'Refresh to try again. An earlier diary is never substituted for a failed read.',
       wbNoDiary:'No diary entries yet', wbDayEmpty:'No diary entry available for this day', wbNoDiaryHint:'Only entries actually recorded in the character archive appear here.',
@@ -1690,6 +1690,11 @@ window.__ModuleLoader__.load({
             identity:person?.name ? {name:person.name} : null} });
         setRoute(old=>({...old,day}));
       };
+      const latest = () => {
+        setPick('');
+        setResult(null);
+        setRoute({ before:null, day:null, trail:[] });
+      };
       const page = older => {
         setPick('');
         if (older && view?.nextBefore) setRoute(old=>({ before:view.nextBefore,day:null,trail:[...old.trail,old.before] }));
@@ -1728,6 +1733,8 @@ window.__ModuleLoader__.load({
         content = h('div', { className:'dm-wb-split' },
           h('aside', {className:'dm-wb-dates','aria-label':t('wbDates')},
             h('h2',null,t('wbDates')),
+            (route.day || route.before) ? h('div',{className:'dm-wb-pages'},
+              h('button',{type:'button',onClick:latest},t('wbLatest'))) : null,
             h('form',{className:'dm-wb-jump',onSubmit:e=>{e.preventDefault();choose(pick);}},
               h('label',null,h('span',{className:'dm-wb-visually-hidden'},t('wbChooseDate')),
                 h('input',{type:'date',value:pick,'aria-label':t('wbChooseDate'),onChange:e=>setPick(e.target.value)})),

@@ -140,3 +140,25 @@ test('a real S3 projection links an ordinary diary source without promoting it t
   assert.doesNotMatch(text(panel),/Blue wind chime/);
   assert.match(text(panel),/这条经历已不可见/);
 });
+
+test('an archived diary can return directly to the latest fresh projection', async () => {
+  let latest = 'initial';
+  const h = harness(u => ok(ws(u, latest)));
+  await h.setup();
+  let panel = await h.settle();
+  assert.match(text(panel), /initial 2026-12-20/);
+  button(panel, '更早的日期').props.onClick();
+  panel = await h.settle();
+  button(panel, '2026-12-05').props.onClick();
+  panel = await h.settle();
+  assert.match(text(panel), /initial 2026-12-05/);
+
+  latest = 'fresh';
+  button(panel, '返回最新日记').props.onClick();
+  panel = await h.settle();
+  const url = new URL(h.reqs.at(-1), 'http://example.invalid/');
+  assert.equal(url.searchParams.has('before'), false);
+  assert.equal(url.searchParams.has('day'), false);
+  assert.match(text(panel), /fresh 2026-12-20/);
+  assert.doesNotMatch(text(panel), /initial 2026-12-05|返回最新日记/);
+});
