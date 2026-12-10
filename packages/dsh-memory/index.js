@@ -568,9 +568,10 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
     inferenceGuard,
     turnContextRegistry,
     getSettings: () => settings(),
-    registerCharacterWorkspace(reader) {
-      if (closed || typeof reader !== 'function' || characterWorkspaceReader !== null) return null;
+    registerCharacterWorkspace(reader, creator = null) {
+      if (closed || typeof reader !== 'function' || characterWorkspaceReader !== null || (creator !== null && typeof creator !== 'function')) return null;
       const registration = options => reader(options);
+      if (creator) Object.defineProperty(registration,'createRole',{value:body=>creator(body)});
       characterWorkspaceReader = registration;
       return () => {
         if (characterWorkspaceReader === registration) characterWorkspaceReader = null;

@@ -30,6 +30,7 @@ import {
   sliceCodePoints,
 } from './message-provenance.js';
 import { plainMessageText } from './session-evidence.js';
+import { roleBirthOptions } from './role-birth.js';
 
 export const CHARACTER_CONTEXT_NAME = 'dsh-character-context';
 const DEFAULT_DIARY_TOKEN_BUDGET = 140;
@@ -128,6 +129,7 @@ export function createCharacterHostAdapter({
   securityContext,
   characterDir,
   characterOptions = {},
+  requireExplicitBirth = false,
   workspaceEnabled = false,
   dailyDiaryEnabled = false,
   timeZone = 'UTC',
@@ -206,13 +208,14 @@ export function createCharacterHostAdapter({
     }
   }
 
-  async function ensureOpen({ existingOnly = false } = {}) {
+  async function ensureOpen({ existingOnly = false, birthOptions = null } = {}) {
     if (closed) throw new Error('character host adapter is closed');
     if (!core) {
       if (!opening) {
         opening = (async () => {
           const opened = await CharacterCore.open(resolvedDataDir, {
-            ...characterOptions, ...(existingOnly ? {requireExisting:true} : {}),
+            ...characterOptions, ...(birthOptions ? {...birthOptions,requireNew:true,requireExisting:false} :
+              (existingOnly || requireExplicitBirth ? {requireExisting:true} : {})),
           });
           identity = await opened.identity();
           await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
@@ -225,7 +228,7 @@ export function createCharacterHostAdapter({
     }
     if (closed) throw new Error('character host adapter is closed');
     // A UI GET or a local calendar tick does not admit queued model/evaluation work.
-    if (!existingOnly && !evaluationStarted) {
+    if (!existingOnly && !birthOptions && !evaluationStarted) {
       evaluationStarted = true;
       scheduleEvaluation(core);
     }
@@ -391,7 +394,11 @@ export function createCharacterHostAdapter({
       emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'l0-snapshot-unavailable' });
       return { recorded: false, reason: 'l0-snapshot-unavailable' };
     }
-    const openedCore = await ensureOpen();
+    let openedCore;
+    try { openedCore = await ensureOpen(); } catch (error) {
+      if (requireExplicitBirth && error?.code === 'ENOENT') return {recorded:false,reason:'role-not-created'};
+      throw error;
+    }
     if (!captureEnabled()) return pause;
 
     const built = buildCharacterTurnFromL0({
@@ -550,7 +557,11 @@ export function createCharacterHostAdapter({
     if (!inferenceGuard.canInjectForSession(sessionId, route.target).allowed) return null;
 
     const routeView = route.locality === 'local' ? 'local' : 'remote';
-    const openedCore = await ensureOpen();
+    let openedCore;
+    try { openedCore = await ensureOpen(); } catch (error) {
+      if (requireExplicitBirth && error?.code === 'ENOENT') return null;
+      throw error;
+    }
     const l1Result = await syncL1({ ensureL1Open: true });
     if (signal.aborted || closed) return null;
 
@@ -753,6 +764,19 @@ export function createCharacterHostAdapter({
 
   const workspaceIsVisible = () => workspaceEnabled && workspaceRegistered && !closed;
 
+  async function createRole(body) {
+    if (!workspaceIsVisible() || !requireExplicitBirth) throw Object.assign(new Error('role setup unavailable'),{code:'character-workspace-unavailable'});
+    const birthOptions = roleBirthOptions(body);
+    if (core || opening) throw Object.assign(new Error('role already exists or is opening'),{code:'role-exists-or-busy'});
+    try {
+      await ensureOpen({birthOptions:{...birthOptions,bornAt:now().toISOString()}});
+    } catch (error) {
+      if (String(error?.message).includes('active character already exists')) throw Object.assign(new Error('role already exists'),{code:'role-exists-or-busy'});
+      throw error;
+    }
+    return {name:identity.born_name,bornAt:identity.born_at,firstWords:identity.first_words};
+  }
+
   async function readWorkbench(options = {}) {
     if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
     if (!options || typeof options !== 'object' || Array.isArray(options) ||
@@ -761,7 +785,11 @@ export function createCharacterHostAdapter({
     if (!source?.ledgerRoot || typeof source.acquireVisibilityFence !== 'function') {
       throw new Error('character workspace visibility unavailable');
     }
-    const openedCore = await ensureOpen({existingOnly:true});
+    let openedCore;
+    try { openedCore = await ensureOpen({existingOnly:true}); } catch (error) {
+      if (requireExplicitBirth && error?.code === 'ENOENT') return {setup:{required:true}};
+      throw error;
+    }
     if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
     if (typeof source.open === 'function') await source.open();
     const fence = await source.acquireVisibilityFence();
@@ -774,7 +802,10 @@ export function createCharacterHostAdapter({
         timeZone, now:now().toISOString(), l1Head:fence.head, requireVerifiedL1:true,
       });
       if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
-      return value;
+      return {...value,character:{...value.character,bornAt:identity.born_at,
+        firstWords:identity.first_words,relationship:identity.initial_context.relationship_note,
+        look:identity.initial_context.look_desc,background:identity.initial_context.background_note,
+        voiceGuides:identity.constitution.voice_guides}};
     } finally {
       await fence.release();
       if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
@@ -801,7 +832,7 @@ export function createCharacterHostAdapter({
     }
     keep(inferenceGuard.registerBeforeSend(verifyBeforeSend));
     if (workspaceEnabled && typeof registerWorkspaceReader === 'function') {
-      const off = registerWorkspaceReader(readWorkbench);
+      const off = registerWorkspaceReader(readWorkbench, requireExplicitBirth ? createRole : null);
       workspaceRegistered = typeof off === 'function';
       if (workspaceRegistered) {
         keep(() => { workspaceRegistered = false; off(); });
@@ -942,6 +973,7 @@ export function createCharacterHostAdapter({
     syncL1,
     recordCompletedTurn,
     readWorkbench,
+    createRole,
     tickDailyDiary,
     drainPendingWrites: () => Promise.allSettled([...pendingWrites]),
     drainEvaluation: async () => scheduleEvaluation(await ensureOpen()),

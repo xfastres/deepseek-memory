@@ -42,6 +42,7 @@ export function apply(ctx, config = {}) {
     securityContext,
     characterDir,
     characterOptions: config.characterOptions ?? {},
+    requireExplicitBirth: config.requireExplicitBirth ?? (config.workspaceEnabled === true && config.characterOptions?.bornName === undefined),
     workspaceEnabled: config.workspaceEnabled === true,
     dailyDiaryEnabled: config.dailyDiaryEnabled === true,
     timeZone: config.timeZone ?? 'UTC',

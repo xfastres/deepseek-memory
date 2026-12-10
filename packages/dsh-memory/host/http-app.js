@@ -86,8 +86,32 @@ export const isTrustedWrite = isTrustedRead;
 
 // Browser reading is not a scheduler, and cannot select another character,
 // storage root, or model. The registered sibling supplies the local view only.
-export function createCharacterWorkspaceHandler(getReader) {
+export function createCharacterWorkspaceHandler(getReader, authorizeWrite = null) {
   return async (req, res) => {
+    if (req.method === 'POST') {
+      const reader = getReader();
+      if (!reader?.createRole || typeof authorizeWrite !== 'function') {
+        writeJson(res, 405, {ok:false,error:'method-not-allowed'}); return;
+      }
+      if (!authorizeWrite(req,res)) return;
+      if (!requiresJson(req)) {writeJson(res,415,{ok:false,error:'json-required'});return;}
+      let body;
+      try {
+        if (new URL(req.url ?? CHARACTER_WORKSPACE_PATH,'http://127.0.0.1').search) throw new Error('unexpected query');
+        body = await readWriteBody(req);
+      } catch {writeJson(res,400,{ok:false,error:'invalid-role-setup'});return;}
+      if (getReader() !== reader) {writeJson(res,503,{ok:false,error:'character-workspace-unavailable'});return;}
+      try {
+        const role = await reader.createRole(body);
+        if (getReader() !== reader) {writeJson(res,503,{ok:false,error:'character-workspace-unavailable'});return;}
+        writeJson(res,201,{ok:true,role});
+      } catch (error) {
+        const code = error?.code;
+        const status = code==='invalid-role-setup'?400:code==='role-exists-or-busy'?409:503;
+        writeJson(res,status,{ok:false,error:status===503?'character-workspace-unavailable':code});
+      }
+      return;
+    }
     if (req.method !== 'GET') {
       writeJson(res, 405, { ok: false, error: 'method-not-allowed' });
       return;
@@ -290,7 +314,7 @@ export function createMemoryApp(options = {}) {
   }
 
   const routes = {
-    [CHARACTER_WORKSPACE_PATH]: createCharacterWorkspaceHandler(options.getCharacterWorkspaceReader ?? (() => null)),
+    [CHARACTER_WORKSPACE_PATH]: createCharacterWorkspaceHandler(options.getCharacterWorkspaceReader ?? (() => null), authorizeWrite),
     [`${API_PREFIX}/state`]: async (req, res) => {
       if (req.method !== 'GET') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
       if (!isTrustedRead(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }

@@ -254,6 +254,7 @@ export class CharacterStore {
         }
         await this.writeSidecar('identity.json', root, lock);
       } else {
+        requireThat(options.requireNew !== true, 'active character already exists');
         validateIdentity(identity);
         validateContent(identity);
         requireThat(options.bornName === undefined || options.bornName === identity.born_name, 'active character already exists');
