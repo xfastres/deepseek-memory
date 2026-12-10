@@ -113,6 +113,8 @@ async function waitTurn(webSession, prompt, timeoutMs=8000) {
   return {completed:false,verifiedUserOnly:false,completedAt:null};
 }
 
+const configWorkspace=()=> 'ws-'+process.env.DSH_M2_1_WS_HASH;
+
 async function run(ctx, adapter, timeZone, record) {
   const model = {provider:'probe-loopback',model:'probe-model'};
   const send = async (sessionId, prompt) => {
@@ -160,6 +162,12 @@ async function run(ctx, adapter, timeZone, record) {
   } while (Date.now() < deadline);
   record('role-experience-diary',status ?? {day,available:false});
   if (!(status?.named && status.sameDay && status.containsDetail && status.linkableSource)) return;
+  if(process.env.DSH_M2_ROLE_REFLECTION==='1'){
+    const core=await adapter.open();
+    const workspaceId=configWorkspace();
+    const projected=await core.compile('',{workspaceId,routeView:'local',roleReflection:true});
+    record('role-experience-reflection',{persisted:projected.xml.includes('蓝绳修复计划已完成'),feeling:projected.xml.includes('开心')});
+  }
   const fresh=await send('m24-experience-fresh',story.followUp);
   record('role-experience-fresh-turn',{
     completed:fresh.completed,verifiedUserOnly:fresh.verifiedUserOnly,

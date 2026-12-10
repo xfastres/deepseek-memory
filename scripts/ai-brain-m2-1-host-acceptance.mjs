@@ -17,7 +17,8 @@ import { inspectRoleRequest, roleExperienceChecks, story } from './lib/ai-brain-
 
 const installation = process.argv[2];
 const growth = process.argv[4] === '--growth';
-const experience = process.argv[4] === '--experience';
+const reflection = process.argv[4] === '--reflection';
+const experience = process.argv[4] === '--experience' || reflection;
 if (process.argv[4] && !growth && !experience) throw new Error('unknown acceptance mode');
 if (experience && !process.argv[3]) throw new Error('named-role acceptance requires an explicit git executable path');
 const linux = process.platform === 'linux';
@@ -80,7 +81,7 @@ if (process.argv[3]) {
 // Configure local-only inference policy before booting real DSH.
 writeFileSync(
   join(env.DSH_MEMORY_DATA_DIR, 'memory-settings.json'),
-  JSON.stringify({ version: 1, enabled: true, inferencePolicy: 'local-only', autoAccept: false }, null, 2),
+  JSON.stringify({ version: 1, enabled: true, inferencePolicy: 'local-only', autoAccept: false, ...(reflection ? {roleReflection:true} : {}) }, null, 2),
 );
 
 const wsHash = createHash('sha256').update(isolated.replaceAll('\\', '/').toLowerCase(), 'utf8').digest('hex').slice(0, 16);
@@ -214,6 +215,7 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
         wireBodyHasAurora: /aurora borealis/i.test(body),
         wireBodyHasCedarLantern: /cedar lantern/i.test(body),
         ...(experience ? {namedExperience:size<=2*1024*1024 ? inspectRoleRequest(body) : {parsed:false}} : {}),
+        ...(reflection ? {reflectionContext:latestStateNote.includes('蓝绳修复计划已完成'),toolAdvertised:(()=>{try{return JSON.parse(body).tools?.some(t=>t.function?.name==='role_reflect')===true;}catch{return false;}})()} : {}),
         ...(growth ? { messageEvidence, messageParseFailed,
           latestStateNoteHasAuroraAffect: /R2 AFFECT AURORA/u.test(latestStateNote),
           latestStateNoteHasCedarAffect: /R2 AFFECT CEDAR/u.test(latestStateNote),
@@ -227,7 +229,11 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
         model: 'probe-model',
         choices: [{ index: 0, delta, finish_reason }],
       }) + '\n\n';
-      res.end(chunk({ role: 'assistant', content: 'Synthetic local response' }) + chunk({}, 'stop') + 'data: [DONE]\n\n');
+      if(reflection && requests.length===1 && requests[0].toolAdvertised) {
+        const args={notes:[{kind:'shared_experience',topic:'风铃',summary:'蓝绳修复计划已完成',user_quote:story.first}],
+          feeling:{label:'开心',valence_tier:1,arousal_tier:1,cause_text:'一起完成风铃修复',user_quote:story.first}};
+        res.end(chunk({role:'assistant',tool_calls:[{index:0,id:'call-role-reflection',type:'function',function:{name:'role_reflect',arguments:JSON.stringify(args)}}]})+chunk({},'tool_calls')+'data: [DONE]\n\n');
+      } else res.end(chunk({ role: 'assistant', content: 'Synthetic local response' }) + chunk({}, 'stop') + 'data: [DONE]\n\n');
     });
   });
   await new Promise((ready, reject) => {
@@ -246,6 +252,7 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
       DSH_M2_PROBE_VALUE: 'isolated-probe-value',
       DSH_M2_PROBE_PORT: String(port),
       DSH_M2_1_BOOT_MODE: mode,
+      ...(reflection ? {DSH_M2_ROLE_REFLECTION:'1'} : {}),
     };
 
     const overlay = join(isolated, `overlay-${mode}.yml`);
@@ -355,6 +362,17 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
 if (experience) {
   const boot = await runBoot({mode:'experience',profile:'web',timeoutMs:40_000});
   const checks=roleExperienceChecks(boot);
+  if(reflection){
+    delete checks.exactlyTwoActualLocalChatPosts;
+    // The first user turn is now two model steps (native tool call + reply).
+    // Existing cross-session wire checks must use the final request, not step 2.
+    const cross=roleExperienceChecks({...boot,requests:[boot.requests[0],boot.requests.at(-1)]});
+    for(const key of ['nextPromptDidNotSupplyOrInheritDetail','actualNextPostHadSelfIntroductionContract','actualNextPostHadNamedRoleAndDiaryDetail'])checks[key]=cross[key];
+    checks.nativeToolAdvertised=boot.requests[0]?.toolAdvertised===true;
+    checks.actualThreeLoopbackPosts=boot.requests.length===3&&boot.requests.every(row=>row.method==='POST'&&row.path==='/v1/chat/completions');
+    checks.completedReflection=boot.events.some(row=>row.kind==='role-experience-reflection'&&row.persisted===true&&row.feeling===true);
+    checks.reflectionReachedFreshRequest=boot.requests.at(-1)?.reflectionContext===true;
+  }
   const version=metadata.desktopVersion ?? linuxHost?.version ?? null;
   const allPassed=version!==null && Object.values(checks).every(value=>value===true);
   // Whitelist evidence fields: never include installation/home paths, raw model
@@ -364,8 +382,9 @@ if (experience) {
     version,platform:process.platform,arch:process.arch,runnerNode:process.version,
     allPassed,checks,
     observations:boot.events.filter(event=>String(event.kind).startsWith('role-experience-')),
-    requests:boot.requests.map(({index,method,path,bytes,namedExperience})=>({
+    requests:boot.requests.map(({index,method,path,bytes,namedExperience,reflectionContext,toolAdvertised})=>({
       index,chatPost:method==='POST' && path==='/v1/chat/completions',bytes,namedExperience,
+      ...(reflection?{reflectionContext,toolAdvertised}:{}),
     })),
   },null,2);
   await new Promise((resolve,reject)=>process.stdout.write(report+'\n',error=>error?reject(error):resolve()));

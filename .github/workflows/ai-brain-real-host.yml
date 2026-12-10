@@ -30,3 +30,4 @@ jobs:
           git_path="$(command -v git)"
           host_path="$RUNNER_TEMP/ai-brain-dsh/node_modules/@deepseek-ai/dsh"
           sudo unshare --net bash -c 'ip link set lo up; exec setpriv --reuid "$1" --regid "$2" --clear-groups "$3" "$4" "$5" "$6" --experience' _ "$(id -u)" "$(id -g)" "$node_path" "$PWD/scripts/ai-brain-m2-1-host-acceptance.mjs" "$host_path" "$git_path"
+          sudo unshare --net bash -c 'ip link set lo up; exec setpriv --reuid "$1" --regid "$2" --clear-groups "$3" "$4" "$5" "$6" --reflection' _ "$(id -u)" "$(id -g)" "$node_path" "$PWD/scripts/ai-brain-m2-1-host-acceptance.mjs" "$host_path" "$git_path"
