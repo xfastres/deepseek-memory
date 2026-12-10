@@ -46,7 +46,8 @@ export function apply(ctx, config = {}) {
     activationRequired: config.activationRequired === true,
     workspaceEnabled: config.workspaceEnabled === true,
     dailyDiaryEnabled: config.dailyDiaryEnabled === true,
-    timeZone: config.timeZone ?? 'UTC',
+    // No explicit override: CharacterCore chooses (and preserves) the workspace calendar.
+    timeZone: config.timeZone ?? undefined,
     registerWorkspaceReader: config.workspaceEnabled === true
       ? securityContext.registerCharacterWorkspace : null,
     evaluationProvider: config.evaluationProvider ?? null,

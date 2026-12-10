@@ -135,7 +135,7 @@ export function createCharacterHostAdapter({
   activationRequired = false,
   workspaceEnabled = false,
   dailyDiaryEnabled = false,
-  timeZone = 'UTC',
+  timeZone,
   registerWorkspaceReader = null,
   evaluationProvider = null,
   l1SyncSource = null,
@@ -167,7 +167,7 @@ export function createCharacterHostAdapter({
     emitTrace = () => {},
   } = securityContext;
 
-  if (workspaceEnabled) calendarDay(new Date().toISOString(), timeZone); // validate trusted config before registering
+  if (workspaceEnabled && timeZone !== undefined) calendarDay(new Date().toISOString(), timeZone); // validate explicit config
   const resolvedDataDir = characterDir
     ?? (l1SyncSource?.dataDir ? join(l1SyncSource.dataDir, 'character-core') : null);
   if (typeof resolvedDataDir !== 'string' || resolvedDataDir.trim() === '') {
@@ -545,19 +545,25 @@ export function createCharacterHostAdapter({
 
     // Diary markers are local-only and never authorize autonomous activity.
     // Keep the durable episode outcome separate from diary write failures.
-    const dateZone = workspaceRegistered ? timeZone : 'UTC';
-    const day = calendarDay(built.turn.occurred_at, dateZone);
-    if (captureEnabled() && built.turn.sensitivity !== 'private' && day <= calendarDay(now().toISOString(), dateZone)) {
+    if (captureEnabled() && built.turn.sensitivity !== 'private') {
+      let day;
       try {
-        let diary;
+        const stamp = now().toISOString(), turnAt = built.turn.occurred_at;
+        let sealed;
         if (workspaceRegistered) {
           const result = await openedCore.reconcileDailyDiary(built.turn.workspace_id,
-            { timeZone, now:now().toISOString(), day, authorize:captureEnabled });
-          diary = {sealed:result.authorized};
+            { timeZone, now:stamp, turnAt, authorize:captureEnabled });
+          day = result.day;
+          sealed = result.authorized;
         } else {
-          diary = await openedCore.writeDailyDiary(built.turn.workspace_id, day);
+          // The legacy sandbox writer is explicitly UTC, independent of a workbench.
+          const utcDay = calendarDay(turnAt, 'UTC');
+          if (utcDay <= calendarDay(stamp, 'UTC')) {
+            day = utcDay;
+            ({sealed} = await openedCore.writeDailyDiary(built.turn.workspace_id, day));
+          }
         }
-        emit('character:diary-sealed', { sessionId, turn: turnNumber, day, sealed: diary.sealed });
+        if (day !== undefined) emit('character:diary-sealed', { sessionId, turn: turnNumber, day, sealed });
       } catch (error) {
         // A subsequent eligible turn on this day or a trusted diary retry can
         // seal it. Do not pretend the episode was not committed.

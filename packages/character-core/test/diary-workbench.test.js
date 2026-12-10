@@ -108,3 +108,121 @@ test('two OS processes recover the same days once, a denied tick admits nothing,
   assert.deepEqual(await core.readVisibleDiaries(local),[]);
   await assert.rejects(core.reconcileDailyDiary('A',{...later,timeZone:'America/New_York'}),/timezone changed/);
 });
+
+// Run in fresh OS processes so the test covers restart/travel and never alters another
+// test's timezone. Inputs are synthetic and each invocation opens the real S3 journal.
+async function inHostZone(path, tz, method, ...args) {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const coreUrl = new URL('../src/index.js', import.meta.url).href;
+  const code = `import {CharacterCore} from ${JSON.stringify(coreUrl)};
+    const [path,method,args]=process.argv.slice(1);
+    const core=await CharacterCore.open(path,{requireExisting:true});
+    try { console.log(JSON.stringify(await core[method](...JSON.parse(args)))); } finally { await core.close(); }`;
+  const { stdout } = await promisify(execFile)(process.execPath,
+    ['--input-type=module', '-e', code, path, method, JSON.stringify(args)], { env: { ...process.env, TZ: tz } });
+  return JSON.parse(stdout);
+}
+
+test('implicit calendar follows the OS only until first enrollment; read, denied tick and travel cannot move history', async t => {
+  const { core, path } = await repository(t);
+  const file=join(path,'journal.jsonl'), at=stamp('2026-03-05T16:01'), later=stamp('2026-03-06T17:00');
+  const id=await add(core, 'Atlas reading', {time:at}, {significance_tier:4,significance_basis:'user_marked'}, {source_kind:'user_stated'});
+  const before=await readFile(file,'utf8');
+  const read=(host,workspaceId='A')=>inHostZone(path,host,'readDiaryWorkbench',{workspaceId,routeView:'local',now:later});
+  assert.deepEqual((await read('America/New_York')).archive.days, []);
+  assert.equal((await core.reconcileDailyDiary('A',{now:at,authorize:()=>false})).authorized,false);
+  assert.equal(await readFile(file,'utf8'),before, 'neither read nor rejected work may enroll a workspace');
+  await inHostZone(path,zone,'reconcileDailyDiary','A',{now:at});
+  const saved=await readFile(file,'utf8');
+  const enrolled=JSON.parse(saved.trim().split('\n').at(-1));
+  assert.deepEqual(enrolled.payload,{day:'2026-03-06',zone});
+  await inHostZone(path,'America/New_York','reconcileDailyDiary','A',{now:later});
+  assert.ok((await readFile(file,'utf8')).startsWith(saved));
+  const page=await read('America/New_York');
+  assert.deepEqual(page.archive.days.map(x=>[x.day,x.zone]),[['2026-03-06',zone]]);
+  assert.equal(page.experiences.find(x=>x.id===id).day,'2026-03-06');
+  assert.equal(page.diary.linkedExperiences[0].day,'2026-03-06');
+  const fromOtherWorkspace=await read('America/New_York','B');
+  assert.deepEqual(fromOtherWorkspace.archive.days,[]);
+  assert.deepEqual(fromOtherWorkspace.experiences,[]);
+  await inHostZone(path,'America/New_York','reconcileDailyDiary','B',{now:at});
+  assert.equal(JSON.parse((await readFile(file,'utf8')).trim().split('\n').at(-1)).payload.zone,'America/New_York');
+});
+
+test('pre-calendar UTC marker pins future turn and tick, including delayed receipt and explicit mismatch', async t => {
+  const { core, path } = await repository(t);
+  const file=join(path,'journal.jsonl');
+  await core.writeDailyDiary('A','2026-03-01'); // legacy UTC-only writer; no calendar enrollment
+  const legacy=await readFile(file,'utf8');
+  const turnAt=stamp('2026-03-05T16:01'), now=stamp('2026-03-07T12:00');
+  await inHostZone(path,zone,'reconcileDailyDiary','A',{now,turnAt});
+  let raw=await readFile(file,'utf8');
+  assert.ok(raw.startsWith(legacy));
+  const markers=raw.trim().split('\n').map(JSON.parse).filter(r=>r.type==='sandbox_diary');
+  assert.deepEqual(markers.map(r=>r.payload),[{day:'2026-03-01',zone:'UTC'},{day:'2026-03-05',zone:'UTC'}]);
+  await assert.rejects(core.reconcileDailyDiary('A',{now,timeZone:zone}),/timezone changed/);
+  assert.equal(await readFile(file,'utf8'),raw);
+  await inHostZone(path,zone,'reconcileDailyDiary','A',{now});
+  raw=await readFile(file,'utf8');
+  assert.deepEqual(JSON.parse(raw.trim().split('\n').at(-1)).payload,{day:'2026-03-07',zone:'UTC'});
+  await assert.rejects(core.reconcileDailyDiary('A',{now,timeZone:'Nowhere/No_Zone'}));
+  assert.equal(await readFile(file,'utf8'),raw);
+});
+
+test('turn instants choose local midnight under the same lock as the day marker; future days do not enroll', async t => {
+  const {core,path}=await repository(t);
+  const file=join(path,'journal.jsonl'), now=stamp('2026-03-05T16:05');
+  const write=(turnAt,extra={})=>inHostZone(path,zone,'reconcileDailyDiary','A',{now,turnAt,...extra});
+  assert.equal((await write(stamp('2026-03-06T17:00'))).created,0);
+  assert.equal(await readFile(file,'utf8'),'');
+  const before=await write(stamp('2026-03-05T15:59'));
+  const after=await write(stamp('2026-03-05T16:00'));
+  assert.deepEqual([before.day,after.day],['2026-03-05','2026-03-06']);
+  assert.equal((await write(stamp('2026-03-05T16:01'))).created,0);
+  const saved=await readFile(file,'utf8');
+  await assert.rejects(core.reconcileDailyDiary('A',{now,turnAt:now,day:'2026-03-06'}));
+  assert.equal(await readFile(file,'utf8'),saved);
+  assert.deepEqual(saved.trim().split('\n').map(r=>JSON.parse(r).payload),[
+    {day:'2026-03-05',zone}, {day:'2026-03-06',zone}]);
+});
+
+test('a mixed pre-calendar journal stays readable without inventing a migration or persisting a read', async t => {
+  const {core,path}=await repository(t);
+  const now=stamp('2026-03-07T12:00');
+  // Two deployed trusted writers can produce this before a calendar ever enrolled.
+  await core.reconcileDailyDiary('A',{now,day:'2026-03-05',timeZone:zone});
+  await core.writeDailyDiary('A','2026-03-06');
+  const file=join(path,'journal.jsonl'), saved=await readFile(file,'utf8');
+  // The legacy UTC writer records today's real timestamp, which may be after the
+  // synthetic test window. Read this fixture at the later of the two clocks.
+  const asOf=new Date(Math.max(Date.now(),Date.parse(today))).toISOString();
+  const older=await core.readDiaryWorkbench({workspaceId:'A',routeView:'local',now:asOf,day:'2026-03-05'});
+  const newer=await core.readDiaryWorkbench({workspaceId:'A',routeView:'local',now:asOf,day:'2026-03-06'});
+  assert.equal(older.diary.zone,zone);
+  assert.equal(newer.diary.zone,'UTC');
+  await assert.rejects(core.reconcileDailyDiary('A',{now:asOf}),/conflicting historical diary timezones/);
+  assert.equal(await readFile(file,'utf8'),saved);
+});
+
+test('invalid explicit timezone never silently falls back to the OS on a first write', async t => {
+  const {core,path}=await repository(t);
+  for (const timeZone of [null,'','Nowhere/Nowhere']) {
+    await assert.rejects(core.reconcileDailyDiary('A',{now:today,timeZone}));
+    assert.equal(await readFile(join(path,'journal.jsonl'),'utf8'),'');
+  }
+});
+
+test('two first-turn processes on opposite sides of midnight agree on one durable day', async t => {
+  const {path}=await repository(t);
+  const turnAt=stamp('2026-03-05T16:01'), now=stamp('2026-03-06T12:00');
+  const sealed=await Promise.all([zone,'America/Los_Angeles'].map(tz=>
+    inHostZone(path,tz,'reconcileDailyDiary','A',{turnAt,now})));
+  assert.equal(sealed[0].created+sealed[1].created,1);
+  assert.equal(sealed[0].day,sealed[1].day);
+  const journal=(await readFile(join(path,'journal.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
+  assert.equal(journal.length,1);
+  const {day,zone:chosen}=journal[0].payload;
+  assert.ok([zone,'America/Los_Angeles'].includes(chosen));
+  assert.equal(day,chosen===zone?'2026-03-06':'2026-03-05');
+});

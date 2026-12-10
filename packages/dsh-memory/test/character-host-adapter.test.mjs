@@ -1719,3 +1719,35 @@ test('[Isolated host] live model tool proposals commit only after a completed tu
     assert.doesNotMatch((await core.compile('',{workspaceId:'default',routeView:'remote',roleReflection:true,now:'2026-12-09T02:00:00.000Z'})).xml,/Cedar lantern selected/u);
   } finally {await ctx.disposeLocal();await mem.disposeLocal();}
 });
+
+test('[Isolated test host] a late turn uses the existing workspace diary timezone after host restart', async t => {
+  const dir = await tempDir(t, 'm23-diary-travel-');
+  const characterDir = join(dir,'character-core'), zone = 'America/Los_Angeles';
+  const old = await CharacterCore.open(characterDir,{bornName:'Atlas',bornAt:'2026-12-01T00:00:00.000Z'});
+  await old.reconcileDailyDiary('default',{now:'2026-12-02T14:00:00.000Z',timeZone:zone});
+  await old.close();
+  const host=createIsolatedDshHost({dataDir:dir,baseURL:'http://127.0.0.1:9/v1'});
+  await host.settingsPromise;
+  applyMemory(host.makePluginCtx('dsh-memory',['webServer','tools','systemPrompt','llm','sessionQuery']), {dataDir:dir});
+  const trace=[];
+  const now='2026-12-10T03:00:00.000Z';
+  const adapter=applyCharacterHost(host.makePluginCtx('dsh-character-host',characterInject),{
+    dataDir:dir,characterDir,workspaceEnabled:true,now:()=>new Date(now),
+    onEvent:(kind,fields)=>trace.push({kind,...fields}),
+  });
+  try {
+    const id='sess-travelling-calendar', events=makeCompletedTurnEvents({userText:'Today we picked the coastal route together.'});
+    host.sessionStore.set(id,{header:{id,origin:'web'},inheritedEventCount:0,events});
+    host.emitSync('session/created',{id,header:{id,origin:'web'}});
+    const result=await adapter.recordCompletedTurn(id,1);
+    assert.equal(result.recorded,true);
+    const page=await adapter.getCore().readDiaryWorkbench({workspaceId:'default',routeView:'local',now});
+    // The event finished 01:01 UTC on the 9th: it was still the 8th in California.
+    assert.deepEqual(page.archive.days.map(row=>[row.day,row.zone]),[['2026-12-08',zone]]);
+    assert.ok(page.diary.paragraphs.some(part=>part.includes('coastal route')));
+    assert.ok(trace.some(event=>event.kind==='character:diary-sealed'&&event.day==='2026-12-08'));
+    assert.ok(!trace.some(event=>event.kind==='character:diary-seal-error'));
+  } finally {
+    await host.disposeAll();
+  }
+});

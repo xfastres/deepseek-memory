@@ -38,14 +38,48 @@ const dayKey = (workspace, day) => 's3-sandbox:diary:' + hash([workspace, day]);
 const enrollKey = workspace => 's3-diary:calendar:' + hash(workspace);
 const host = Object.freeze({provider:'trusted-host', model:'local-calendar', prompt_version:'diary-calendar@1', calibration_version:null});
 
+// A diary's civil dates belong to its workspace, not to the machine reading it.
+function systemZone() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  requireThat(typeof zone === 'string' && zone.length > 0, 'system diary timezone unavailable');
+  return zone;
+}
+function savedCalendar(events, workspace, enrollment) {
+  if (enrollment) return { zone: enrollment.payload.zone };
+  let zone, mixed = false;
+  for (const row of events) {
+    if (row.workspace_id !== workspace) continue;
+    if (row.type === 'character_diary_calendar') return { zone: row.payload.zone };
+    if (row.type !== 'sandbox_diary') continue;
+    // Pre-calendar markers were UTC unless they recorded their own zone.
+    // Withdrawal of a marker removes its story, not this non-content boundary.
+    const prior = row.payload.zone ?? utc;
+    if (zone === undefined) zone = prior;
+    else if (prior !== zone) mixed = true;
+  }
+  return { zone, mixed };
+}
+
 export async function reconcileCalendar(store, workspace, options = {}) {
-  const { timeZone = utc, now = new Date().toISOString(), maxDays = 16, day,
-    authorize = () => true } = options;
+  const { timeZone: configured, now = new Date().toISOString(), maxDays = 16, day: requestedDay,
+    turnAt, authorize = () => true } = options;
   requireThat(identifier(workspace) && Number.isSafeInteger(maxDays) && maxDays >= 1 && maxDays <= 32 &&
     typeof authorize === 'function', 'invalid calendar controls');
-  const today = calendarDay(now, timeZone);
-  requireThat(day === undefined || validDay(day) && day <= today, 'invalid diary day');
+  requireThat(turnAt === undefined || (timestamp(turnAt) && requestedDay === undefined), 'invalid diary turn instant');
   return store.withStore(async (cache, lock) => {
+    const enrollment = cache.byKey.get(enrollKey(workspace));
+    const saved = savedCalendar(cache.events, workspace, enrollment);
+    // Do not guess a migration strategy for a legacy journal with inconsistent zones.
+    requireThat(!saved.mixed, 'conflicting historical diary timezones');
+    requireThat(configured === undefined || saved.zone === undefined || saved.zone === configured,
+      'configured diary timezone changed');
+    const timeZone = saved.zone ?? (configured === undefined ? systemZone() : configured);
+    const today = calendarDay(now,timeZone);
+    // Resolve the captured instant only after locking, against the same pinned
+    // timezone used to create its marker. An old host may reopen in another zone.
+    const day = turnAt === undefined ? requestedDay : calendarDay(turnAt,timeZone);
+    if (turnAt !== undefined && day > today) return {created:0,pending:false,authorized:false};
+    requireThat(day === undefined || validDay(day) && day <= today, 'invalid diary day');
     const birth = calendarDay(cache.root.born_at,timeZone);
     requireThat(now >= cache.root.born_at && (day === undefined || day >= birth), 'diary predates character birth');
     const rows = [];
@@ -56,9 +90,6 @@ export async function reconcileCalendar(store, workspace, options = {}) {
       rows.push(journalRow(draft,cache.events.length + rows.length + 1,
         rows.at(-1)?.hash ?? cache.events.at(-1)?.hash ?? cache.root.birth_hash,cache.root.birth_hash));
     };
-    const enrollment = cache.byKey.get(enrollKey(workspace));
-    // A zone change cannot silently reinterpret old journal entries or backfill days in a new zone.
-    if (enrollment) requireThat(enrollment.payload.zone === timeZone, 'configured diary timezone changed');
     const startDay = enrollment?.payload.day ?? today;
     if (!enrollment && day === undefined) append('character_diary_calendar', {day:today,zone:timeZone}, enrollKey(workspace));
     let created = 0, pending = false;
@@ -83,9 +114,10 @@ export async function reconcileCalendar(store, workspace, options = {}) {
     }
     // One ordered batch under the existing interprocess lease. Recheck settings
     // after waiting on the lock, before admitting any calendar write.
-    if (!authorize()) return {created:0,pending:false,authorized:false};
+    const turnDay = turnAt === undefined ? {} : {day};
+    if (!authorize()) return {created:0,pending:false,authorized:false,...turnDay};
     if (rows.length) await store.append(cache,lock,rows);
-    return {created,pending,authorized:true};
+    return {created,pending,authorized:true,...turnDay};
   });
 }
 
@@ -197,11 +229,15 @@ function renderDay(marker, rows, episodes, visibleTasks) {
     revision:hash({day,zone,sources,paragraphs})};
 }
 
-export function readWorkbenchProjection(result,{day,before,limit=18,timeZone=utc}={}) {
+export function readWorkbenchProjection(result,{day,before,limit=18,timeZone:configured}={}) {
   const {workspaceId,routeView}=result.view;
   requireThat(identifier(workspaceId) && routeView==='local','workbench requires a local workspace view');
   requireThat((day===undefined || validDay(day)) && (before===undefined || validDay(before)) &&
     Number.isInteger(limit) && limit>=1 && limit<=31,'invalid diary archive query');
+  const saved = savedCalendar(result.events, workspaceId);
+  // No enrollment or edit on GET. Mixed legacy journals remain readable in their
+  // original per-marker zones; preserve the previous timeline fallback in that case.
+  const timeZone = saved.mixed ? configured ?? utc : saved.zone ?? (configured === undefined ? systemZone() : configured);
   const rows=result.usable.filter(row=>row.workspace_id===workspaceId);
   const markers = rows.filter(row=>row.type==='sandbox_diary').sort(newestDate);
   const page=markers.filter(row=>!before || row.payload.day<before).slice(0,limit+1);
