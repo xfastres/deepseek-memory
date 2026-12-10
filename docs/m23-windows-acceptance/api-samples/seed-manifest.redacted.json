@@ -1,0 +1,31 @@
+{
+  "trustedWorkspaceId": "trusted-ws",
+  "otherWorkspaceId": "other-ws",
+  "timeZone": "Asia/Shanghai",
+  "catchUp": { "created": 20, "pending": false, "authorized": true },
+  "days": {
+    "today": "2026-12-10",
+    "yesterday": "2026-12-09",
+    "archive15": "2026-11-25"
+  },
+  "markers": {
+    "today": "Harbor lighthouse sketch",
+    "yesterday": "Cedar lantern walk",
+    "archive": "Shoreline map fixture",
+    "leak": "OTHER-WORKSPACE LEAK MARKER"
+  },
+  "episodeIds": {
+    "today": "ev-5a79b14b819750c8e7570dfc",
+    "yesterday": "ev-1c64d9c7efb4134ceca80a8d",
+    "archive": "ev-f815c7140c3fb918491b3f48"
+  },
+  "diarySample": {
+    "day": "2026-12-10",
+    "backfilled": false,
+    "paragraphs": [
+      "我记下了你说的「Harbor lighthouse sketch」。",
+      "回看当时的感受，我会用「好奇」来形容。"
+    ]
+  },
+  "notes": "Local absolute character/memory dirs omitted. Synthetic only."
+}

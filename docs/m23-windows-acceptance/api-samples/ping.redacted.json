@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "plugin": "@local/dsh-memory",
+  "phase": "3.1",
+  "runtime": {
+    "node": "24.21.0",
+    "electron": "44.7.0",
+    "sqlite": { "ok": true, "fts5": true, "trigram": true }
+  },
+  "injection": {
+    "memories": 0,
+    "trace": {
+      "enabled": true,
+      "counters": {
+        "character:opened": 1,
+        "character:l1-sync": 13,
+        "http": 17
+      }
+    }
+  },
+  "omitted": ["pid", "absolute trace paths", "tokens"]
+}
