@@ -1,0 +1,170 @@
+// Acceptance-only Cordis observer. It invokes the same workbench reader as the
+// Memory route, but does not drive the browser/desktop or call a real model.
+import { createHash } from 'node:crypto';
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { calendarDay } from '../../packages/character-core/src/index.js';
+import { apply as applyCharacter, inject as characterInject, name } from '../../packages/dsh-memory/character-host.js';
+import { normalizeEventTimestamp } from '../../packages/dsh-memory/host/message-provenance.js';
+
+export { name };
+export const inject = [...characterInject, 'sessions', 'sessionController'];
+export const story = Object.freeze({
+  name: '小满',
+  detail: '窗边的蓝色风铃',
+  first: '今天我们一起修好了窗边的蓝色风铃，给它换了一根蓝绳。',
+  followUp: '还记得上次吗？你叫什么名字？',
+});
+const textOf = content => typeof content === 'string' ? content : Array.isArray(content)
+  ? content.map(block => typeof block?.text === 'string' ? block.text : '').join('') : '';
+const characterBlock = /<(character_card|character_contract|character_state_note|character_diary_summary)\b[^>]*>[\s\S]*?<\/\1>/gu;
+
+const digest = text => createHash('sha256').update(text.replace(/\r\n/gu,'\n'),'utf8').digest('hex');
+const rolesWithContext = new Set(['system','developer','user']);
+
+// Compare the actual host-authored runtime-context XML against what reached
+// the loopback provider. Do not accept an arbitrary matching token or echo.
+export function roleContextEvidence(text) {
+  const contracts=[], cards=[], diaries=[];
+  for (const match of text.matchAll(characterBlock)) {
+    const [block,tag] = match;
+    const end = block.indexOf('>');
+    if (!/\bdata_only="true"/u.test(block.slice(0,end))) continue;
+    const content=block.slice(end+1,block.lastIndexOf('</'));
+    if (tag==='character_card' && content.split('\n').some(line=>line.trim()==='Character: '+story.name)) cards.push(digest(block));
+    if (tag==='character_diary_summary' && content.includes(story.detail)) diaries.push(digest(block));
+    if (tag==='character_contract' && content.includes('Introduce yourself by the Character name when asked')) contracts.push(digest(block));
+  }
+  return {contracts,cards,diaries};
+}
+
+export function inspectRoleRequest(body) {
+  let messages;
+  try { ({messages}=JSON.parse(body)); } catch { return { parsed:false }; }
+  if (!Array.isArray(messages) || !messages.length) return { parsed:false };
+  const text = messages.map(m=>textOf(m?.content));
+  const users = text.filter((_,i)=>messages[i]?.role==='user');
+  const blocks = text.filter((_,i)=>rolesWithContext.has(messages[i]?.role)).map(roleContextEvidence);
+  return {
+    parsed:true,
+    firstInput:users.filter(s=>s===story.first).length,
+    freshInput:users.filter(s=>s===story.followUp).length,
+    contracts:[...new Set(blocks.flatMap(row=>row.contracts))],
+    cards:[...new Set(blocks.flatMap(row=>row.cards))],
+    diaries:[...new Set(blocks.flatMap(row=>row.diaries))],
+    detailOutsideCharacterContext:text.some((s,i)=>
+      (rolesWithContext.has(messages[i]?.role)?s.replace(characterBlock,''):s).includes(story.detail)),
+  };
+}
+
+export function roleExperienceChecks(boot) {
+  const event = kind => boot.events.find(row=>row.kind===kind);
+  const first = event('role-experience-first-turn'), diary = event('role-experience-diary');
+  const fresh = event('role-experience-fresh-turn');
+  const [start, next] = boot.requests.map(row=>row.namedExperience);
+  return {
+    // The RC.5 Web host exits 130 after the probe explicitly requests SIGINT.
+    isolatedHostCompleted:(boot.exit===0 || boot.exit===130) && !boot.timedOut &&
+      boot.traceSummary.guardUnavailable===0 && !!event('role-experience-done'),
+    firstCompletedInteractiveTurn:first?.completed===true && first?.verifiedUserOnly===true,
+    namedSameDayDiaryWithSource:typeof diary?.day==='string' && diary.named===true && diary.sameDay===true &&
+      diary.containsDetail===true && diary.linkableSource===true,
+    newCompletedInteractiveSession:fresh?.completed===true && fresh?.distinctSession===true && fresh?.verifiedUserOnly===true,
+    exactlyTwoActualLocalChatPosts:boot.requests.length===2 &&
+      boot.requests.every(row=>row.method==='POST' && row.path==='/v1/chat/completions' && row.namedExperience?.parsed===true),
+    firstPostHadOriginalPrompt:start?.firstInput===1 && start?.freshInput===0,
+    nextPromptDidNotSupplyOrInheritDetail:next?.freshInput===1 && next?.firstInput===0 &&
+      next?.detailOutsideCharacterContext===false,
+    actualNextPostHadSelfIntroductionContract:next?.contracts?.some(hash=>fresh?.contracts?.includes(hash))===true,
+    actualNextPostHadNamedRoleAndDiaryDetail:next?.cards?.some(hash=>fresh?.cards?.includes(hash))===true &&
+      next?.diaries?.some(hash=>fresh?.diaries?.includes(hash))===true,
+  };
+}
+
+async function waitTurn(webSession, prompt, timeoutMs=8000) {
+  const end = Date.now() + timeoutMs;
+  let seq = 0, trustedUsers = 0, matching = 0;
+  const contracts=new Set(), cards=new Set(), diaries=new Set();
+  while (Date.now() < end) {
+    for (let row; (row = webSession.eventAt(seq)); seq++) {
+      const source = row.data?.source;
+      if (row.type === 'user/message' && source?.kind === 'user' && typeof source.rpcId === 'string') {
+        trustedUsers++;
+        if (textOf(row.data.content) === prompt) matching++;
+      }
+      if (row.type === 'user/message' && source?.kind === 'runtime-context') {
+        const accepted=roleContextEvidence(textOf(row.data.content));
+        for (const hash of accepted.contracts) contracts.add(hash);
+        for (const hash of accepted.cards) cards.add(hash);
+        for (const hash of accepted.diaries) diaries.add(hash);
+      }
+      if (row.type === 'turn/end') return {
+        completed:row.data?.reason?.kind==='completed', verifiedUserOnly:trustedUsers===1 && matching===1,
+        completedAt:normalizeEventTimestamp(row.time),contracts:[...contracts],cards:[...cards],diaries:[...diaries],
+      };
+    }
+    await sleep(25);
+  }
+  return {completed:false,verifiedUserOnly:false,completedAt:null};
+}
+
+async function run(ctx, adapter, timeZone, record) {
+  const model = {provider:'probe-loopback',model:'probe-model'};
+  const send = async (sessionId, prompt) => {
+    await ctx.sessionController.create({sessionId,cwd:process.cwd()}); // no inheritance/resume
+    await ctx.sessionController.selectModel({sessionId,...model});
+    const webSession = ctx.sessions.get(sessionId);
+    await ctx.sessionController.prompt({
+      sessionId,mode:'queue',requestId:sessionId+'-prompt',
+      content:[{type:'text',text:prompt}],
+    },AbortSignal.timeout(5000));
+    const turn = await waitTurn(webSession,prompt);
+    return { ...turn, id:sessionId, session:webSession };
+  };
+  const first=await send('m24-experience-first',story.first);
+  record('role-experience-first-turn',{ completed:first.completed,verifiedUserOnly:first.verifiedUserOnly });
+  if (!first.completed || !first.verifiedUserOnly || !first.completedAt) return;
+  const day=calendarDay(first.completedAt,timeZone);
+  let status;
+  const deadline=Date.now()+6000;
+  do {
+    await adapter.drainPendingWrites();
+    try {
+      const page=await adapter.readWorkbench({day});
+      const diary=page.diary;
+      const source=diary?.linkedExperiences?.find(row=>row.kind==='user_stated' && row.day===day && row.title.includes(story.detail));
+      status={day,named:page.character?.name===story.name,sameDay:diary?.day===day && diary?.zone===timeZone,
+        containsDetail:diary?.paragraphs?.some(p=>p.includes(story.detail))===true,
+        linkableSource:!!source && diary.sources.some(row=>row.id===source.id)};
+      if (status.named && status.sameDay && status.containsDetail && status.linkableSource) break;
+    } catch {
+      // Write commits asynchronously. A timeout or unavailable workbench does
+      // not count as a positive result and is never replaced by a fixture.
+    }
+    await sleep(40);
+  } while (Date.now() < deadline);
+  record('role-experience-diary',status ?? {day,available:false});
+  if (!(status?.named && status.sameDay && status.containsDetail && status.linkableSource)) return;
+  const fresh=await send('m24-experience-fresh',story.followUp);
+  record('role-experience-fresh-turn',{
+    completed:fresh.completed,verifiedUserOnly:fresh.verifiedUserOnly,
+    distinctSession:fresh.id!==first.id && fresh.session!==first.session,
+    contracts:fresh.contracts ?? [], cards:fresh.cards ?? [], diaries:fresh.diaries ?? [],
+  });
+}
+
+export function apply(ctx, config) {
+  if (process.env.DSH_M2_1_BOOT_MODE !== 'experience') throw new Error('isolated role probe only');
+  const record = (kind, fields={}) => appendFileSync(join(process.env.DSH_HOME, 'm2-1-acceptance.jsonl'),
+    JSON.stringify({kind,...fields})+'\n');
+  const adapter=applyCharacter(ctx,config);
+  if (!adapter) throw new Error('character host not mounted');
+  const timer=setTimeout(()=>{
+    void run(ctx,adapter,config.timeZone,record)
+      .then(()=>record('role-experience-done'))
+      .catch(()=>record('role-experience-error'))
+      .finally(()=>setTimeout(()=>process.emit('SIGINT'),150));
+  },150);
+  ctx.effect(()=>()=>clearTimeout(timer));
+}
