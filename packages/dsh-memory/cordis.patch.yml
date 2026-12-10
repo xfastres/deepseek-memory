@@ -1,3 +1,9 @@
 - insert:
     - id: dsh-memory
       name: '@local/dsh-memory'
+    - id: dsh-character-host
+      name: '@local/dsh-memory/character-host'
+      config:
+        workspaceEnabled: true
+        requireExplicitBirth: true
+        activationRequired: true

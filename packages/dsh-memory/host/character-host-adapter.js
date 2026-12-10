@@ -131,6 +131,7 @@ export function createCharacterHostAdapter({
   characterDir,
   characterOptions = {},
   requireExplicitBirth = false,
+  activationRequired = false,
   workspaceEnabled = false,
   dailyDiaryEnabled = false,
   timeZone = 'UTC',
@@ -177,6 +178,7 @@ export function createCharacterHostAdapter({
   let workspaceRegistered = false;
   let calendarTick = null;
   let identity = null;
+  let runtimeActive = !activationRequired;
   let lastL1Sync = { ok: false, status: 'unverifiable', head: null, changed: false, applied: 0, reason: 'not-synced' };
   let lastContextState = { registered: false, calls: 0, injected: 0, chars: 0, lastError: null };
 
@@ -217,9 +219,10 @@ export function createCharacterHostAdapter({
         opening = (async () => {
           const opened = await CharacterCore.open(resolvedDataDir, {
             ...characterOptions, ...(birthOptions ? {...birthOptions,requireNew:true,requireExisting:false} :
-              (existingOnly || requireExplicitBirth ? {requireExisting:true} : {})),
+              (existingOnly || requireExplicitBirth || activationRequired ? {requireExisting:true} : {})),
           });
           identity = await opened.identity();
+          if (activationRequired) runtimeActive = await opened.runtimeActivated();
           await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
           core = opened;
           emit('character:opened', { characterId: identity.character_id, bornName: identity.born_name });
@@ -230,7 +233,7 @@ export function createCharacterHostAdapter({
     }
     if (closed) throw new Error('character host adapter is closed');
     // A UI GET or a local calendar tick does not admit queued model/evaluation work.
-    if (!existingOnly && !birthOptions && !evaluationStarted) {
+    if (runtimeActive && !existingOnly && !birthOptions && !evaluationStarted) {
       evaluationStarted = true;
       scheduleEvaluation(core);
     }
@@ -379,6 +382,11 @@ export function createCharacterHostAdapter({
     }
     const pause = { recorded: false, reason: 'memory-disabled' };
     if (!captureEnabled()) return pause;
+    if (activationRequired && !runtimeActive) {
+      try { await ensureOpen({existingOnly:true}); }
+      catch (error) { if(error?.code==='ENOENT')return {recorded:false,reason:'role-not-created'};throw error; }
+      if (!runtimeActive) return {recorded:false,reason:'role-not-activated'};
+    }
     const sessionMeta = sessions.get(sessionId);
     if (sessionMeta?.origin === 'subagent') {
       emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'subagent-session' });
@@ -530,7 +538,7 @@ export function createCharacterHostAdapter({
   }
 
   function scheduleEvaluation(openedCore) {
-    if (!evaluationProvider || !captureEnabled()) return evaluationTail;
+    if (!runtimeActive || !evaluationProvider || !captureEnabled()) return evaluationTail;
     evaluationTail = evaluationTail.then(async () => {
       if (!captureEnabled()) return;
       try {
@@ -627,6 +635,7 @@ export function createCharacterHostAdapter({
       if (requireExplicitBirth && error?.code === 'ENOENT') return null;
       throw error;
     }
+    if (!runtimeActive || !captureEnabled()) return null;
     const l1Result = await syncL1({ ensureL1Open: true });
     if (signal.aborted || closed) return null;
 
@@ -828,6 +837,13 @@ export function createCharacterHostAdapter({
   async function createRole(body) {
     if (!workspaceIsVisible() || !requireExplicitBirth) throw Object.assign(new Error('role setup unavailable'),{code:'character-workspace-unavailable'});
     const {mode='create',...fields}=body;
+    if(mode==='activate'){
+      if(!activationRequired||Object.keys(fields).length)throw Object.assign(new Error('invalid role setup'),{code:'invalid-role-setup'});
+      const opened=await ensureOpen({existingOnly:true});
+      const result=await opened.activateRuntime(now().toISOString());
+      runtimeActive=result.activated===true;
+      return result;
+    }
     if(!['create','complete-legacy'].includes(mode))throw Object.assign(new Error('invalid role setup'),{code:'invalid-role-setup'});
     const birthOptions = roleBirthOptions(fields);
     if(mode==='complete-legacy'){
@@ -875,7 +891,7 @@ export function createCharacterHostAdapter({
       if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
       const legacySetupAvailable=requireExplicitBirth&&identity.born_name==='AI Brain'&&identity.first_words==='Hello.'&&
         !value.legacyProfileRecorded&&value.character.name==='AI Brain';
-      return {...value,legacySetupAvailable,character:{bornAt:identity.born_at,
+      return {...value,activationAvailable:activationRequired&&!runtimeActive,legacySetupAvailable,character:{bornAt:identity.born_at,
         firstWords:identity.first_words,relationship:identity.initial_context.relationship_note,
         look:identity.initial_context.look_desc,background:identity.initial_context.background_note,
         voiceGuides:identity.constitution.voice_guides,...value.character}};
@@ -893,6 +909,7 @@ export function createCharacterHostAdapter({
       let opened;
       try { opened = await ensureOpen({existingOnly:true}); }
       catch(error) { if (error?.code === 'ENOENT') return {created:0,authorized:false}; throw error; }
+      if (!runtimeActive) return {created:0,authorized:false};
       return opened.reconcileDailyDiary(normalizeWorkspaceId(defaultWorkspaceId),
         {timeZone,now:now().toISOString(),authorize:allowed,maxDays:16});
     })().finally(() => {calendarTick=null;});

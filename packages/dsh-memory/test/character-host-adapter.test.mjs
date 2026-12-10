@@ -1640,3 +1640,35 @@ test('[Isolated host] a fresh session waits for an already completed same-worksp
     assert.match(compiled,/Character: 小满/u);assert.match(compiled,/蓝色风铃/u);
   }finally{release();await ctx.disposeLocal();await mem.disposeLocal();}
 });
+
+test('[Isolated host] standard onboarding does not capture or inject before owner activation', {timeout:15000},async t=>{
+  const dir=await tempDir(t,'character-owner-activation-');
+  const sink=await startLoopbackHttpSink(t);
+  const host=createIsolatedDshHost({dataDir:dir,baseURL:sink.baseURL});
+  await host.settingsPromise;
+  const mem=host.makePluginCtx('dsh-memory',['webServer','tools','systemPrompt','llm','sessionQuery']);
+  applyMemory(mem,{dataDir:dir});
+  const ctx=host.makePluginCtx('dsh-character-host',characterInject);
+  const adapter=applyCharacterHost(ctx,{dataDir:dir,characterDir:join(dir,'character-core'),
+    workspaceEnabled:true,requireExplicitBirth:true,activationRequired:true,now:()=>new Date('2026-12-09T02:00:00.000Z')});
+  try{
+    assert.equal((await adapter.readWorkbench()).setup.required,true);
+    await adapter.createRole({name:'小满',preset:'warm'});
+    assert.equal((await adapter.readWorkbench()).activationAvailable,true);
+    async function next(id){
+      const header={id,origin:'web'};
+      host.sessionStore.set(id,{header,inheritedEventCount:0,events:[]});
+      host.emitSync('session/created',{id,header});
+      const agent={id,turn:1},signal=new AbortController().signal;
+      const modelSelection={provider:host.providerId,model:'loopback-model'};
+      await host.runAsyncWaterfall('agent/pre-step',{agent,turn:1,step:1,signal,modelSelection,messages:[
+        {role:'user',content:[{type:'text',text:'你叫什么名字？'}],source:{kind:'user',rpcId:'rpc-'+id}}]});
+      return host.contexts.get(CHARACTER_CONTEXT_NAME).text({agent,scope:agent,signal,modelSelection});
+    }
+    assert.equal(await next('before-activation'),'');
+    assert.equal((await adapter.recordCompletedTurn('before-activation',1)).reason,'role-not-activated');
+    await adapter.createRole({mode:'activate'});
+    assert.equal((await adapter.readWorkbench()).activationAvailable,false);
+    assert.match(await next('after-activation'),/Character: 小满/u);
+  }finally{await ctx.disposeLocal();await mem.disposeLocal();}
+});

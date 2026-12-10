@@ -41,3 +41,15 @@ test('legacy profile preserves original root and previous episode while changing
   const reopened=await CharacterCore.open(dir,{requireExisting:true});
   try{assert.deepEqual(await reopened.identity(),root);assert.equal((await reopened.state(view)).identity.display_name,'小满');}finally{await reopened.close();}
 });
+
+test('runtime opt-in is explicit, durable and idempotent without changing the identity',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'role-opt-in-'));t.after(()=>rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:50}));
+  let core=await CharacterCore.open(dir,roleBirthOptions({name:'小满'}));
+  const root=await core.identity();
+  assert.equal(await core.runtimeActivated(),false);
+  assert.deepEqual(await core.activateRuntime(),{activated:true});
+  assert.deepEqual(await core.activateRuntime(),{activated:true});
+  await core.close();
+  core=await CharacterCore.open(dir,{requireExisting:true});
+  try{assert.equal(await core.runtimeActivated(),true);assert.deepEqual(await core.identity(),root);}finally{await core.close();}
+});

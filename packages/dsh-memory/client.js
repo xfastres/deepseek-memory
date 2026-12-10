@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const NS = '@local/dsh-memory';
     const PANEL = 'memory';
     const zh = {
-      wbLegacySetup:'补全角色档案',wbLegacyHint:'保留这个角色原有的记忆、身份和诞生时间，只补充它的设定。',wbLegacyConfirm:'保存角色档案',wbProfileInterests:'兴趣',wbProfileOpinions:'观点',
+      wbActivate:'启用角色交流',wbActivateHint:'启用后，角色会在当前记忆与隐私设置允许的范围内记录交流并延续上下文。不会新增独立模型请求。',wbActivateError:'启用失败，请刷新后重试。',wbLegacySetup:'补全角色档案',wbLegacyHint:'保留这个角色原有的记忆、身份和诞生时间，只补充它的设定。',wbLegacyConfirm:'保存角色档案',wbProfileInterests:'兴趣',wbProfileOpinions:'观点',
       wbProfile:'角色档案', wbBirthTitle:'一个新的开始', wbBirthIntro:'创造一个独特的角色。它的经历、性格和故事，将在未来逐渐形成。', wbBirthStart:'开始创造', wbBirthName:'角色名称', wbBirthPersonality:'初始性格', wbBirthNatural:'不预设，自然成长', wbBirthWarm:'温柔细腻', wbBirthCurious:'好奇活泼', wbBirthIndependent:'理性独立', wbBirthCustom:'自定义', wbBirthLook:'外貌描述（可选）', wbBirthBackground:'背景与初始想象（可选）', wbBirthStyle:'表达风格（可选）', wbBirthRelation:'初始关系', wbBirthCreator:'你始终是角色的创造者。其他关系可以在相处中变化。', wbBirthFriend:'朋友', wbBirthFamily:'家人', wbBirthPartner:'虚拟伴侣', wbBirthConfirm:'让角色诞生', wbBirthError:'暂时无法创建角色，请检查填写内容或刷新重试。', wbBirthBusy:'正在创建…', wbBornAt:'诞生日期', wbFirstWords:'出生寄语', wbChatHint:'现在可以返回聊天，与这个角色开始交流。',
       wbDiary:'日记', wbShared:'共同经历', wbGrowth:'成长轨迹', wbManage:'记忆管理', wbAdvanced:'高级诊断', wbLocale:'zh-CN',
       wbDates:'日记归档', wbLatest:'返回最新日记', wbChooseDate:'选择日期', wbGo:'前往', wbOlder:'更早的日期', wbNewer:'较近的日期', wbDayDiary:'查看当天日记',
@@ -100,7 +100,7 @@ window.__ModuleLoader__.load({
       kindConstraint: '约束记忆', kindDynamic: '动态记忆',
     };
     const en = {
-      wbLegacySetup:'Complete character profile',wbLegacyHint:'Keep this character’s existing identity, memories and birth date; only complete its profile.',wbLegacyConfirm:'Save character profile',wbProfileInterests:'Interests',wbProfileOpinions:'Views',
+      wbActivate:'Enable character conversations',wbActivateHint:'Enable recording and continuity within the current memory and privacy settings. No additional model requests.',wbActivateError:'Could not enable the character. Refresh and try again.',wbLegacySetup:'Complete character profile',wbLegacyHint:'Keep this character’s existing identity, memories and birth date; only complete its profile.',wbLegacyConfirm:'Save character profile',wbProfileInterests:'Interests',wbProfileOpinions:'Views',
       wbProfile:'Character profile', wbBirthTitle:'A new beginning', wbBirthIntro:'Create a unique character. Its experiences, personality and story will develop over time.', wbBirthStart:'Start creating', wbBirthName:'Character name', wbBirthPersonality:'Initial personality', wbBirthNatural:'Let it develop naturally', wbBirthWarm:'Warm and gentle', wbBirthCurious:'Curious and lively', wbBirthIndependent:'Rational and independent', wbBirthCustom:'Custom', wbBirthLook:'Appearance (optional)', wbBirthBackground:'Background and initial ideas (optional)', wbBirthStyle:'Voice style (optional)', wbBirthRelation:'Initial relationship', wbBirthCreator:'You are always the creator. Other relationships may evolve over time.', wbBirthFriend:'Friend', wbBirthFamily:'Family', wbBirthPartner:'Virtual partner', wbBirthConfirm:'Create character', wbBirthError:'Could not create the character. Check the fields or refresh and try again.', wbBirthBusy:'Creating…', wbBornAt:'Birth date', wbFirstWords:'Birth greeting', wbChatHint:'Return to chat to begin talking with your character.',
       wbDiary:'Diary', wbShared:'Shared experiences', wbGrowth:'Growth', wbManage:'Manage memories', wbAdvanced:'Diagnostics', wbLocale:'en',
       wbDates:'Diary archive', wbLatest:'Back to latest diary', wbChooseDate:'Choose a date', wbGo:'Go', wbOlder:'Earlier dates', wbNewer:'Newer dates', wbDayDiary:'Read that day’s diary',
@@ -1635,7 +1635,7 @@ window.__ModuleLoader__.load({
       if (diary != null && (!civilDay(diary.day) || !Array.isArray(diary.paragraphs) || !diary.paragraphs.every(copy))) {
         throw hostError('unexpected');
       }
-      return { character, legacySetupAvailable:ws.legacySetupAvailable===true, days, nextBefore: civilDay(ws.archive.nextBefore) ? ws.archive.nextBefore : null,
+      return { character, activationAvailable:ws.activationAvailable===true, legacySetupAvailable:ws.legacySetupAvailable===true, days, nextBefore: civilDay(ws.archive.nextBefore) ? ws.archive.nextBefore : null,
         diary: !diary ? null : {day:diary.day, zone:copy(diary.zone), paragraphs:diary.paragraphs,
           recordedAt:copy(diary.recordedAt), backfilled:diary.backfilled === true,
           linkedExperiences:Array.isArray(diary.linkedExperiences) ? rows(diary.linkedExperiences, 'title') : [],
@@ -1656,6 +1656,7 @@ window.__ModuleLoader__.load({
       const [birth,setBirth]=useState({name:'',preset:'natural',personality:'',look:'',background:'',style:'',relationship:'natural',relationshipNote:''});
       const [birthBusy,setBirthBusy]=useState(false);
       const [birthError,setBirthError]=useState(false);
+      const [activationError,setActivationError]=useState(false);
       const birthFlight=useRef(false);
       const toolsArea = area === 'manage' || area === 'advanced';
       const requestKey = JSON.stringify([route.before, route.day, version, area]);
@@ -1700,6 +1701,13 @@ window.__ModuleLoader__.load({
           setLegacySetup(false);setBirthStep(0);setBirth({name:'',preset:'natural',personality:'',look:'',background:'',style:'',relationship:'natural',relationshipNote:''});
           setArea('profile');reload();
         }catch{setBirthError(true);}
+        finally{birthFlight.current=false;setBirthBusy(false);}
+      };
+      const activate=async()=>{
+        if(birthFlight.current)return;
+        birthFlight.current=true;setBirthBusy(true);setActivationError(false);
+        try{await createHostClient(fetch).createRole({mode:'activate'});reload();}
+        catch{setActivationError(true);}
         finally{birthFlight.current=false;setBirthBusy(false);}
       };
       // Keep only already visible calendar labels during a date switch. The
@@ -1786,7 +1794,7 @@ window.__ModuleLoader__.load({
           person?.interests?.length?h('div',null,h('h3',null,t('wbProfileInterests')),h('p',null,person.interests.join(' · '))):null,
           person?.opinions?.length?h('div',null,h('h3',null,t('wbProfileOpinions')),h('ul',null,person.opinions.map((item,i)=>h('li',{key:i},item.topic+'：'+item.position)))):null,
           person?.firstWords?h('div',null,h('h3',null,t('wbFirstWords')),h('p',null,person.firstWords)):null,
-          h('p',null,t('wbChatHint')));
+          h('p',null,t(view.activationAvailable?'wbActivateHint':'wbChatHint')));
       } else if (area === 'diary') {
         content = h('div', { className:'dm-wb-split' },
           h('aside', {className:'dm-wb-dates','aria-label':t('wbDates')},
@@ -1838,6 +1846,7 @@ window.__ModuleLoader__.load({
             person?.intro?h('p',null,person.intro):null,
             person?.emotion||person?.focus?h('p',{className:'dm-wb-now'},[person.emotion&&t('wbMood')+person.emotion,person.focus&&t('wbFocus')+person.focus].filter(Boolean).join(' · ')):null),
           !toolsArea?h('button',{type:'button',className:'dm-wb-refresh dm-primary',disabled:loading,onClick:reload},t('refresh')):null),
+        view?.activationAvailable&&!setup?h('div',{className:'dm-wb-state'},h('p',null,t('wbActivateHint')),h('button',{type:'button',className:'dm-primary',disabled:birthBusy,onClick:activate},t('wbActivate')),activationError?h('p',{role:'alert'},t('wbActivateError')):null):null,
         view?.legacySetupAvailable&&!setup?h('div',{className:'dm-wb-state'},h('p',null,t('wbLegacyHint')),h('button',{type:'button',className:'dm-primary',onClick:()=>{setBirth(old=>({...old,name:person?.name||''}));setBirthStep(1);setLegacySetup(true);}},t('wbLegacySetup'))):null,
         h('nav',{className:'dm-wb-tabs','aria-label':t('panel')},...Object.keys(sections).map(tab)),
         h('div',{className:'dm-wb-pane',key:area},content));

@@ -125,6 +125,27 @@ export class CharacterCore {
     });
   }
 
+  // A local owner opt-in, never inferred from chat or created during install.
+  async runtimeActivated() {
+    return this.#store.withStore(cache => cache.byKey.has('owner-ui:role-runtime-activation'));
+  }
+
+  async activateRuntime(occurredAt = now()) {
+    requireThat(timestamp(occurredAt), 'invalid runtime activation time');
+    return this.#store.withStore(async(cache,lock)=>{
+      const key='owner-ui:role-runtime-activation';
+      if(cache.byKey.has(key))return {activated:true};
+      requireThat(occurredAt>=cache.root.born_at,'invalid runtime activation time');
+      const row=journalRow({type:'role_runtime_activation',payload:{activated:true},
+        occurred_at:occurredAt,recorded_at:now(),scope:'global',workspace_id:null,domain:'mixed',
+        source_kind:'observed',appraiser_meta:hostMeta,evidence:[],facts:[],derived_from:[],depends_on:[],resolves:[],
+        idempotency_key:key,sensitivity:'local_only',taint:'local_only'},
+        cache.events.length+1,heads(cache).journal_head_hash,cache.root.birth_hash);
+      await this.#store.append(cache,lock,[row]);
+      return {activated:true};
+    });
+  }
+
   async close() {
     return this.#store.close();
   }

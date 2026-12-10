@@ -4,7 +4,7 @@
  * Security boundary:
  * - Explicitly declares `inject = ['dshMemorySecurity', 'systemPrompt']` so it obtains
  *   the host-owned security context exclusively through Cordis DI (`getHostSecurityContext`).
- * - Never added to `cordis.patch.yml` by default (production M2 remains OFF until authorized).
+ * - Default bundle mounts the owner UI; capture/injection require a durable owner opt-in.
  * - Exposes ZERO model tools with S3 owner-write authority.
  */
 
@@ -43,6 +43,7 @@ export function apply(ctx, config = {}) {
     characterDir,
     characterOptions: config.characterOptions ?? {},
     requireExplicitBirth: config.requireExplicitBirth ?? (config.workspaceEnabled === true && config.characterOptions?.bornName === undefined),
+    activationRequired: config.activationRequired === true,
     workspaceEnabled: config.workspaceEnabled === true,
     dailyDiaryEnabled: config.dailyDiaryEnabled === true,
     timeZone: config.timeZone ?? 'UTC',
