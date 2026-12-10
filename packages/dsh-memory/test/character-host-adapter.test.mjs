@@ -1606,3 +1606,37 @@ test('[Isolated host + HTTP] one named role records a chat in today’s diary an
     await mem.disposeLocal();
   }
 });
+
+test('[Isolated host] a fresh session waits for an already completed same-workspace turn without manual handoff', {timeout:15000},async t=>{
+  const dir=await tempDir(t,'character-immediate-switch-');
+  const sink=await startLoopbackHttpSink(t);
+  const host=createIsolatedDshHost({dataDir:dir,baseURL:sink.baseURL});
+  await host.settingsPromise;
+  const mem=host.makePluginCtx('dsh-memory',['webServer','tools','systemPrompt','llm','sessionQuery']);
+  applyMemory(mem,{dataDir:dir});
+  const ctx=host.makePluginCtx('dsh-character-host',characterInject);
+  const adapter=applyCharacterHost(ctx,{dataDir:dir,characterDir:join(dir,'character-core'),
+    characterOptions:{bornName:'小满',bornAt:'2026-12-09T00:00:00.000Z'},now:()=>new Date('2026-12-09T02:00:00.000Z')});
+  let release;const pause=new Promise(resolve=>{release=resolve;});
+  const query=host.services.get('sessionQuery'),original=query.readSession.bind(query);
+  query.readSession=async id=>{if(id==='sess-before')await pause;return original(id);};
+  try{
+    const id='sess-before',header={id,origin:'web'};
+    const events=makeCompletedTurnEvents({userText:'今天我们一起修复了蓝色风铃。'});
+    host.sessionStore.set(id,{header,inheritedEventCount:0,events});
+    host.emitSync('session/created',{id,header});
+    host.emitSync('session/event',{id},events.at(-1));
+    const fresh='sess-after',nextHeader={id:fresh,origin:'web'};
+    host.sessionStore.set(fresh,{header:nextHeader,inheritedEventCount:0,events:[]});
+    host.emitSync('session/created',{id:fresh,header:nextHeader});
+    const agent={id:fresh,turn:1},signal=new AbortController().signal;
+    const modelSelection={provider:host.providerId,model:'loopback-model'};
+    let finished=false;
+    const next=host.runAsyncWaterfall('agent/pre-step',{agent,turn:1,step:1,signal,modelSelection,messages:[
+      {role:'user',content:[{type:'text',text:'刚才那个方案我觉得不行。'}],source:{kind:'user',rpcId:'rpc-next'}}]}).then(()=>{finished=true;});
+    await new Promise(resolve=>setTimeout(resolve,30));assert.equal(finished,false);
+    release();await next;
+    const compiled=host.contexts.get(CHARACTER_CONTEXT_NAME).text({agent,scope:agent,signal,modelSelection});
+    assert.match(compiled,/Character: 小满/u);assert.match(compiled,/蓝色风铃/u);
+  }finally{release();await ctx.disposeLocal();await mem.disposeLocal();}
+});

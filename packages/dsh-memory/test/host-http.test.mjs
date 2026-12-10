@@ -297,3 +297,54 @@ test('date paging and withdrawal use the S3 data on the existing DSH route', asy
     await rm(dataDir, { recursive: true, force: true });
   }
 });
+
+test('first-use role creation uses the existing owner HTTP fence, survives reopening and cannot replace a role',async t=>{
+  const dataDir=await mkdtemp(join(tmpdir(),'dsh-role-birth-http-'));
+  const characterDir=join(dataDir,'character-core');
+  const handlers=new Map(),memoryEffects=[],characterEffects=[];
+  const ctx={effect:start=>memoryEffects.push(start()),on:()=>()=>{},
+    webServer:{register(route){handlers.set(route.path,route.handler);return ()=>handlers.delete(route.path);}}};
+  const now=()=>new Date('2026-12-10T12:00:00Z');
+  apply(ctx,{dataDir,now});
+  const security=getHostSecurityContext(ctx);
+  const mount=()=>applyCharacter({fiber:{runtime:{name:'dsh-character-host'}},dshMemorySecurity:security,
+    effect:start=>characterEffects.push(start()),on:()=>()=>{}},{dataDir,characterDir,workspaceEnabled:true,now});
+  let adapter=mount();
+  const server=createServer((req,res)=>{const handler=handlers.get(new URL(req.url,'http://localhost').pathname);
+    if(handler)return handler(req,res);res.writeHead(404);res.end();});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const port=server.address().port;
+  const get=()=>request(port,{path:CHARACTER_WORKSPACE_PATH});
+  const post=(body,headers={})=>request(port,{path:CHARACTER_WORKSPACE_PATH,method:'POST',body,headers});
+  try{
+    assert.deepEqual(JSON.parse((await get()).body).workspace,{setup:{required:true}});
+    assert.equal(adapter.getCore(),null,'reading setup does not create a character');
+    await assert.rejects(adapter.open(),{code:'ENOENT'},'normal runtime must not birth a default character');
+    const state=await request(port,{path:'/api/dsh-memory/state'});
+    assert.equal(state.status,200,state.body);
+    const token=JSON.parse(state.body).writeToken;assert.ok(token);
+    const headers={'content-type':'application/json','x-dsh-memory-token':token};
+    assert.equal((await post({name:'小满'},{'content-type':'application/json'})).status,401);
+    assert.equal((await post({name:'小满'},{...headers,'sec-fetch-site':'cross-site'})).status,403);
+    assert.equal((await post({name:'小满'},{'x-dsh-memory-token':token})).status,415);
+    assert.equal((await post({name:'小满',directory:'/unsafe'},headers)).status,400);
+    const result=await post({name:'小满',preset:'warm',relationship:'friend',background:'喜欢观察自然'},headers);
+    assert.equal(result.status,201,result.body);
+    const original=await adapter.getCore().identity();
+    assert.equal(original.born_name,'小满');assert.equal(original.origin_relation,'creator');
+    assert.equal((await post({name:'Another'},headers)).status,409);
+    let view=JSON.parse((await get()).body).workspace;
+    assert.equal(view.character.name,'小满');assert.equal(view.character.background,'喜欢观察自然');
+    for(const off of characterEffects.splice(0).reverse())await off?.();
+    adapter=mount();
+    view=JSON.parse((await get()).body).workspace;
+    assert.equal(view.character.name,'小满');
+    assert.deepEqual(await adapter.getCore().identity(),original);
+    assert.equal((await post({name:'Another'},headers)).status,409);
+  }finally{
+    server.closeAllConnections?.();await new Promise(resolve=>server.close(resolve));
+    for(const off of characterEffects.reverse())await off?.();
+    for(const off of memoryEffects.reverse())await off?.();
+    await rm(dataDir,{recursive:true,force:true,maxRetries:5,retryDelay:50});
+  }
+});

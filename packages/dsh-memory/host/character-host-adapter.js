@@ -184,6 +184,7 @@ export function createCharacterHostAdapter({
   const dispatchedBySignal = new WeakMap();
   const dispatchedBySession = new Map();
   const pendingWrites = new Set();
+  const pendingTurnsByWorkspace = new Map();
   let evaluationTail = Promise.resolve();
   const evaluationAbort = new AbortController();
   const disposers = [];
@@ -528,6 +529,35 @@ export function createCharacterHostAdapter({
     return task;
   }
 
+  // Register completed turns synchronously before yielding to the L0 reader.
+  // Join only already pending work in the current workspace.
+  function scheduleTurnWrite(session, sessionId, turnNumber) {
+    const meta = trackSession(session);
+    const workspaceId = normalizeWorkspaceId(meta?.workspaceId,defaultWorkspaceId);
+    const pending = pendingTurnsByWorkspace.get(workspaceId) ?? new Set();
+    pendingTurnsByWorkspace.set(workspaceId,pending);
+    const task = scheduleWrite(()=>recordCompletedTurn(sessionId,turnNumber));
+    pending.add(task);
+    void task.then(()=>{
+      pending.delete(task);
+      if (!pending.size && pendingTurnsByWorkspace.get(workspaceId)===pending) pendingTurnsByWorkspace.delete(workspaceId);
+    });
+    return task;
+  }
+
+  async function awaitPriorTurnWrites(workspaceId, signal) {
+    const writes = [...(pendingTurnsByWorkspace.get(workspaceId) ?? [])];
+    if (!writes.length || signal.aborted) return;
+    let cancel;
+    const aborted = new Promise(resolve=>{
+      cancel=resolve;
+      signal.addEventListener('abort',cancel,{once:true});
+      if(signal.aborted)cancel();
+    });
+    try { await Promise.race([Promise.allSettled(writes),aborted]); }
+    finally { signal.removeEventListener('abort',cancel); }
+  }
+
   async function prepareContextForPreStep(payload) {
     if (closed) return null;
     const policy = getSettings();
@@ -557,6 +587,12 @@ export function createCharacterHostAdapter({
     if (!inferenceGuard.canInjectForSession(sessionId, route.target).allowed) return null;
 
     const routeView = route.locality === 'local' ? 'local' : 'remote';
+    const workspaceId = normalizeWorkspaceId(
+      payload?.workspaceId ?? payload?.agent?.workspaceId ?? sessionMeta.workspaceId,
+      defaultWorkspaceId,
+    );
+    await awaitPriorTurnWrites(workspaceId,signal);
+    if (signal.aborted || closed || sessions.get(sessionId)?.disposed || !captureEnabled()) return null;
     let openedCore;
     try { openedCore = await ensureOpen(); } catch (error) {
       if (requireExplicitBirth && error?.code === 'ENOENT') return null;
@@ -566,10 +602,6 @@ export function createCharacterHostAdapter({
     if (signal.aborted || closed) return null;
 
     const compiledAt = now().toISOString();
-    const workspaceId = normalizeWorkspaceId(
-      payload?.workspaceId ?? payload?.agent?.workspaceId ?? sessionMeta.workspaceId,
-      defaultWorkspaceId,
-    );
     const view = {
       workspaceId,
       routeView,
@@ -933,7 +965,7 @@ export function createCharacterHostAdapter({
           return;
         }
         if (sessionId && POSITIVE_INT(turnNumber) && captureEnabled()) {
-          scheduleWrite(() => recordCompletedTurn(sessionId, turnNumber));
+          scheduleTurnWrite(session, sessionId, turnNumber);
         }
       }));
     }

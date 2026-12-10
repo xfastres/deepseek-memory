@@ -4,7 +4,7 @@ import { add, control, repository } from '../../character-core/fixtures/syntheti
 
 // Executes the real plugin factory, main slot, hook callbacks and event handlers,
 // not a separately rendered demo. This harness does not stand in for DSH Desktop.
-function harness(route) {
+function harness(route,{allowBirth=false}={}) {
   let state = [], effects = [], cleanups = [], cursor = 0, render, changed, pending;
   const regs = [];
   const reqs = [];
@@ -21,7 +21,7 @@ function harness(route) {
   const setup=async()=>{
     globalThis.window={__ModuleLoader__:{load(s){registration=s;}},addEventListener(k,f){listeners.set(k,f);},removeEventListener(k){listeners.delete(k);}};
     globalThis.document={visibilityState:'visible',createElement(){return {dataset:{},remove(){}};},head:{append(){}},addEventListener(k,f){listeners.set(k,f);},removeEventListener(k){listeners.delete(k);}};
-    globalThis.fetch=async(path,opts)=>{reqs.push(String(path));assert.match(path,/^api\/dsh-memory\/character\/workspace(?:\?|$)/);assert.equal(opts.method??'GET','GET');return route(new URL(path,'http://example.invalid/'));};
+    globalThis.fetch=async(path,opts)=>{reqs.push(String(path));if(!allowBirth){assert.match(path,/^api\/dsh-memory\/character\/workspace(?:\?|$)/);assert.equal(opts.method??'GET','GET');}return route(new URL(path,'http://example.invalid/'),opts);};
     await import('../client.js?harness='+Math.random());
     const plugin=registration.factory(()=>React);
     plugin.apply({effect(f){ f(); },locale:{register(_ns,dict){zh=dict.zh;},bind(){return (k)=>zh[k]??k;}},
@@ -161,4 +161,30 @@ test('an archived diary can return directly to the latest fresh projection', asy
   assert.equal(url.searchParams.has('day'), false);
   assert.match(text(panel), /fresh 2026-12-20/);
   assert.doesNotMatch(text(panel), /initial 2026-12-05|返回最新日记/);
+});
+
+test('first use presents a role creation form and navigates to the saved character profile',async()=>{
+  let saved=null;
+  const response=(body,status=200)=>({status,ok:status<400,text:async()=>JSON.stringify(body)});
+  const h=harness((u,opts)=>{
+    if(u.pathname.endsWith('/state'))return response({ok:true,writeToken:'synthetic-owner-token'});
+    if(opts.method==='POST'){
+      assert.equal(opts.headers['x-dsh-memory-token'],'synthetic-owner-token');
+      saved=JSON.parse(opts.body);
+      return response({ok:true,role:{name:saved.name}},201);
+    }
+    if(!saved)return ok({setup:{required:true}});
+    const data=ws(u);data.character={name:saved.name,bornAt:'2026-12-10T00:00:00Z',firstWords:'你好，愿我们慢慢认识彼此。',relationship:'朋友'};return ok(data);
+  },{allowBirth:true});
+  await h.setup();let panel=await h.settle();
+  assert.match(text(panel),/一个新的开始/);
+  button(panel,'开始创造').props.onClick();panel=await h.settle();
+  const input=nodes(panel).find(n=>n.type==='input'&&n.props.required===true);
+  assert.ok(input);input.props.onChange({target:{value:'小满'}});
+  panel=await h.settle();
+  const select=nodes(panel).filter(n=>n.type==='select');select[0].props.onChange({target:{value:'warm'}});
+  panel=await h.settle();const form=nodes(panel).find(n=>n.type==='form');
+  await form.props.onSubmit({preventDefault(){}});panel=await h.settle();
+  assert.equal(saved.name,'小满');assert.equal(saved.preset,'warm');assert.match(text(panel),/小满/);
+  assert.match(text(panel),/出生寄语/);assert.match(text(panel),/现在可以返回聊天/);
 });
