@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { probeOverlay, validateProbeReceipt } from '../ai-brain-native-workspace-probe.mjs';
-import { applyNativeProbe, probeChecks, mountProbeRegistry } from './ai-brain-native-workspace-observer.mjs';
+import { applyNativeProbe, probeChecks, mountProbeRegistry, gateRegistryResolution } from './ai-brain-native-workspace-observer.mjs';
 
 test('the test-only Web overlay isolates just workspaceRegistry for the missing-service observer', () => {
   const available='file:///native-probe-available.mjs', missing='file:///native-probe-missing.mjs';
@@ -64,4 +64,15 @@ test('a public Cordis injected lifetime never keeps a revoked registry facade',(
   assert.equal(mounted.current(),b);
   secondOff();
   assert.equal(mounted.current(),undefined);
+});
+
+test('gated native resolution waits for the test mutation before forwarding intact arguments',async()=>{
+  const calls=[];
+  const paused=gateRegistryResolution({ resolveByPath(...args){calls.push(args);return 'native';} });
+  const pending=paused.registry.resolveByPath('/fixture','options');
+  await paused.entered;
+  assert.deepEqual(calls,[]);
+  paused.release();
+  assert.equal(await pending,'native');
+  assert.deepEqual(calls,[['/fixture','options']]);
 });

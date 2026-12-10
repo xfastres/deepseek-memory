@@ -13,7 +13,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{1
 
 export const probeChecks = Object.freeze({
   available: Object.freeze(['optional-di-ready','published-uuid','live-header','bound-member','unattached-refusal',
-    'archive-retains-membership','unarchive-removes-archive-flag','moved-directory-refusal','no-rebinding-by-path','registry-lifetime-disposal']),
+    'archive-retains-membership','unarchive-removes-archive-flag','archive-during-resolution','epoch-change-during-resolution','moved-directory-refusal','no-rebinding-by-path','registry-lifetime-disposal']),
   missing: Object.freeze(['optional-di-absent','legacy-unbound-unchanged','bound-registry-unavailable']),
 });
 
@@ -55,6 +55,18 @@ export function mountProbeRegistry(ctx) {
     current=facade;
   });
   return {current:()=>current,fiber};
+}
+
+// Pause only the developer fixture's asynchronous path lookup. Everything
+// it observes (membership, archive state, and live headers) stays native.
+export function gateRegistryResolution(registry) {
+  const entered=Promise.withResolvers(), resume=Promise.withResolvers();
+  const gated=Object.create(registry,{resolveByPath:{value:async (...args)=>{
+    entered.resolve();
+    await resume.promise;
+    return registry.resolveByPath(...args);
+  }}});
+  return {registry:gated,entered:entered.promise,release:resume.resolve};
 }
 
 async function probeAvailable(ctx, root, check) {
@@ -148,6 +160,41 @@ async function probeAvailable(ctx, root, check) {
     const live=ctx.get('sessions').get(sessionId);
     assert.deepEqual(await guard.session(sessionId),live?{status:'workspace-member'}:
       {status:'denied',reason:'session-unverified'});
+  });
+  async function duringResolution(mutator) {
+    const live=ctx.get('sessions').get(sessionId);
+    // The host may unload an unarchived blank session. If so, use a fresh
+    // native member rather than pretending a stored header is live.
+    if (!live) ({sessionId}=await controller.create({workspaceId:workspace.id}));
+    const activeId=sessionId;
+    const gated=gateRegistryResolution(registry);
+    let epoch=1;
+    const dynamicGuard=createRoleWorkspacePreflight({
+      readScope:()=>({mode:'bound',characterId:syntheticRole,workspaceId:workspace.id,epoch}),
+      getWorkspaceRegistry:()=>mounted.current()===registry?gated.registry:undefined,
+      getLiveSession:id=>ctx.get('sessions')?.get(id),
+    });
+    const pending=dynamicGuard.session(activeId);
+    const arrived=await Promise.race([gated.entered.then(()=>true),pending.then(()=>false)]);
+    try {
+      assert.ok(arrived,'the native path check must already be in flight');
+      await mutator(activeId,()=>{epoch+=1;});
+    } finally { gated.release(); }
+    assert.deepEqual(await pending,{status:'denied',reason:'scope-changed'});
+  }
+  await check('archive-during-resolution',async()=>{
+    await duringResolution(async id=>{
+      await registry.archiveSession(id);
+      assert.ok(registry.archivedSessionIds.includes(id));
+      assert.ok(workspace.sessionIds.includes(id));
+    });
+    await registry.unarchiveSession(sessionId);
+  });
+  await check('epoch-change-during-resolution',async()=>{
+    await duringResolution((id,advance)=>{
+      assert.ok(workspace.sessionIds.includes(id));
+      advance();
+    });
   });
   await check('moved-directory-refusal',async()=>{
     const moved=join(root,'fixture-moved');
