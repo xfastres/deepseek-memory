@@ -148,16 +148,25 @@ export function compileContext(projection, query = '', options = {}) {
   // Native model notes are local-only, evidence-linked interpretations. They
   // are selected from the current authoritative projection, not a separate
   // transcript cache. No time horizon or continuation keyword is required.
-  const notes = routeView === 'local' && workspaceId !== null ? (projection.usable ?? []).filter(row =>
+  const notes = (routeView === 'local' || projection.view.roleReflection === true) && workspaceId !== null ? (projection.usable ?? []).filter(row =>
     row.type === 'continuity_note' && row.workspace_id === workspaceId && projection.active.has(row.event_id) &&
     canSee(row, projection.view)) : [];
   const supersededNotes = new Set(notes.map(row => row.payload.supersedes).filter(Boolean));
-  const availableNotes = notes.filter(row => !supersededNotes.has(row.event_id)).sort((a,b) => b.seq-a.seq);
+  const needle = tokens(query);
+  const relevance = row => [...needle].filter(word => tokens(row.payload.topic + ' ' + row.payload.summary).has(word)).length;
+  const availableNotes = notes.filter(row => !supersededNotes.has(row.event_id))
+    .map(row => ({ row, score: relevance(row) })).sort((a,b) => b.score-a.score || b.row.seq-a.row.seq).map(item => item.row);
   const orderedNotes = [], chosen = new Set();
+  // The model created the summaries. Prioritize matching topics, then retain
+  // diverse unresolved/recent candidates; relevance is still lexical, not a
+  // claim of embedding-based semantic search.
+  if (availableNotes.length && needle.size && relevance(availableNotes[0]) > 0) {
+    orderedNotes.push(availableNotes[0]); chosen.add(availableNotes[0].event_id);
+  }
   // Keep distinct cognition categories and topics under the existing budget.
   // This is only budget selection; the note content comes from the model.
   for (const kind of ['open_question','decision','referent','topic','user_state','shared_experience']) {
-    const row = availableNotes.find(item => item.payload.kind === kind);
+    const row = availableNotes.find(item => item.payload.kind === kind && !chosen.has(item.event_id));
     if (row) { orderedNotes.push(row); chosen.add(row.event_id); }
   }
   const topics = new Set(orderedNotes.map(row => row.payload.topic.normalize('NFKC').toLowerCase()));

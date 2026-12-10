@@ -52,6 +52,10 @@ export function lineage(events, state, view) {
     const rule = policy.get(row.event_id);
     const ownRoots = new Set(rule?.roots);
     let privacy = highest(row.sensitivity, rule?.sensitivity ?? 'normal');
+    // Explicit opt-in controls new cloud reflections and every descendant, not
+    // legacy local-only notes. Revocation cannot lower physical sensitivity.
+    if (view.routeView === 'remote' && view.roleReflection !== true &&
+        row.appraiser_meta?.prompt_version === 'role-chat-reflection-cloud@1') privacy = highest(privacy, 'local_only');
     if (!synced && row.facts.length) ownRoots.add('l1-watermark');
     for (const fact of row.facts) {
       for (const invalidation of indexed.get(fact) ?? []) {
@@ -423,7 +427,8 @@ export function validateAgainstHistory(draft, lookup, projected) {
   }
   if(type==='conversation_exchange')requireThat(lookup.get(p.episode_id)?.type==='episode','invalid exchange episode');
   if (type === 'continuity_note') {
-    requireThat(lookup.get(p.episode_id)?.type === 'episode' && draft.sensitivity === 'local_only', 'invalid continuity source');
+    requireThat(lookup.get(p.episode_id)?.type === 'episode' && (draft.sensitivity === 'local_only' ||
+      draft.sensitivity === 'normal' && draft.appraiser_meta?.prompt_version === 'role-chat-reflection-cloud@1'), 'invalid continuity source');
     if (p.supersedes) {
       const prior = lookup.get(p.supersedes);
       requireThat(prior?.type === 'continuity_note' && prior.payload.kind === p.kind &&

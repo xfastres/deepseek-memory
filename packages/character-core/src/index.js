@@ -8,7 +8,7 @@ import { assertNoSensitiveText, makeDraft, providerBatches, turnFingerprint, tur
 import { project, semanticStateHash, validateAgainstHistory } from './projection.js';
 import { compileContext, recallEpisodes } from './context-compiler.js';
 import { activeL1Invalidations, emptyL1, l1Index, reconcileL1 } from './l1-sync.js';
-import { canonical, hash, identifier, normalizeView, requireThat, RULE_SET_V1, timestamp } from './rules.js';
+import { canonical, hash, identifier, normalizeView, requireThat, RULE_SET_V1, timestamp, memoryId } from './rules.js';
 
 export { compileContext, estimateTokens, sanitizeMemoryText } from './context-compiler.js';
 export { makeEvidence, quoteDigest } from './extractor-validator.js';
@@ -203,7 +203,7 @@ export class CharacterCore {
     });
   }
 
-  async #append(cache, lock, turn, candidates, keys, appraiser, beforeAppend = null) {
+  async #append(cache, lock, turn, candidates, keys, appraiser, beforeAppend = null, reflection = null) {
     requireThat(turn.occurred_at >= cache.root.born_at, 'turn predates character birth');
     const previous = heads(cache);
     const rows = [], staged = new Map(), ids = [];
@@ -211,6 +211,12 @@ export class CharacterCore {
     let l1;
     for (const [index, candidate] of candidates.entries()) {
       const draft = makeDraft(candidate, turn, keys[index], now(), appraiser);
+      if (reflection) {
+        draft.sensitivity = reflection.visibility === 'cloud' ? 'normal' : 'local_only';
+        draft.taint = draft.sensitivity === 'normal' ? 'none' : 'local_only';
+        draft.derived_from = [...new Set([...draft.derived_from, ...reflection.eventIds])];
+        draft.facts = [...new Set([...draft.facts, ...reflection.memoryIds])];
+      }
       // Bind approvals to the proposal and every item of evidence before idempotency checks.
       if (draft.payload.op === 'approve_major_growth' && draft.type === 'amendment') {
         draft.derived_from = [...new Set([...draft.derived_from, draft.payload.target_event_id, ...draft.payload.patch.evidence_ids])];
@@ -481,12 +487,21 @@ export class CharacterCore {
   // This is not a Provider, dispatch API, model tool or permission grant. It
   // never calls a model. The caller must independently authenticate provenance
   // and authorization before invoking it; production has no native source yet.
-  async ingestHostModelEvaluation(turnInput, anchorEventId, result, appraiserInput, { signal } = {}) {
+  async ingestHostModelEvaluation(turnInput, anchorEventId, result, appraiserInput, { signal, reflection = null, authorize = () => true } = {}) {
     requireThat(signal === undefined || signal instanceof AbortSignal, 'invalid host evaluation signal');
     signal?.throwIfAborted();
     const turn = validateTurn(turnInput);
     const appraiser = structuredClone(appraiserInput);
+    requireThat(typeof authorize === 'function' && authorize(), 'role reflection authorization unavailable');
     requireThat(validAppraiserMeta(appraiser), 'invalid host model appraiser');
+    requireThat(!/^role-chat-reflection-(?:cloud|local)@1$/u.test(appraiser.prompt_version), 'reserved appraiser version');
+    if (reflection !== null) {
+      reflection = structuredClone(reflection);
+      requireThat(['cloud','local'].includes(reflection.visibility) &&
+        Array.isArray(reflection.eventIds) && reflection.eventIds.length <= 128 && reflection.eventIds.every(identifier) &&
+        Array.isArray(reflection.memoryIds) && reflection.memoryIds.length <= 32 && reflection.memoryIds.every(memoryId), 'invalid reflection lineage');
+      appraiser.prompt_version = 'role-chat-reflection-' + reflection.visibility + '@1';
+    }
     assertNoSensitiveText(appraiser);
     requireThat(turn.scope === 'workspace' && turn.sensitivity === 'normal' &&
       identifier(anchorEventId) && Array.isArray(result) && result.length <= 16,
@@ -501,7 +516,7 @@ export class CharacterCore {
       const cursor = await this.#cursor();
       const prior = cursor.turns[key];
       const candidates = structuredClone(result).map(candidate => this.#hostCandidate(candidate, task));
-      const result_digest = hash({ candidates, appraiser });
+      const result_digest = hash({ candidates, appraiser, ...(reflection ? { reflection } : {}) });
       const terminal = { key, fingerprint, anchorEventId, extractorVersion: nativeResultVersion,
         workspace_id: turn.workspace_id, result_digest };
       if (prior) {
@@ -519,12 +534,22 @@ export class CharacterCore {
         return { key, status: 'cancelled', event_ids: [] };
       }
       signal?.throwIfAborted();
+      requireThat(authorize(), 'role reflection authorization unavailable');
+      if (reflection) {
+        const l1 = await this.#l1();
+        const at = cache.events.reduce((latest, row) => row.occurred_at > latest ? row.occurred_at : latest, now());
+        const live = project(cache.root, cache.events, l1, { ...withScope(turn), now: at,
+          routeView: reflection.visibility === 'cloud' ? 'remote' : 'local', roleReflection: true, l1Head: l1.last_l1_head });
+        requireThat(reflection.eventIds.every(id => live.active.has(id) && live.usable.some(row => row.event_id === id)), 'reflection source unavailable');
+        requireThat(!reflection.memoryIds.length || live.l1_sync_status === 'synced', 'reflection memory sources unverifiable');
+      }
       // Persist the digest before appending. A crash between journal and cursor
       // cannot permit a different candidate batch to reuse the same turn key.
       // No new transcript copy or model response is written to this cursor.
       const event_ids = await this.#append(cache, lock, turn, candidates,
         candidates.map((_, index) => key + ':' + index), appraiser, async () => {
           signal?.throwIfAborted();
+          requireThat(authorize(), 'role reflection authorization unavailable');
           // Only reserve a digest AFTER every candidate has passed historical
           // validation. Rejected candidates must not poison retries for a turn.
           if (!prior) {
@@ -532,7 +557,8 @@ export class CharacterCore {
             await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
           }
           signal?.throwIfAborted();
-        });
+          requireThat(authorize(), 'role reflection authorization unavailable');
+        }, reflection);
       cursor.turns[key] = { ...terminal, status: 'done', event_ids };
       await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
       return { key, status: 'done', event_ids };

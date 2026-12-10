@@ -44,7 +44,7 @@ export function normalizeView(options = {}) {
     now = new Date().toISOString(), l1Head = null } = options;
   requireThat(workspaceId === null || identifier(workspaceId), 'invalid workspace');
   requireThat(['remote', 'local'].includes(routeView) && domains.includes(domain) && timestamp(now), 'invalid view');
-  return { workspaceId, routeView, domain, now, l1Head };
+  return { workspaceId, routeView, domain, now, l1Head, ...(options.roleReflection === true ? { roleReflection: true } : {}) };
 }
 
 export const references = event => [...new Set([...event.depends_on, ...event.derived_from, ...event.resolves])];
