@@ -78,7 +78,7 @@ window.__ModuleLoader__.load({
       proposalBefore: '当前版本', proposalAfter: '提案内容',
       candidateAcceptedByUser: '用户接受', candidateRejected: '已拒绝', candidateConflict: '冲突', candidateNoChange: '无需变化', candidateFailed: '失败',
       settingsTitle: '自动记忆设置', settingsOn: '允许自动提取候选（总开关）', settingsAutoAccept: '允许低风险候选自动写入（默认关闭）',
-      settingsSave: '保存设置', settingsSaved: '设置已保存。', settingsFailed: '设置保存失败，请重试。', settingsHint: '自动接受只影响证据充分、无冲突、非敏感的事实/偏好/约束；随时可关闭。',
+      settingsRoleReflection: '允许角色理解交流与延续话题', settingsRoleReflectionHint: '可选：角色使用当前模型整理本轮交流，可能增加模型步骤与费用。仅在当前隐私设置允许时使用新摘要；本地专属及私密记录不会因此上传。关闭后停止整理与新摘要的云端使用。', settingsSave: '保存设置', settingsSaved: '设置已保存。', settingsFailed: '设置保存失败，请重试。', settingsHint: '自动接受只影响证据充分、无冲突、非敏感的事实/偏好/约束；随时可关闭。',
       kindWrong: '错误', kindTooBroad: '太宽泛', kindOutdated: '过期', kindMissingContext: '缺少上下文',
       kindWrongScope: '范围错误', kindDuplicate: '重复', kindShouldNotSave: '不应保存', kindDelete: '删除',
       objectedDone: '已标记有误：这条记忆会立即退出检索与注入，账本内容不变。', objectFailed: '标记失败，请重试。', reinstateDone: '已恢复使用。',
@@ -172,7 +172,7 @@ window.__ModuleLoader__.load({
       proposalBefore: 'Current version', proposalAfter: 'Proposed text',
       candidateAcceptedByUser: 'accepted by the user', candidateRejected: 'rejected', candidateConflict: 'conflict', candidateNoChange: 'no change needed', candidateFailed: 'failed',
       settingsTitle: 'Automatic memory', settingsOn: 'queue extracted candidates (master switch)', settingsAutoAccept: 'write low-risk candidates without review (off by default)',
-      settingsSave: 'Save settings', settingsSaved: 'Settings saved.', settingsFailed: 'Could not save the settings. Try again.', settingsHint: 'Auto-accept only covers evidenced, non-conflicting, non-sensitive facts, preferences and constraints. It can be switched off at any time.',
+      settingsRoleReflection: 'Allow character reflection and conversation continuity', settingsRoleReflectionHint: 'Optional: the active model may organize the current exchange, adding model steps and cost. New summaries are reused only where privacy settings permit; local-only and private records are not uploaded by this setting. Switching off stops reflection and cloud reuse of these summaries.', settingsSave: 'Save settings', settingsSaved: 'Settings saved.', settingsFailed: 'Could not save the settings. Try again.', settingsHint: 'Auto-accept only covers evidenced, non-conflicting, non-sensitive facts, preferences and constraints. It can be switched off at any time.',
       kindWrong: 'wrong', kindTooBroad: 'too broad', kindOutdated: 'outdated', kindMissingContext: 'missing context',
       kindWrongScope: 'wrong scope', kindDuplicate: 'duplicate', kindShouldNotSave: 'should not be saved', kindDelete: 'delete',
       objectedDone: 'Marked wrong: this memory leaves retrieval and injection now; the ledger is unchanged.', objectFailed: 'Could not record the objection. Try again.', reinstateDone: 'Restored.',
@@ -1106,11 +1106,12 @@ window.__ModuleLoader__.load({
           return get('/settings');
         },
         /** Change only the switches named here; the Host owns the rest. */
-        async saveSettings({ enabled, autoAccept, autoAcceptTypes }) {
+        async saveSettings({ enabled, autoAccept, autoAcceptTypes, roleReflection }) {
           const body = {};
           if (typeof enabled === 'boolean') body.enabled = enabled;
           if (typeof autoAccept === 'boolean') body.autoAccept = autoAccept;
           if (Array.isArray(autoAcceptTypes)) body.autoAcceptTypes = autoAcceptTypes;
+          if (typeof roleReflection === 'boolean') body.roleReflection = roleReflection;
           return post('/settings', body);
         },
         /** The runtime objections, and which memory ids they currently suppress. */
@@ -1907,7 +1908,7 @@ window.__ModuleLoader__.load({
           setHostSettings({
             status: 'ready',
             settings: data && typeof data === 'object' && data.settings && typeof data.settings === 'object'
-              ? { enabled: data.settings.enabled === true, autoAccept: data.settings.autoAccept === true }
+              ? { enabled: data.settings.enabled === true, autoAccept: data.settings.autoAccept === true, roleReflection: data.settings.roleReflection === true }
               : null,
             error: null,
           });
@@ -1919,7 +1920,7 @@ window.__ModuleLoader__.load({
           setHostSettings({
             status: 'ready',
             settings: data && typeof data === 'object' && data.settings && typeof data.settings === 'object'
-              ? { enabled: data.settings.enabled === true, autoAccept: data.settings.autoAccept === true }
+              ? { enabled: data.settings.enabled === true, autoAccept: data.settings.autoAccept === true, roleReflection: data.settings.roleReflection === true }
               : null,
             error: null,
           });
@@ -2524,7 +2525,13 @@ window.__ModuleLoader__.load({
                   onChange: (event) => saveHostSettings({ autoAccept: event.target.checked }),
                 }),
                 h('span', null, t('settingsAutoAccept'))),
-              h('p', { className: 'dm-muted' }, t('settingsHint')))
+              h('p', { className: 'dm-muted' }, t('settingsHint')),
+              h('label', { className: 'dm-setting-row' },
+                h('input', { type: 'checkbox', checked: hostSettings.settings.roleReflection,
+                  disabled: !hostSettings.settings.enabled,
+                  onChange: event => saveHostSettings({ roleReflection: event.target.checked }) }),
+                h('span', null, t('settingsRoleReflection'))),
+              h('p', { className: 'dm-muted' }, t('settingsRoleReflectionHint')))
             : null,
           host.status === 'ok' && hostQueue.status === 'error'
             ? h('p', { className: 'dm-muted', role: 'alert' }, t('hostCandidatesError'))

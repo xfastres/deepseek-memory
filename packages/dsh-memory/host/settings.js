@@ -62,7 +62,11 @@ export function normaliseSettings(raw) {
   const inferencePolicy = INFERENCE_POLICIES.includes(value.inferencePolicy)
     ? value.inferencePolicy : DEFAULT_SETTINGS.inferencePolicy;
   if (value.inferencePolicy !== undefined && inferencePolicy !== value.inferencePolicy) fallback.push('inferencePolicy');
-  return { settings: { version: SETTINGS_VERSION, enabled, autoAccept, autoAcceptTypes, inferencePolicy }, fallback };
+  // An explicit opt-in only. Old, missing or malformed settings never authorize
+  // model reflection or remote reuse of the new summaries.
+  if (value.roleReflection !== undefined && typeof value.roleReflection !== 'boolean') fallback.push('roleReflection');
+  return { settings: { version: SETTINGS_VERSION, enabled, autoAccept, autoAcceptTypes, inferencePolicy,
+    ...(value.roleReflection === true ? { roleReflection: true } : {}) }, fallback };
 }
 
 function readSettingsFile(dataDir) {

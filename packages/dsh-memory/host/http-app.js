@@ -720,10 +720,12 @@ export function createMemoryApp(options = {}) {
           autoAccept: body.autoAccept === undefined ? current.autoAccept : body.autoAccept,
           autoAcceptTypes: body.autoAcceptTypes === undefined ? current.autoAcceptTypes : body.autoAcceptTypes,
           inferencePolicy: body.inferencePolicy === undefined ? current.inferencePolicy : body.inferencePolicy,
+          roleReflection: body.roleReflection === undefined ? current.roleReflection === true : body.roleReflection,
         };
         if (typeof next.enabled !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'enabled' }); return; }
         if (typeof next.autoAccept !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'autoAccept' }); return; }
         if (!Array.isArray(next.autoAcceptTypes)) { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'autoAcceptTypes' }); return; }
+        if (typeof next.roleReflection !== 'boolean') { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'roleReflection' }); return; }
         if (!INFERENCE_POLICIES.includes(next.inferencePolicy)) { writeJson(res, 400, { ok: false, error: 'invalid-settings', field: 'inferencePolicy' }); return; }
         const written = await writeSettings(dataDir, next);
         settings();

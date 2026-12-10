@@ -72,3 +72,10 @@ test('saving is atomic and reloads to the same settings', async () => {
 test('the auto-accept choices are the ledger types that can be written unattended', () => {
   assert.deepEqual([...AUTO_ACCEPT_TYPE_CHOICES], ['fact', 'preference', 'constraint']);
 });
+
+test('character model reflection is an explicit optional opt-in, never a legacy default', () => {
+  assert.equal(normaliseSettings({ version: 1 }).settings.roleReflection, undefined);
+  assert.equal(normaliseSettings({ version: 1, roleReflection: true }).settings.roleReflection, true);
+  assert.equal(normaliseSettings({ version: 1, roleReflection: false }).settings.roleReflection, undefined);
+  assert.ok(normaliseSettings({ version: 1, roleReflection: 'true' }).fallback.includes('roleReflection'));
+});
