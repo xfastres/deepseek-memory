@@ -1542,3 +1542,62 @@ test('[Isolated test host] the existing automatic memory setting pauses S3 captu
     await host.disposeAll();
   }
 });
+
+test('[Isolated host + HTTP] one named role records a chat in today’s diary and carries it to a fresh session', { timeout: 15_000 }, async t => {
+  const dir = await tempDir(t, 'm24-named-continuity-');
+  const sink = await startLoopbackHttpSink(t);
+  const host = createIsolatedDshHost({ dataDir: dir, baseURL: sink.baseURL });
+  await host.settingsPromise;
+  const mem = host.makePluginCtx('dsh-memory', ['webServer', 'tools', 'systemPrompt', 'llm', 'sessionQuery']);
+  applyMemory(mem, { dataDir: dir });
+  const ctx = host.makePluginCtx('dsh-character-host', characterInject);
+  const day = '2026-12-09';
+  const adapter = applyCharacterHost(ctx, {
+    dataDir: dir, characterDir: join(dir, 'character-core'), workspaceEnabled: true,
+    characterOptions: { bornName: '小满', bornAt: day + 'T00:00:00.000Z' },
+    now: () => new Date(day + 'T02:00:00.000Z'),
+  });
+  try {
+    const sessionId = 'sess-wind-chime-first';
+    const header = { id: sessionId, origin: 'web' };
+    const topic = '窗边的蓝色风铃';
+    const events = makeCompletedTurnEvents({ userText: '今天我们一起修好了' + topic + '，给它换了一根蓝绳。' });
+    host.sessionStore.set(sessionId, { header, inheritedEventCount: 0, events });
+    host.emitSync('session/created', { id: sessionId, header });
+    host.emitSync('session/event', { id: sessionId }, events.at(-1));
+    await adapter.drainPendingWrites();
+
+    const page = await adapter.readWorkbench({ day });
+    assert.equal(page.character.name, '小满');
+    assert.match(page.diary.paragraphs.join(' '), /窗边的蓝色风铃/u);
+
+    const id = 'sess-wind-chime-fresh';
+    const nextHeader = { id, origin: 'web' };
+    const agent = { id, turn: 1 };
+    const signal = new AbortController().signal;
+    const modelSelection = { provider: host.providerId, model: 'loopback-model' };
+    const question = '还记得上次吗？你叫什么名字？';
+    host.sessionStore.set(id, { header: nextHeader, inheritedEventCount: 0, events: [] });
+    host.emitSync('session/created', { id, header: nextHeader });
+    const userMessage = { role: 'user', content: [{ type: 'text', text: question }],
+      source: { kind: 'user', rpcId: 'rpc-fresh' } };
+    await host.runAsyncWaterfall('agent/pre-step', {
+      agent, turn: 1, step: 1, signal, modelSelection, messages: [userMessage],
+    });
+    const compiled = host.contexts.get(CHARACTER_CONTEXT_NAME).text({ agent, scope: agent, signal, modelSelection });
+    const prep = await host.llm.prepareCall({ ...modelSelection, sessionId: id }, signal);
+    for await (const _ of prep.stream({ ...modelSelection, sessionId: id, signal, messages: [
+      { role: 'system', content: compiled }, { role: 'user', content: question },
+    ] })) { /* The receiver is synthetic; no generated answer is asserted. */ }
+    assert.equal(sink.received.length, 1);
+    const sent = JSON.parse(sink.received[0].body);
+    assert.equal(sent.sessionId, id);
+    const context = sent.messages[0].content;
+    assert.match(context, /Character: 小满/u);
+    assert.match(context, /<character_diary_summary\b[\s\S]*窗边的蓝色风铃/u);
+    assert.match(context, /Introduce yourself by the Character name when asked/u);
+  } finally {
+    await ctx.disposeLocal();
+    await mem.disposeLocal();
+  }
+});
