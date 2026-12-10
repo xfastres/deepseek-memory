@@ -12,7 +12,7 @@ on:
       - 'scripts/**'
       - '.github/workflows/ai-brain-s0-regression.yml'
   push:
-    branches: [feat/ai-brain-s0-security, feat/ai-brain-m2-host-integration]
+    branches: [main, feat/ai-brain-s0-security, feat/ai-brain-m2-host-integration]
 jobs:
   regression:
     strategy:
