@@ -232,11 +232,13 @@ export class CharacterStore {
   }
 
   async initialize(options, validateContent) {
-    await mkdir(this.directory, { recursive: true, mode: 0o700 });
+    if (options.requireExisting === true) await stat(join(this.directory, 'identity.json'));
+    else await mkdir(this.directory, { recursive: true, mode: 0o700 });
     return this.#locked(async lock => {
       requireThat(await this.readSidecar(archiveFile) === undefined, 'character archive is read-only');
       const identity = await this.readSidecar('identity.json');
       if (identity === undefined) {
+        requireThat(options.requireExisting !== true, 'character has not been initialized');
         const journal = await stat(this.journal).catch(error => {
           if (error.code === 'ENOENT') return undefined;
           throw error;

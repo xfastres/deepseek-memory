@@ -1,4 +1,6 @@
 import { sandboxActivities } from './sandbox-activities.js';
+import { calendarDay, reconcileCalendar, readWorkbenchProjection } from './diary-workbench.js';
+export { calendarDay } from './diary-workbench.js';
 import { request } from 'node:http';
 import { CharacterStore, journalRow } from './store.js';
 import { assertNoSensitiveText, makeDraft, providerBatches, turnFingerprint, turnKey,
@@ -253,6 +255,18 @@ export class CharacterCore {
   async writeDailyDiary(workspaceId, day) {
     const diary = await sandboxActivities(this.#store, () => this.#l1(), workspaceId).writeDiary(day);
     return { sealed: diary !== null };
+  }
+
+  // Trusted host input only: no permission grant, model call, journal prose or second store.
+  async reconcileDailyDiary(workspaceId, options = {}) {
+    return reconcileCalendar(this.#store, workspaceId, options);
+  }
+
+  async readDiaryWorkbench(options = {}) {
+    return this.#project(options, result => {
+      if (options.requireVerifiedL1) requireThat(result.l1_sync_status === 'synced', 'diary visibility unavailable');
+      return readWorkbenchProjection(result, options);
+    });
   }
 
   async readVisibleDiaries(options = {}) {
@@ -618,7 +632,7 @@ function projectVisibleDiaries(events, projection, limit = 3) {
   const scope = projection.view.workspaceId;
   if (!scope) return [];
   const markers = projection.usable
-    .filter(row => row.type === 'sandbox_diary' && row.workspace_id === scope && projection.active.has(row.event_id))
+    .filter(row => row.type === 'sandbox_diary' && row.workspace_id === scope && row.payload.audience !== 'workbench' && projection.active.has(row.event_id))
     .sort((left, right) => String(right.payload?.day ?? '').localeCompare(String(left.payload?.day ?? '')))
     .slice(0, limit);
   if (!markers.length) return [];
@@ -638,8 +652,8 @@ function projectVisibleDiaries(events, projection, limit = 3) {
   }
   const visibleTasks = [...tasks.values()].filter(task =>
     projection.episodes.has(task.source) && task.rows.every(row => usableIds.has(row.event_id)));
-  const dayOf = stamp => String(stamp ?? '').slice(0, 10);
   return markers.map(marker => {
+    const dayOf = stamp => !stamp ? '' : calendarDay(stamp, marker.payload.zone ?? 'UTC');
     const day = marker.payload.day;
     const onDay = row => row.workspace_id === scope && dayOf(row.occurred_at) === day;
     const recorded_experiences = [...projection.episodes.values()].filter(onDay)

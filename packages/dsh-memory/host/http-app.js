@@ -28,6 +28,7 @@ import { createRuntimeStore } from './runtime-store.js';
 import { createEvidenceResolver } from './session-evidence.js';
 
 export const API_PREFIX = '/api/dsh-memory';
+export const CHARACTER_WORKSPACE_PATH = `${API_PREFIX}/character/workspace`;
 export const WRITE_TOKEN_HEADER = 'x-dsh-memory-token';
 const SETTINGS_CHOICES = { autoAcceptTypes: AUTO_ACCEPT_TYPE_CHOICES, inferencePolicies: INFERENCE_POLICIES };
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -82,6 +83,55 @@ export function isTrustedRead(req) {
  * web server's authentication layer in front of every route.
  */
 export const isTrustedWrite = isTrustedRead;
+
+// Browser reading is not a scheduler, and cannot select another character,
+// storage root, or model. The registered sibling supplies the local view only.
+export function createCharacterWorkspaceHandler(getReader) {
+  return async (req, res) => {
+    if (req.method !== 'GET') {
+      writeJson(res, 405, { ok: false, error: 'method-not-allowed' });
+      return;
+    }
+    if (!isTrustedRead(req)) {
+      writeJson(res, 403, { ok: false, error: 'forbidden' });
+      return;
+    }
+    const options = {};
+    try {
+      const params = new URL(req.url ?? CHARACTER_WORKSPACE_PATH, 'http://127.0.0.1').searchParams;
+      for (const [key, value] of params) {
+        if (Object.hasOwn(options, key)) throw new Error('duplicate');
+        if (key === 'day' || key === 'before') {
+          if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)
+            || new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) !== value) throw new Error('date');
+          options[key] = value;
+        } else if (key === 'limit' && /^(?:[1-9]|[12][0-9]|30)$/u.test(value)) {
+          options.limit = Number(value);
+        } else {
+          throw new Error('option');
+        }
+      }
+    } catch {
+      writeJson(res, 400, { ok: false, error: 'invalid-character-workspace-request' });
+      return;
+    }
+    const reader = getReader();
+    const unavailable = () => writeJson(res, 503, { ok: false, error: 'character-workspace-unavailable' });
+    if (typeof reader !== 'function') { unavailable(); return; }
+    let workspace;
+    try {
+      workspace = await reader(options);
+    } catch {
+      unavailable();
+      return;
+    }
+    if (getReader() !== reader || workspace == null || typeof workspace !== 'object' || Array.isArray(workspace)) {
+      unavailable();
+      return;
+    }
+    writeJson(res, 200, { ok: true, workspace });
+  };
+}
 
 export async function readJsonBody(req) {
   const chunks = [];
@@ -240,6 +290,7 @@ export function createMemoryApp(options = {}) {
   }
 
   const routes = {
+    [CHARACTER_WORKSPACE_PATH]: createCharacterWorkspaceHandler(options.getCharacterWorkspaceReader ?? (() => null)),
     [`${API_PREFIX}/state`]: async (req, res) => {
       if (req.method !== 'GET') { writeJson(res, 405, { ok: false, error: 'method-not-allowed' }); return; }
       if (!isTrustedRead(req)) { writeJson(res, 403, { ok: false, error: 'forbidden' }); return; }

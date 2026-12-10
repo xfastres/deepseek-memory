@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   CharacterCore,
+  calendarDay,
   estimateTokens,
   makeEvidence,
   sanitizeMemoryText,
@@ -127,6 +128,10 @@ export function createCharacterHostAdapter({
   securityContext,
   characterDir,
   characterOptions = {},
+  workspaceEnabled = false,
+  dailyDiaryEnabled = false,
+  timeZone = 'UTC',
+  registerWorkspaceReader = null,
   evaluationProvider = null,
   l1SyncSource = null,
   ledgerRoot = null,
@@ -154,6 +159,7 @@ export function createCharacterHostAdapter({
     emitTrace = () => {},
   } = securityContext;
 
+  if (workspaceEnabled) calendarDay(new Date().toISOString(), timeZone); // validate trusted config before registering
   const resolvedDataDir = characterDir
     ?? (l1SyncSource?.dataDir ? join(l1SyncSource.dataDir, 'character-core') : null);
   if (typeof resolvedDataDir !== 'string' || resolvedDataDir.trim() === '') {
@@ -164,6 +170,9 @@ export function createCharacterHostAdapter({
   let opening = null;
   let closed = false;
   let disposed = false;
+  let evaluationStarted = false;
+  let workspaceRegistered = false;
+  let calendarTick = null;
   let identity = null;
   let lastL1Sync = { ok: false, status: 'unverifiable', head: null, changed: false, applied: 0, reason: 'not-synced' };
   let lastContextState = { registered: false, calls: 0, injected: 0, chars: 0, lastError: null };
@@ -197,25 +206,34 @@ export function createCharacterHostAdapter({
     }
   }
 
-  async function ensureOpen() {
+  async function ensureOpen({ existingOnly = false } = {}) {
     if (closed) throw new Error('character host adapter is closed');
-    if (core) return core;
-    if (!opening) {
-      opening = (async () => {
-        const opened = await CharacterCore.open(resolvedDataDir, characterOptions);
-        identity = await opened.identity();
-        await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
-        core = opened;
-        emit('character:opened', { characterId: identity.character_id, bornName: identity.born_name });
-        scheduleEvaluation(opened);
-        return opened;
-      })().finally(() => { opening = null; });
+    if (!core) {
+      if (!opening) {
+        opening = (async () => {
+          const opened = await CharacterCore.open(resolvedDataDir, {
+            ...characterOptions, ...(existingOnly ? {requireExisting:true} : {}),
+          });
+          identity = await opened.identity();
+          await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
+          core = opened;
+          emit('character:opened', { characterId: identity.character_id, bornName: identity.born_name });
+          return opened;
+        })().finally(() => { opening = null; });
+      }
+      await opening;
     }
-    return opening;
+    if (closed) throw new Error('character host adapter is closed');
+    // A UI GET or a local calendar tick does not admit queued model/evaluation work.
+    if (!existingOnly && !evaluationStarted) {
+      evaluationStarted = true;
+      scheduleEvaluation(core);
+    }
+    return core;
   }
 
-  async function syncL1({ ensureL1Open = true } = {}) {
-    const openedCore = await ensureOpen();
+  async function syncL1({ ensureL1Open = true, existingOnly = false } = {}) {
+    const openedCore = await ensureOpen({existingOnly});
     const source = resolveL1Source();
     if (!source?.ledgerRoot) {
       lastL1Sync = await syncL1ToCharacter({
@@ -437,10 +455,18 @@ export function createCharacterHostAdapter({
 
     // Diary markers are local-only and never authorize autonomous activity.
     // Keep the durable episode outcome separate from diary write failures.
-    const day = built.turn.occurred_at.slice(0, 10);
-    if (captureEnabled() && built.turn.sensitivity !== 'private' && day <= new Date().toISOString().slice(0, 10)) {
+    const dateZone = workspaceRegistered ? timeZone : 'UTC';
+    const day = calendarDay(built.turn.occurred_at, dateZone);
+    if (captureEnabled() && built.turn.sensitivity !== 'private' && day <= calendarDay(now().toISOString(), dateZone)) {
       try {
-        const diary = await openedCore.writeDailyDiary(built.turn.workspace_id, day);
+        let diary;
+        if (workspaceRegistered) {
+          const result = await openedCore.reconcileDailyDiary(built.turn.workspace_id,
+            { timeZone, now:now().toISOString(), day, authorize:captureEnabled });
+          diary = {sealed:result.authorized};
+        } else {
+          diary = await openedCore.writeDailyDiary(built.turn.workspace_id, day);
+        }
         emit('character:diary-sealed', { sessionId, turn: turnNumber, day, sealed: diary.sealed });
       } catch (error) {
         // A subsequent eligible turn on this day or a trusted diary retry can
@@ -725,11 +751,69 @@ export function createCharacterHostAdapter({
     }
   }
 
+  const workspaceIsVisible = () => workspaceEnabled && workspaceRegistered && !closed;
+
+  async function readWorkbench(options = {}) {
+    if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
+    if (!options || typeof options !== 'object' || Array.isArray(options) ||
+      Object.keys(options).some(k => !['day','before','limit'].includes(k))) throw new Error('invalid diary archive query');
+    const source = resolveL1Source();
+    if (!source?.ledgerRoot || typeof source.acquireVisibilityFence !== 'function') {
+      throw new Error('character workspace visibility unavailable');
+    }
+    const openedCore = await ensureOpen({existingOnly:true});
+    if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
+    if (typeof source.open === 'function') await source.open();
+    const fence = await source.acquireVisibilityFence();
+    try {
+      if (!workspaceIsVisible() || !fence?.head) throw new Error('character workspace unavailable');
+      const synced = await syncL1({ensureL1Open:false,existingOnly:true});
+      if (!synced.ok || synced.status !== 'synced' || synced.head !== fence.head) throw new Error('character workspace visibility unavailable');
+      const value = await openedCore.readDiaryWorkbench({
+        ...options, workspaceId:normalizeWorkspaceId(defaultWorkspaceId),routeView:'local',
+        timeZone, now:now().toISOString(), l1Head:fence.head, requireVerifiedL1:true,
+      });
+      if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
+      return value;
+    } finally {
+      await fence.release();
+      if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
+    }
+  }
+
+  function tickDailyDiary() {
+    const allowed = () => dailyDiaryEnabled && workspaceIsVisible() && captureEnabled();
+    if (!allowed()) return Promise.resolve({created:0,authorized:false});
+    if (calendarTick) return calendarTick;
+    calendarTick = (async () => {
+      let opened;
+      try { opened = await ensureOpen({existingOnly:true}); }
+      catch(error) { if (error?.code === 'ENOENT') return {created:0,authorized:false}; throw error; }
+      return opened.reconcileDailyDiary(normalizeWorkspaceId(defaultWorkspaceId),
+        {timeZone,now:now().toISOString(),authorize:allowed,maxDays:16});
+    })().finally(() => {calendarTick=null;});
+    return calendarTick;
+  }
+
   function install() {
     if (typeof inferenceGuard.registerBeforeSend !== 'function') {
       throw new Error('inferenceGuard.registerBeforeSend is required');
     }
     keep(inferenceGuard.registerBeforeSend(verifyBeforeSend));
+    if (workspaceEnabled && typeof registerWorkspaceReader === 'function') {
+      const off = registerWorkspaceReader(readWorkbench);
+      workspaceRegistered = typeof off === 'function';
+      if (workspaceRegistered) {
+        keep(() => { workspaceRegistered = false; off(); });
+        if (dailyDiaryEnabled) {
+          const tick = () => scheduleWrite(tickDailyDiary);
+          const timer = setInterval(tick, 60_000);
+          timer.unref?.();
+          keep(() => clearInterval(timer));
+          tick();
+        }
+      }
+    }
 
     const systemPrompt = lookupService(ctx, 'systemPrompt');
     if (typeof systemPrompt?.context === 'function') {
@@ -834,6 +918,7 @@ export function createCharacterHostAdapter({
     }
     dispatchedBySession.clear();
     await Promise.allSettled([...pendingWrites]);
+    if (calendarTick) await calendarTick.catch(() => {});
     if (opening) {
       try { await opening; } catch {}
     }
@@ -856,6 +941,8 @@ export function createCharacterHostAdapter({
     open: ensureOpen,
     syncL1,
     recordCompletedTurn,
+    readWorkbench,
+    tickDailyDiary,
     drainPendingWrites: () => Promise.allSettled([...pendingWrites]),
     drainEvaluation: async () => scheduleEvaluation(await ensureOpen()),
     getCore: () => core,
