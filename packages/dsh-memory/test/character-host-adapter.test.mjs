@@ -1570,6 +1570,11 @@ test('[Isolated host + HTTP] one named role records a chat in today’s diary an
     const page = await adapter.readWorkbench({ day });
     assert.equal(page.character.name, '小满');
     assert.match(page.diary.paragraphs.join(' '), /窗边的蓝色风铃/u);
+    const [linked] = page.diary.linkedExperiences;
+    assert.match(linked.title, /窗边的蓝色风铃/u);
+    assert.equal(linked.kind, 'user_stated');
+    assert.ok(page.diary.sources.some(row => row.id === linked.id));
+    assert.ok(!page.experiences.some(row => row.id === linked.id));
 
     const id = 'sess-wind-chime-fresh';
     const nextHeader = { id, origin: 'web' };

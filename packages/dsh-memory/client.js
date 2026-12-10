@@ -1628,6 +1628,7 @@ window.__ModuleLoader__.load({
       return { character, days, nextBefore: civilDay(ws.archive.nextBefore) ? ws.archive.nextBefore : null,
         diary: !diary ? null : {day:diary.day, zone:copy(diary.zone), paragraphs:diary.paragraphs,
           recordedAt:copy(diary.recordedAt), backfilled:diary.backfilled === true,
+          linkedExperiences:Array.isArray(diary.linkedExperiences) ? rows(diary.linkedExperiences, 'title') : [],
           sources:Array.isArray(diary.sources) ? diary.sources.filter(item => copy(item?.title))
             .map(item => ({id:copy(item.id), title:item.title})) : []},
         shared: rows(ws.experiences, 'title'), growth: rows(ws.growth, 'text') };
@@ -1697,12 +1698,20 @@ window.__ModuleLoader__.load({
       const tab = key => h('button', { key, type:'button', className:'dm-wb-tab'+(key==='advanced'?' dm-quiet':''),
         'aria-current':area===key?'page':undefined, disabled:false, onClick:()=>changeArea(key) }, t(sections[key]));
       const sharedById = new Map(view?.shared.filter(row => row.id).map(row => [row.id,row]) || []);
-      const openSource = id => { setSelectedSource(id); setArea('shared'); };
-      const sourceButton = (id, title) => h('button', {type:'button', className:'dm-wb-source-link',
-        onClick:() => openSource(id)}, title);
+      const diaryById = new Map(story?.linkedExperiences.filter(row => row.id).map(row => [row.id,row]) || []);
+      const openSource = (id, day) => {
+        // Re-read the actual diary selected, even if the rolling latest day
+        // changes as the user opens its source. Never hold on to its content.
+        if (day) setRoute(old=>old.day===day?old:{...old,day});
+        setSelectedSource(id);
+        setArea('shared');
+      };
+      const sourceButton = (id, title, day) => h('button', {type:'button', className:'dm-wb-source-link',
+        onClick:() => openSource(id,day)}, title);
       const sourceList = items => items.length ? h('details', {className:'dm-wb-sources'},
         h('summary', null, t('wbSources')), h('ul', null, items.map((item,i) => h('li', {key:item.id || i},
-          item.id && sharedById.has(item.id) ? sourceButton(item.id, item.title) : item.title)))) : null;
+          item.id && (sharedById.has(item.id)||diaryById.has(item.id))
+            ? sourceButton(item.id, item.title, story.day) : item.title)))) : null;
       let content;
       if (toolsArea) {
         content = h(MemoryTools, { key:area, sessions, t, area });
@@ -1738,10 +1747,12 @@ window.__ModuleLoader__.load({
               sourceList(story.sources))
             : h(React.Fragment,null,h('h2',null,t(route.day?'wbDayEmpty':'wbNoDiary')),h('p',null,t('wbNoDiaryHint')))));
       } else {
-        const list=view[area];
+        const linkedOnly = area==='shared' && selectedSource!==null && !sharedById.has(selectedSource)
+          ? diaryById.get(selectedSource) : null;
+        const list=linkedOnly?[linkedOnly]:view[area];
         content=h('section',{className:'dm-wb-timeline'},
           h('h2',null,t(sections[area])),
-          selectedSource && !sharedById.has(selectedSource) ? h('p',{role:'status'},t('wbSourceGone')) : null,
+          selectedSource && !linkedOnly && !sharedById.has(selectedSource) ? h('p',{role:'status'},t('wbSourceGone')) : null,
           !list.length ? h('p',null,t(area==='shared'?'wbNoShared':'wbNoGrowth')) :
           h('ol',null,list.map((row,i) => {
             const selected = area==='shared' && selectedSource!==null && row.id===selectedSource;
