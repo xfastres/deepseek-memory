@@ -91,6 +91,14 @@ test('real 127.0.0.1 transport on a warm S3 child reflects a separately complete
     assert.ok(origin && control && origin.event_id !== control.event_id);
     assert.match(first.stdout, /Synthetic reply/u);
 
+    // A valid-looking, nonexistent event ID can contain a phone-shaped digit run.
+    // It must reach the journal target check without relaxing free-text privacy.
+    const phoneShapedId = 'ev-13900000000abcdefabcdefa';
+    assert.match(phoneShapedId, /^ev-[a-f0-9]{24}$/u);
+    await assert.rejects(runCli(directory, ['/withdraw ' + phoneShapedId, '/quit']), /unavailable amendment target/u);
+    await assert.rejects(runCli(directory, ['Synthetic phone-shaped input: 13900000000', '/quit']), /secret or PII detected/u);
+    assert.deepEqual(await journal(), initial, 'rejected inputs must not mutate the journal');
+
     worker = fork(loopbackWorker, [directory, String(port), marker],
       { execArgv: [], stdio: ['ignore', 'ignore', 'pipe', 'ipc'], windowsHide: true, env: childEnv });
     let errors = '';
