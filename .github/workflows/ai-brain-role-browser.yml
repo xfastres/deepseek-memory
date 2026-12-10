@@ -1,0 +1,51 @@
+name: AI Brain installed DSH browser acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ai-brain-role-browser.yml'
+      - 'scripts/ai-brain-role-browser.mjs'
+      - 'scripts/lib/dsh-profile-smoke.mjs'
+      - 'scripts/lib/linux-host-launch.mjs'
+      - 'packages/**'
+permissions:
+  contents: read
+jobs:
+  role-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.16.0'
+      - name: Install pinned tools before network isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          deps="$RUNNER_TEMP/ai-brain-browser-deps"
+          npm install --prefix "$deps" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.5 pnpm@11.25.0 playwright@1.62.1
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ai-brain-browser-engines" node "$deps/node_modules/playwright/cli.js" install --with-deps --only-shell chromium
+      - name: Exercise installed role UI in a loopback-only network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          modules="$RUNNER_TEMP/ai-brain-browser-deps/node_modules"
+          sudo unshare --net bash -c '
+            set -euo pipefail
+            actor_uid="$1"; actor_gid="$2"; shift 2
+            ip link set lo up
+            exec setpriv --reuid "$actor_uid" --regid "$actor_gid" --clear-groups "$@"
+          ' _ "$(id -u)" "$(id -g)" "$(command -v node)" "$PWD/scripts/ai-brain-role-browser.mjs" \
+            "$modules/@deepseek-ai/dsh" "$modules/pnpm/bin/pnpm.mjs" "$(command -v git)" "$modules/playwright" \
+            "$RUNNER_TEMP/ai-brain-browser-engines" "$RUNNER_TEMP/ai-brain-role-screenshots"
+      - name: Upload synthetic role screenshots only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ai-brain-synthetic-role-screenshots
+          path: ${{ runner.temp }}/ai-brain-role-screenshots/*.png
+          if-no-files-found: error
+          retention-days: 7

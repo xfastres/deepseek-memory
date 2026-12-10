@@ -1,0 +1,234 @@
+#!/usr/bin/env node
+// Browser acceptance on the installed Linux DSH Web app. No mocked UI/API,
+// patch overlays, user profile, paid-model request, credentials or traces.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, isAbsolute, join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { assertLoopbackNamespace, resolveLinuxHost } from './lib/linux-host-launch.mjs';
+import { buildLinkedWebProfile, parseWebReadyLine, smokeEnvironment } from './lib/dsh-profile-smoke.mjs';
+
+const playwrightVersion = '1.62.1';
+const roleName = 'Cedar Demo';
+const screenshots = [];
+let phase = 'arguments and isolation';
+
+function bounded(promise, ms) {
+  let timeout;
+  return Promise.race([promise, new Promise((_, reject) => {
+    timeout = setTimeout(() => reject(new Error('deadline')), ms);
+  })]).finally(() => clearTimeout(timeout));
+}
+
+function startWeb(entry, cwd, env) {
+  const child = spawn(process.execPath, ['--expose-internals', entry, '--profile', 'web',
+    '--no-open', '--host', '127.0.0.1', '--port', '0'],
+  { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const closed = new Promise(resolve => {
+    child.once('error', () => resolve());
+    child.once('close', resolve);
+  });
+  const lines = createInterface({ input: child.stdout, terminal: false, crlfDelay: Infinity });
+  const ready = new Promise((resolve, reject) => {
+    lines.on('line', line => {
+      try { const url = parseWebReadyLine(line); if (url) resolve(url); }
+      catch (error) { reject(error); }
+    });
+  });
+  return {
+    url: () => bounded(Promise.race([ready, closed.then(() => { throw new Error('host exited'); })]), 35_000),
+    async stop() {
+      lines.close();
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+      try { await bounded(closed, 5_000); }
+      catch { child.kill('SIGKILL'); await bounded(closed, 2_000); }
+    },
+  };
+}
+
+const name = (en, zh) => new RegExp('^(?:' + en + '|' + zh + ')$', 'u');
+const spaceName = name('Character space', '角色空间');
+const nowName = name('Now', '此刻');
+const diaryName = name('Diary', '日记');
+const aboutName = name('About', '关于她');
+const memoryName = name('Automatic memory', '自动记忆设置');
+const clickKey = async button => { await button.focus(); await button.press('Enter'); };
+
+async function walkRole(page, launch, folder) {
+  phase = 'authenticated Web startup';
+  await page.goto(launch.href, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+  await page.waitForURL(url => url.origin === launch.origin && url.pathname === '/' && url.search === '');
+  const take = async file => {
+    const url = new URL(page.url());
+    assert.equal(url.origin, launch.origin);
+    assert.ok(!url.searchParams.has('token'));
+    await panel.screenshot({ path: join(folder, file), animations: 'disabled', caret: 'hide' });
+    screenshots.push(file);
+  };
+  const panel = page.locator('section[data-workbench="character"]');
+  const button = label => panel.getByRole('button', { name: label });
+  const heading = label => panel.getByRole('heading', { name: label, exact: true });
+
+  phase = 'real sidebar entry and fresh role';
+  await page.getByRole('button', { name: spaceName }).click();
+  await heading(name('A new beginning', '一个新的开始')).waitFor();
+  await take('01-fresh-role.png');
+
+  phase = 'labeled creation and explicit activation';
+  await clickKey(button(name('Start creating', '开始创造')));
+  const role = panel.getByRole('textbox', { name: name('Character name', '角色名称') });
+  await role.waitFor();
+  assert.ok(await role.evaluate(el => el.required));
+  const create = button(name('Create character', '让角色诞生'));
+  assert.ok(await create.isDisabled());
+  await role.fill(roleName);
+  await clickKey(create);
+  await heading(roleName).waitFor();
+  await heading(name('Character conversations are not enabled yet', '尚未启用角色交流')).waitFor();
+  await button(name('Enable character conversations', '启用角色交流')).click();
+
+  phase = 'active Now, keyboard focus and current Diary page';
+  const primary = panel.getByRole('navigation', { name: spaceName });
+  const now = primary.getByRole('button', { name: nowName });
+  const diary = primary.getByRole('button', { name: diaryName });
+  await panel.getByRole('region', { name: nowName }).waitFor();
+  assert.equal(await now.getAttribute('aria-current'), 'page');
+  await take('02-active-now.png');
+  await now.focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await diary.evaluate(el => el === document.activeElement && el.matches(':focus-visible')));
+  await page.keyboard.press('Enter');
+  const story = panel.getByRole('article', { name: diaryName });
+  await story.getByRole('heading', { name: name('No diary entries yet', '还没有可阅读的日记') }).waitFor();
+  assert.equal(await diary.getAttribute('aria-current'), 'page');
+
+  phase = 'narrow 360px diary fit';
+  await page.setViewportSize({ width: 360, height: 820 });
+  assert.ok(await panel.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.left >= -1 && box.right <= window.innerWidth + 1 &&
+      el.scrollWidth <= el.clientWidth + 1;
+  }));
+  for (const control of [now, diary, primary.getByRole('button', { name: aboutName })]) {
+    assert.ok(await control.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return box.width > 0 && box.left >= -1 && box.right <= window.innerWidth + 1;
+    }));
+  }
+  await take('03-diary-360px.png');
+  await page.setViewportSize({ width: 1180, height: 840 });
+
+  phase = 'About, character profile and accessible subnavigation';
+  await primary.getByRole('button', { name: aboutName }).click();
+  await heading(name('Character profile', '角色档案')).waitFor();
+  const about = panel.getByRole('navigation', { name: aboutName });
+  await about.getByRole('button', { name: name('Shared experiences', '共同经历') }).waitFor();
+  await about.getByRole('button', { name: name('Growth', '成长轨迹') }).waitFor();
+  await take('04-about-profile.png');
+
+  phase = 'automatic memory controls, save and paused Now';
+  await button(name('Manage', '管理')).click();
+  await button(memoryName).click();
+  await heading(memoryName).waitFor();
+  const toggle = panel.getByRole('checkbox', { name: name('Automatic memory \\(master switch\\)', '自动记忆总开关') });
+  await toggle.waitFor();
+  assert.ok(await toggle.isChecked());
+  const reflection = panel.getByRole('checkbox', {
+    name: name('Allow character reflection and conversation continuity', '允许角色理解交流与延续话题'),
+  });
+  assert.ok(!(await reflection.isChecked()));
+  await toggle.uncheck();
+  await button(name('Save settings', '保存设置')).click();
+  await panel.getByText(name('Settings saved\\.', '设置已保存。')).waitFor();
+  await button(name('Back to character space', '返回角色空间')).click();
+  await heading(name('Character conversations are paused', '角色交流已暂停')).waitFor();
+  await button(name('View automatic memory settings', '查看自动记忆设置')).waitFor();
+  await take('05-paused-now.png');
+  await diary.click();
+  await story.getByRole('heading', { name: name('No diary entries yet', '还没有可阅读的日记') }).waitFor();
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (process.platform !== 'linux' || args.length !== 6 || args.some(path => !isAbsolute(path))) {
+    console.error('Usage (Linux, loopback-only): node scripts/ai-brain-role-browser.mjs <installed DSH dir> <pnpm JS> <git> <playwright dir> <browser cache dir> <new screenshot dir>');
+    process.exitCode = 2;
+    return;
+  }
+  const [dsh, pnpm, git, playwright, engines, output] = args;
+  assertLoopbackNamespace();
+  const host = resolveLinuxHost(dsh);
+  assert.ok(existsSync(pnpm) && basename(git) === 'git' && existsSync(git));
+  const pkg = JSON.parse(readFileSync(join(playwright, 'package.json')));
+  assert.ok(pkg.name === 'playwright' && pkg.version === playwrightVersion);
+  assert.ok(existsSync(engines) && !existsSync(output));
+  // Do not let debug modes echo navigation URLs/cookie values.
+  for (const key of ['DEBUG', 'DEBUG_FILE', 'PWDEBUG', 'PW_TEST_SCREENSHOT_NO_FONTS_READY']) delete process.env[key];
+  process.env.PLAYWRIGHT_BROWSERS_PATH = engines;
+  const { chromium } = await import(pathToFileURL(join(playwright, 'index.mjs')).href);
+  const root = mkdtempSync(join(tmpdir(), 'ai-brain-role-browser-'));
+  let server, browser;
+  try {
+    phase = 'stock Profile and offline source-link installation';
+    const env = smokeEnvironment(root, git);
+    for (const path of [env.HOME, env.DSH_HOME, env.TMPDIR, env.XDG_CONFIG_HOME, env.XDG_DATA_HOME,
+                        env.XDG_CACHE_HOME, env.XDG_RUNTIME_DIR]) mkdirSync(path, { recursive: true, mode: 0o700 });
+    const run = (params, cwd) => assert.equal(spawnSync(process.execPath, params, {
+      cwd, env, stdio: 'ignore', timeout: 35_000,
+    }).status, 0);
+    run(['--expose-internals', host.entry, '--profile', 'web', '--dump-default-config'], root);
+    const profile = join(env.DSH_HOME, 'profiles', 'web');
+    const manifest = join(profile, 'package.json');
+    const source = realpathSync(fileURLToPath(new URL('../packages/dsh-memory/', import.meta.url)));
+    const linked = buildLinkedWebProfile(JSON.parse(readFileSync(manifest)), source);
+    writeFileSync(manifest, JSON.stringify(linked, null, 2) + '\n');
+    run([pnpm, 'install', '--offline', '--ignore-scripts', '--no-frozen-lockfile',
+      '--store-dir', join(root, 'pnpm-store')], profile);
+    assert.equal(realpathSync(join(profile, 'node_modules', '@local', 'dsh-memory')), source);
+    const memory = join(env.DSH_HOME, 'dsh-memory');
+    mkdirSync(memory, { recursive: true });
+    writeFileSync(join(memory, 'memory-settings.json'), JSON.stringify({
+      version: 1, enabled: true, inferencePolicy: 'local-only', autoAccept: false, roleReflection: false,
+    }));
+    const captures = join(root, 'screenshots');
+    mkdirSync(captures);
+
+    phase = 'starting pinned DSH and Chromium inside isolation';
+    server = startWeb(host.entry, root, env);
+    const launch = await server.url();
+    browser = await chromium.launch({ headless: true, env, timeout: 25_000 });
+    const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1180, height: 840 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    await walkRole(page, launch, captures);
+    await context.close();
+
+    phase = 'publishing synthetic-only screenshot files';
+    mkdirSync(output, { mode: 0o700 });
+    for (const file of screenshots) copyFileSync(join(captures, file), join(output, file));
+    console.log(JSON.stringify({
+      installedDshVersion: host.version, browser: 'Chromium', roleCreatedAndActivatedByUI: true,
+      keyboardNavigatedToDiary: true, diaryAt360px: true, aboutAndSettings: true,
+      pausedOnlyViaLocalSetting: true, chatOrModelRequestSubmitted: false, syntheticScreenshots: screenshots.length,
+    }));
+  } finally {
+    try { if (browser) await browser.close(); }
+    finally {
+      try { if (server) await server.stop(); }
+      finally { rmSync(root, { recursive: true, force: true }); }
+    }
+  }
+}
+
+try { await main(); }
+catch (error) {
+  // Playwright exceptions can embed the startup URL. Report a controlled phase
+  // and error kind, never a message, browser page dump, trace, or child stream.
+  const kind = error?.name === 'TimeoutError' ? 'timeout' :
+    error?.code === 'ERR_ASSERTION' ? 'assertion' : 'startup or runner';
+  console.error('DSH role browser acceptance failed at ' + phase + ' (' + kind + ').');
+  process.exitCode = 1;
+}
