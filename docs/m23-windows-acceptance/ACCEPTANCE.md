@@ -1,7 +1,8 @@
 # M2.3「记忆」页 Windows 验收单
 
-**日期**：2026-12-10（Asia/Shanghai）  
-**结论**：候选 SHA 在隔离 Web Host + 左侧「记忆」槽位上 **PASS**；**Desktop GUI 未在独立 Electron 窗口验证 → Desktop = unverified**。
+**日期**：2026-12-10（Asia/Shanghai）
+
+**结论**：Windows 已安装 DSH 的隔离 Web 模式加载了候选插件，左侧「记忆」入口可用。测试使用合成数据；原生 Desktop GUI、真实对话到日记以及 UI 内撤回仍未验收。
 
 ## 环境
 
@@ -25,11 +26,11 @@
 | 项 | 结果 | 证据 |
 |---|---|---|
 | 左侧「记忆」入口（非独立页） | **PASS** | UI：侧栏「记忆」→ 角色头 + 日记/共同经历/… tabs |
-| 今日日记正文 + 来源 | **PASS**（撤回前） | Harbor lighthouse sketch；截图 `m23-ui-yesterday.png` 同结构 |
+| 今日日记正文 + 来源（撤回前） | **数据层已验证；对应 UI 截图缺失** | [播种记录](api-samples/seed-manifest.redacted.json)包含当天日记数据；[撤回前共同经历](screenshots/m23-ui-shared-experiences.png)显示 Harbor，但不能证明日记正文或来源展开。 |
 | 相邻日切换（昨天） | **PASS** | Cedar lantern walk + 补记标记；`m23-ui-yesterday.png` |
 | 约 15 日前归档 | **PASS** | 2026-11-25 Shoreline map fixture；`m23-ui-archive-2026-11-25.png` |
 | 打开共同经历 | **PASS** | 三日条目可见；`m23-ui-shared-experiences.png` |
-| 撤回共同经历 → 日记正文+来源消失 | **PASS** | S3 `amendment/retract` on `ev-5a79…`；刷新后「这一天，我没有可供回顾的记录。」；共同经历仅剩两天；`m23-ui-today-after-withdraw.png` / `m23-ui-shared-after-withdraw.png` |
+| 撤回共同经历 → 当天日记不再引用 | **API 和共同经历页面已验证；空日记截图缺失** | [撤回记录](api-samples/withdraw-report.redacted.json)来自 S3 脚本，不是界面撤回。[撤回后当天 API](api-samples/workspace-today.after-withdraw.redacted.json)显示空日记和空来源；[撤回后共同经历](screenshots/m23-ui-shared-after-withdraw.png)只显示其余两天。 |
 | 每日记事离线/补记标识（无伪造 chat/receipt） | **PASS** | journal：`sandbox_diary=21`（含 today），`audience:workbench` catch-up=20；昨天/归档 UI 显示「这篇日记是在之后补记的」 |
 | 跨工作区不泄漏 | **PASS** | `OTHER-WORKSPACE LEAK MARKER` 在 trusted workspace API/UI 均未出现 |
 | 宿主重启持久化 | **PASS** | kill 后 relaunch pid `153960`：撤回空日记 + 昨天/归档正文仍在 |
@@ -54,17 +55,16 @@ node F:\dsh-m23-accept\seed\withdraw-today.mjs
 
 生产 `http://127.0.0.1:58856`、生产 `@local/dsh-memory` junction、真实模型、全局配置均未改动。
 
-## 截图（红acted）
+## 截图（脱敏，已逐张核对）
 
-本包 `screenshots/`：
+- [12 月 9 日的补记](screenshots/m23-ui-yesterday.png)
+- [11 月 25 日的归档日记](screenshots/m23-ui-archive-2026-11-25.png)
+- [撤回前的共同经历（3 条）](screenshots/m23-ui-shared-experiences.png)
+- [撤回后的共同经历（2 条）](screenshots/m23-ui-shared-after-withdraw.png)
+- [高级诊断已连接](screenshots/m23-ui-diagnostics.png)
+- [记忆管理空态](screenshots/m23-ui-manage.png)
 
-- `m23-ui-yesterday.png`
-- `m23-ui-archive-2026-11-25.png`
-- `m23-ui-shared-experiences.png`
-- `m23-ui-today-after-withdraw.png`
-- `m23-ui-shared-after-withdraw.png`
-- `m23-ui-diagnostics.png`
-- `m23-ui-manage.png`
+未收录 12 月 10 日日记撤回前正文及来源展开、撤回后空日记的截图。补跑时应在同一隔离配置中分别采集，不能拿昨天或共同经历列表代替。还应独立验证从日记来源点击跳转、产品界面更正和撤回，以及原生 Electron GUI。
 
 无 Desktop 原生录屏（见上：Desktop unverified）。
 
