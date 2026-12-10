@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
     const zh = {
       wbSpace:'角色空间', wbNow:'此刻', wbAbout:'关于她', wbSettings:'管理', wbBackSpace:'返回角色空间',
       wbInMind:'最近在意的事', wbNowEmpty:'还没有可展示的近况。', wbRecentDiary:'最近的日记',
-      wbChatManual:'这里无法确认或打开角色会话。要聊聊，请从 DSH 侧栏回到你已确认的角色专属项目。',
+      wbChatManual:'这里还无法验证角色会话。手动选择项目并不能隔离角色记忆，试聊请使用测试资料。',
       wbNotActive:'尚未启用角色交流', wbPaused:'角色交流已暂停', wbPausedHint:'目前不会记录新的角色交流。你仍可以翻看以前的日记。',
       wbOpenMemorySettings:'查看自动记忆设置', wbMemorySettingsIntro:'调整自动记忆、自动接受和模型整理，不必打开诊断。',
       wbStateUnknown:'暂时无法确认角色交流状态', wbStateUnknownHint:'你仍可以查看已有的日记和档案。',
@@ -112,7 +112,7 @@ window.__ModuleLoader__.load({
     const en = {
       wbSpace:'Character space', wbNow:'Now', wbAbout:'About', wbSettings:'Manage', wbBackSpace:'Back to character space',
       wbInMind:'A recent interest', wbNowEmpty:'No recent update to show yet.', wbRecentDiary:'Latest diary entry',
-      wbChatManual:'This page cannot verify or open a character conversation. To talk, return to the dedicated character project you’ve confirmed in the DSH sidebar.',
+      wbChatManual:'This page can’t verify a character conversation yet. Choosing a project manually doesn’t isolate character memory. Use test data when trying chat.',
       wbNotActive:'Character conversations are not enabled yet', wbPaused:'Character conversations are paused', wbPausedHint:'New character conversations are not being recorded. Your earlier diaries are still available.',
       wbOpenMemorySettings:'View automatic memory settings', wbMemorySettingsIntro:'Adjust automatic memory, auto-accept and model reflection without opening diagnostics.',
       wbStateUnknown:'Could not confirm the conversation status', wbStateUnknownHint:'Existing diaries and the profile are still available.',

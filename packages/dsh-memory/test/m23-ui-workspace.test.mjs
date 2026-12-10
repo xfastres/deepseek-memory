@@ -101,7 +101,7 @@ test('Now shows only fresh owner-projected state; untrusted session targets neve
   assert.match(text(panel),/给蓝风铃配一条绳/);assert.doesNotMatch(text(panel),/期待|当下心情/,'do not publish an internal mood label as speech');
   assert.doesNotMatch(text(panel),/accepted 2026|private-room|wrong-workspace|private-id-001/);
   assert.deepEqual(h.services,[]);assert.equal(nodes(panel).filter(n=>n.type==='a').length,0);
-  assert.match(text(panel),/侧栏/,'no unverified one-click chat target');
+  assert.match(text(panel),/手动选择项目并不能隔离角色记忆/,'no unverified one-click chat target');
   button(panel,'日记').props.onClick();panel=await h.settle();
   button(panel,allDays[5]).props.onClick();panel=await h.settle();
   quiet=true;button(panel,'此刻').props.onClick();panel=await h.settle();
@@ -124,12 +124,12 @@ test('native Workspace capability alone never opens an unbound or temporary conv
       return ok(data);
     },{uiWorkspace});
     await h.setup();let page=await h.settle();
-    assert.match(text(page),/无法确认或打开角色会话.*角色专属项目/);
+    assert.match(text(page),/无法验证角色会话.*手动选择项目并不能隔离角色记忆/);
     assert.doesNotMatch(text(page),/11111111|temporary-session|other-workspace|和她说说话/);
     assert.deepEqual(h.services,[]);
     button(page,'日记').props.onClick();page=await h.settle();
     button(page,'此刻').props.onClick();page=await h.settle();
-    assert.match(text(page),/无法确认或打开角色会话/);
+    assert.match(text(page),/无法验证角色会话/);
     assert.deepEqual(h.services,[]);
   }
   assert.deepEqual(calls,[]);
@@ -182,11 +182,11 @@ test('paused, not yet activated and unknown host states never claim the role is 
     data.character.focus='stale focus';return ok(data);
   });
   await h.setup();let panel=await h.settle();
-  assert.match(text(panel),/角色交流已暂停/);assert.doesNotMatch(text(panel),/stale focus|请从 DSH 侧栏/);
+  assert.match(text(panel),/角色交流已暂停/);assert.doesNotMatch(text(panel),/stale focus|试聊请使用测试资料/);
   state='needs-activation';button(panel,'刷新').props.onClick();panel=await h.settle();
-  assert.ok(button(panel,'启用角色交流'));assert.doesNotMatch(text(panel),/stale focus|请从 DSH 侧栏/);
+  assert.ok(button(panel,'启用角色交流'));assert.doesNotMatch(text(panel),/stale focus|试聊请使用测试资料/);
   state=undefined;button(panel,'刷新').props.onClick();panel=await h.settle();
-  assert.match(text(panel),/无法确认角色交流状态/);assert.doesNotMatch(text(panel),/stale focus|请从 DSH 侧栏/);
+  assert.match(text(panel),/无法确认角色交流状态/);assert.doesNotMatch(text(panel),/stale focus|试聊请使用测试资料/);
   assert.deepEqual(h.services,[]); // none of these states may probe other sessions
 });
 
@@ -239,7 +239,7 @@ test('paused recovery reads only settings first, writes only the chosen switch a
   assert.deepEqual(h.services,[]);
   h.reopen();page=await h.settle();
   assert.doesNotMatch(text(page),/角色交流已暂停|查看自动记忆设置/);
-  assert.match(text(page),/无法确认或打开角色会话/);
+  assert.match(text(page),/无法验证角色会话/);
   assert.equal(operations.at(-1).route,'workspace','active state re-enters from the role projection, not an optimistic setting');
 });
 
@@ -352,7 +352,7 @@ test('paused recovery reaches the real settings handler over loopback and preser
         'GET /api/dsh-memory/state','POST /api/dsh-memory/settings']);
     assert.equal(requests.at(-1).authorized,true);
     assert.equal(ledgerReads,1,'explicit save goes through the existing owner-token path once');
-    h.reopen();page=await find(/无法确认或打开角色会话/);
+    h.reopen();page=await find(/无法验证角色会话/);
     assert.match(text(page),/小满/);assert.doesNotMatch(text(page),/角色交流已暂停/);
     assert.deepEqual(h.services,[]);
   } finally {
@@ -368,7 +368,7 @@ test('refresh failure removes identity and state, and retry shows the latest rea
     const data=ws(u);data.character.focus=focus;return ok(data);});
   await h.setup();let p=await h.settle();assert.match(text(p),/first thought/);
   fail=true;button(p,'刷新').props.onClick();p=await h.settle();
-  assert.match(text(p),/暂时无法读取角色资料/);assert.doesNotMatch(text(p),/Test character|first thought|侧栏/);
+  assert.match(text(p),/暂时无法读取角色资料/);assert.doesNotMatch(text(p),/Test character|first thought|试聊请使用测试资料/);
   fail=false;focus='second thought';button(p,'刷新').props.onClick();p=await h.settle();
   assert.match(text(p),/second thought/);assert.doesNotMatch(text(p),/first thought/);
 });
@@ -378,7 +378,7 @@ test('the fallback and current navigation are localized in English too', async()
   assert.equal(h.sidebarLabel,'Character space');
   assert.equal(button(p,'Now').props['aria-current'],'page');
   assert.ok(button(p,'About'));assert.ok(button(p,'Manage'));
-  assert.match(text(p),/sidebar/i);assert.doesNotMatch(text(p),/wb[A-Z]|approved|private-id-001/);
+  assert.match(text(p),/choosing a project manually doesn’t isolate character memory/i);assert.doesNotMatch(text(p),/wb[A-Z]|approved|private-id-001/);
 });
 
 test('unavailable is not an empty diary or a made-up identity and management remains reachable',async()=>{
