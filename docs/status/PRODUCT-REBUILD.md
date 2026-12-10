@@ -94,3 +94,9 @@
 - [提交 416504a](https://github.com/xfastres/deepseek-memory/commit/416504a0fd61ba6eea5a6a6a17ee41fea593192d)，[实装运行 48587511862](https://github.com/xfastres/deepseek-memory/actions/runs/48587511862)：固定 DSH 0.2.2-rc.5，以新建官方 Profile 走源码链接安装、离线 pnpm，并在无 `--patch` 下启动。浏览器认证对应的同源 HTML 和两个插件 Host 端点均可达；全新打开不生成默认角色，明确操作后创建合成角色、仍待启用。撤销后重启，两个插件端点均返回 404，身份、日记账本、推理设置逐字节不变。
 - 初次真实探针走到回滚失败，因为 pnpm 11.25.0 删最后一项会省略空 `dependencies`。修复仅承认缺省和 `{}` 等价，其他字段、锁、API 404、数据字节要求原样保留；本地实际 pnpm 11/11，实装重新通过。hoisted 物理缓存链接确实残留，但不会加载插件，未手删任何目录。
 - [同提交双平台回归 48587511861](https://github.com/xfastres/deepseek-memory/actions/runs/48587511861) 的 Linux 作业确认通过；Windows 结果以该链接实际状态为准。本轮不是 Windows 原生 Desktop 验收，也不是商业模型、互动浏览器体验或任意版本的数据迁移验证；普通 Profile 场景未发送聊天，已有 Web 对话的回环场景仍是合成模型。下一项是可信角色专属项目绑定，在未验证前不启用一键开聊或临时工作模式。
+
+### 真实浏览器点击验收与窄屏调整
+
+- [ff47741 实装 Chromium](https://github.com/xfastres/deepseek-memory/actions/runs/48589694255) 在官方 DSH 0.2.2-rc.5 Web Profile 内完成真实侧栏点击、创建、启用、Tab/Enter 打开日记、360px 无横向溢出、查看档案、保存暂停及再打开日记；保存了 5 张合成角色的真实截图。未调用模型。Ubuntu 26.04 runner 的依赖安装缺字体，浏览器 job 改为 Ubuntu 24.04 后通过，不影响其他宿主测试。
+- 实际 360px 截图发现日记日期控件和空态之间因双栏最小高度导致不必要的间隔；窄屏取消网格行拉伸，追加实际像素间距断言。修复版待新 Chromium 回归结果，桌面不受影响。
+- 安装／撤销代码 [416504a 双平台回归](https://github.com/xfastres/deepseek-memory/actions/runs/48587511861) 的 Linux 和 Windows 均已通过，不等于 Windows 原生 Desktop。另修复压力下 Windows 组合测试的冷 Git 依赖和测试时限，本地 DSH 476/476；生产权限、请求超时、保存读回不变。

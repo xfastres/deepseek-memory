@@ -118,6 +118,12 @@ async function walkRole(page, launch, folder) {
       return box.width > 0 && box.left >= -1 && box.right <= window.innerWidth + 1;
     }));
   }
+  const narrowDateInput = panel.locator('input[type="date"]');
+  const gap = await narrowDateInput.evaluate((input, selector) => {
+    const storyHeading = input.closest('[data-workbench]').querySelector(selector);
+    return storyHeading.getBoundingClientRect().top - input.getBoundingClientRect().bottom;
+  }, '.dm-wb-story h2');
+  assert.ok(gap >= 0 && gap <= 64, 'narrow empty diary should follow the date control without a stretched row');
   await take('03-diary-360px.png');
   await page.setViewportSize({ width: 1180, height: 840 });
 

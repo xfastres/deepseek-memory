@@ -3024,7 +3024,7 @@ window.__ModuleLoader__.load({
       .dm-wb-tools .dm-content{overflow:visible}
       .dm-wb-visually-hidden{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
       @container(max-width:38rem){
-        .dm-wb-split{grid-template-columns:minmax(0,1fr);gap:.3rem}
+        .dm-wb-split{grid-template-columns:minmax(0,1fr);gap:.3rem;align-content:start;min-height:0}
         .dm-wb-dates{border-inline-end:0;border-bottom:1px solid var(--wb-line);padding:.75rem 0}
         .dm-wb-dates ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));max-height:8rem;overflow-y:auto}
         .dm-wb-dates li button{font-size:.85rem}
