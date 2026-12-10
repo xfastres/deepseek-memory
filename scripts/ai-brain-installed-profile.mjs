@@ -9,7 +9,7 @@ import { basename, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { assertLoopbackNamespace, resolveLinuxHost } from './lib/linux-host-launch.mjs';
-import { buildLinkedWebProfile, memoryBundle, parseWebReadyLine, smokeEnvironment, withoutMemoryBundle } from './lib/dsh-profile-smoke.mjs';
+import { buildLinkedWebProfile, memoryBundle, parseWebReadyLine, profileRollbackChanges, smokeEnvironment, withoutMemoryBundle } from './lib/dsh-profile-smoke.mjs';
 
 const api = '/api/dsh-memory';
 const workbench = api + '/character/workspace';
@@ -152,7 +152,8 @@ async function main() {
     const kept = keptPaths.map(file => readFileSync(file));
     save(withoutMemoryBundle(revised));
     runPnpm('normal source-link rollback', ['remove', memoryBundle]);
-    assert.deepEqual(JSON.parse(readFileSync(file)), original, 'the original profile configuration is restored');
+    const changed = profileRollbackChanges(original, JSON.parse(readFileSync(file)));
+    assert.equal(changed.length, 0, 'profile rollback changed top-level keys: ' + JSON.stringify(changed));
     if (existsSync(lock)) {
       assert.ok(!readFileSync(lock, 'utf8').includes(memoryBundle), 'lock no longer selects the plugin');
     }

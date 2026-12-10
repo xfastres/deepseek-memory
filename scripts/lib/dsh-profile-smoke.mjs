@@ -1,4 +1,5 @@
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 export const memoryBundle = '@local/dsh-memory';
 
@@ -52,4 +53,17 @@ export function smokeEnvironment(root, gitExecutable) {
 export function withoutMemoryBundle(profile) {
   const bundles = profile.dsh.profile.bundles.filter(bundle => bundle !== memoryBundle);
   return { ...profile, dsh: { ...profile.dsh, profile: { ...profile.dsh.profile, bundles } } };
+}
+
+// pnpm removes the dependencies field when the last dependency is removed.
+// Only that missing-vs-empty representation is equivalent; compare every
+// other key (including unknown profile metadata) with strict equality.
+export function profileRollbackChanges(original, candidate) {
+  const emptyDependencies = manifest => !Object.hasOwn(manifest, 'dependencies') ||
+    isDeepStrictEqual(manifest.dependencies, {});
+  return [...new Set([...Object.keys(original), ...Object.keys(candidate)])].sort().filter(key => {
+    if (key === 'dependencies' && emptyDependencies(original) && emptyDependencies(candidate)) return false;
+    return Object.hasOwn(original, key) !== Object.hasOwn(candidate, key) ||
+      !isDeepStrictEqual(original[key], candidate[key]);
+  });
 }

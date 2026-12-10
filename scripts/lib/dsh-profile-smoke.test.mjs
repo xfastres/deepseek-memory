@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CharacterCore } from '../../packages/character-core/src/index.js';
-import { buildLinkedWebProfile, parseWebReadyLine, smokeEnvironment, withoutMemoryBundle } from './dsh-profile-smoke.mjs';
+import { buildLinkedWebProfile, parseWebReadyLine, profileRollbackChanges, smokeEnvironment, withoutMemoryBundle } from './dsh-profile-smoke.mjs';
 
 // Shape of the rc.5 manifest written by profile.ts / official-bundles.
 const shippedManifest = {
@@ -65,6 +65,19 @@ test('profile and settings live under a disposable home; subprocesses cannot inh
   }
 });
 
+function offlinePnpm(folder, root, env, args) {
+  const pnpm = process.env.AI_BRAIN_PNPM_CLI;
+  const executable = pnpm ? process.execPath : 'pnpm';
+  const params = [...(pnpm ? [pnpm] : []), ...args, '--store-dir', join(root, 'pnpm-store')];
+  const result = spawnSync(executable, params, {
+    cwd: folder, env: { ...env, pnpm_config_offline: 'true', pnpm_config_ignore_scripts: 'true',
+      // Only used by the fixture's fallback pnpm lookup, not the real host runner.
+      PATH: process.env.PATH },
+    encoding: 'utf8', timeout: 30_000,
+  });
+  assert.equal(result.status, 0, result.error?.message ?? result.stdout + result.stderr);
+}
+
 test('rc.5 hoisted profile rollback only changes the selected Bundle/dep, not its other link, lock or role', async t => {
   const root = mkdtempSync(join(tmpdir(), 'ai-brain-hoisted-profile-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -83,18 +96,7 @@ test('rc.5 hoisted profile rollback only changes the selected Bundle/dep, not it
   const file = join(folder, 'package.json');
   const lock = join(folder, 'pnpm-lock.yaml');
   const write = manifest => writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
-  const runPnpm = args => {
-    const pnpm = process.env.AI_BRAIN_PNPM_CLI;
-    const executable = pnpm ? process.execPath : 'pnpm';
-    const params = [...(pnpm ? [pnpm] : []), ...args, '--store-dir', join(root, 'pnpm-store')];
-    const result = spawnSync(executable, params, {
-      cwd: folder, env: { ...env, pnpm_config_offline: 'true', pnpm_config_ignore_scripts: 'true',
-        // Only used by the fixture's fallback pnpm lookup, not the real host runner.
-        PATH: process.env.PATH },
-      encoding: 'utf8', timeout: 30_000,
-    });
-    assert.equal(result.status, 0, result.error?.message ?? result.stdout + result.stderr);
-  };
+  const runPnpm = args => offlinePnpm(folder, root, env, args);
   const install = () => runPnpm(['install', '--offline', '--ignore-scripts', '--no-frozen-lockfile']);
   write(original);
   install();
@@ -117,4 +119,43 @@ test('rc.5 hoisted profile rollback only changes the selected Bundle/dep, not it
   assert.deepEqual([readFileSync(identity), readFileSync(journal)], before);
   // pnpm 11.25 hoisted may leave a physical link. Mounting is controlled by
   // dsh.profile.bundles; the installed-Host smoke verifies both routes return 404.
+});
+
+test('a clean rc.5 Profile can lose only its empty dependencies field after removing the last linked bundle', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ai-brain-empty-profile-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = smokeEnvironment(root, '/usr/bin/git');
+  const folder = join(env.DSH_HOME, 'profiles', 'web');
+  for (const dir of [folder, env.TMPDIR]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(folder, 'pnpm-workspace.yaml'), 'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n');
+  const original = { ...shippedManifest, dependencies: {} };
+  const file = join(folder, 'package.json');
+  const lock = join(folder, 'pnpm-lock.yaml');
+  const write = manifest => writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
+  const install = () => offlinePnpm(folder, root, env, ['install', '--offline', '--ignore-scripts', '--no-frozen-lockfile']);
+  write(original);
+  install();
+  const originalLock = readFileSync(lock);
+  const checkout = realpathSync(fileURLToPath(new URL('../../packages/dsh-memory/', import.meta.url)));
+  const revised = buildLinkedWebProfile(original, checkout);
+  write(revised);
+  install();
+  assert.equal(realpathSync(join(folder, 'node_modules', '@local', 'dsh-memory')), checkout);
+  write(withoutMemoryBundle(revised));
+  offlinePnpm(folder, root, env, ['remove', bundle]);
+  const restored = JSON.parse(readFileSync(file));
+  assert.equal(Object.hasOwn(restored, 'dependencies'), false, 'pnpm 11.25 omits the last empty dependencies section');
+  assert.deepEqual(profileRollbackChanges(original, restored), []);
+  assert.ok(readFileSync(lock).equals(originalLock), 'stock empty lockfile is byte-for-byte unchanged');
+  assert.deepEqual(profileRollbackChanges(restored, original), []);
+});
+
+test('rollback equality rejects remaining dependencies, null and any other changed profile key', () => {
+  const original = { ...shippedManifest, dependencies: {} };
+  for (const dependencies of [null, [], { [bundle]: 'link:/leftover' }]) {
+    assert.deepEqual(profileRollbackChanges(original, { ...original, dependencies }), ['dependencies']);
+  }
+  assert.deepEqual(profileRollbackChanges(original, {
+    ...original, unrelated: { keep: false }, dsh: { profile: { bundles: [bundle] } },
+  }), ['dsh', 'unrelated']);
 });
