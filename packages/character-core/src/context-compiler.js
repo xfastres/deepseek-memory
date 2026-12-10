@@ -1,4 +1,5 @@
 import { canSee, hash, normalizeView, requireThat, RULE_SET_V1 as R } from './rules.js';
+import { recentContinuity } from './recent-continuity.mjs';
 
 const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
 export function estimateTokens(text) {
@@ -93,8 +94,14 @@ export function compileContext(projection, query = '', options = {}) {
   const id = /^[a-z0-9-]{1,40}$/i.test(identity.character_id) ? identity.character_id : 'character';
   const visibleAnchors = state.core_episode_ids.map(id => projection.episodes.get(id))
     .filter(row => row && projection.active.has(row.event_id) && canSee(row, projection.view));
+  // Reuse the same authoritative, permission-filtered projection as normal
+  // recall; never use a separate cache that could outlive a withdrawal.
+  const anchorIds = new Set(visibleAnchors.map(row => row.event_id));
+  const recent = recentContinuity([...projection.episodes.values()].filter(row =>
+    workspaceId !== null && row.workspace_id === workspaceId && !anchorIds.has(row.event_id) &&
+    projection.active.has(row.event_id) && canSee(row, projection.view)), query, projection.view.now);
   const recalled = recallEpisodes(projection, query, { workspaceId, routeView,
-    exclude: visibleAnchors.map(row => row.event_id) });
+    exclude: [...anchorIds, ...recent.map(row => row.event_id)] });
   const main = state.active_emotions[0];
   const pieces = [];
   const add = (segment, priority, key, text, eventIds = []) => pieces.push({ segment, priority, key, text, eventIds });
@@ -134,6 +141,10 @@ export function compileContext(projection, query = '', options = {}) {
   for (const [index, item] of state.active_emotions.slice(1).entries()) {
     add('note', 2, 'emotion-' + index, describe(`${item.label} [subjective]`, item.cause, 48),
       [item.cause_event_id, String(item.id).split(':')[0]].filter(Boolean));
+  }
+  for (const [index, item] of recent.entries()) {
+    add('note', 1, 'recent-' + index, describe('Recent conversation candidate [recorded, ' +
+      item.occurred_at.slice(0, 10) + ']', item.payload.summary, 120), [item.event_id]);
   }
   for (const [index, item] of recalled.entries()) {
     add('note', 1, 'recall-' + index, describe(`Related experience [${epistemicTag(item.source_kind)}]`, item.summary, 120), [item.id]);
