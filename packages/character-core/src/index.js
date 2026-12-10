@@ -486,8 +486,8 @@ export class CharacterCore {
   // Trusted in-process host intake for an ALREADY obtained structured model result.
   // This is not a Provider, dispatch API, model tool or permission grant. It
   // never calls a model. The caller must independently authenticate provenance
-  // and authorization before invoking it; production has no native source yet.
-  async ingestHostModelEvaluation(turnInput, anchorEventId, result, appraiserInput, { signal, reflection = null, authorize = () => true } = {}) {
+  // and authorization before invoking it. Native chat reflection must pass an explicit live authorization callback.
+  async ingestHostModelEvaluation(turnInput, anchorEventId, result, appraiserInput, { signal, reflection = null, authorize = reflection === null ? () => true : null } = {}) {
     requireThat(signal === undefined || signal instanceof AbortSignal, 'invalid host evaluation signal');
     signal?.throwIfAborted();
     const turn = validateTurn(turnInput);

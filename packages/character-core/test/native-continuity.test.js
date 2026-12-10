@@ -94,6 +94,9 @@ test('new cloud reflections need explicit permission and never promote old local
   const first = turn('We chose the cedar design.', {time:at(1),session:'cloud-first'});
   const id = await owner(core,first,1);
   const newNote = note(first,id,'decision','Design','Cedar chosen for prototype');
+  await assert.rejects(core.ingestHostModelEvaluation(first,id,[newNote],meta,{
+    reflection:{visibility:'cloud',eventIds:[],memoryIds:[]},
+  }),/authorization unavailable/u);
   const result = await core.ingestHostModelEvaluation(first,id,[newNote],meta,{
     reflection:{visibility:'cloud',eventIds:[],memoryIds:[]},authorize:()=>true,
   });
