@@ -17,7 +17,7 @@ export const probeChecks = Object.freeze({
   missing: Object.freeze(['optional-di-absent','legacy-unbound-unchanged','bound-registry-unavailable']),
 });
 
-export const readinessReasons=Object.freeze(['registry-absent','controller-absent','sessions-absent','registry-list-not-ready','ctx-get-error']);
+export const readinessReasons=Object.freeze(['registry-absent','controller-absent','sessions-absent','registry-list-not-ready','ctx-get-error','registry-recheck-error','registry-reference-unstable','ready-marker-exists','ready-marker-write-error']);
 
 async function eventually(find, timeout=12_000) {
   const end=performance.now()+timeout;
@@ -51,8 +51,18 @@ async function probeAvailable(ctx, root, check) {
         return null;
       });
     } catch { throw Object.assign(new Error('native readiness timeout'),{probeReason:reason}); }
-    assert.equal(ctx.get('workspaceRegistry'),native.registry,'one DI lifetime must return a stable registry');
-    writeFileSync(join(root,'native-root-ready'),'',{flag:'wx'});
+    let observed;
+    try { observed=ctx.get('workspaceRegistry'); }
+    catch { throw Object.assign(new Error('native registry recheck failed'),{probeReason:'registry-recheck-error'}); }
+    if(observed!==native.registry) throw Object.assign(new Error('native registry reference changed'),{
+      probeReason:'registry-reference-unstable',
+    });
+    try { writeFileSync(join(root,'native-root-ready'),'',{flag:'wx'}); }
+    catch (error) {
+      throw Object.assign(new Error('native readiness marker failed'),{
+        probeReason:error?.code==='EEXIST'?'ready-marker-exists':'ready-marker-write-error',
+      });
+    }
   });
   const {registry,controller}=native;
   const a=join(root,'fixture-a'), b=join(root,'fixture-b');
