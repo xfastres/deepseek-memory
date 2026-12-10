@@ -14,7 +14,7 @@ test('explicit affect is derived only from first-person admitted role expression
 test('local exchange is source-bound, available on explicit continuation and removed with the original episode',async t=>{
   const {core}=await repository(t);
   const input=turn('今天我们讨论蓝色风铃',{assistant:'我感到开心。下一步是换一根蓝绳。',time:at(190)});
-  const anchor=await core.appendOwnerEvent(input,episode(input,'今天我们讨论蓝色风铃',{tags:['风铃']}),'exchange-anchor');
+  const anchor=await core.appendOwnerEvent(input,{...episode(input,'今天我们讨论蓝色风铃',{tags:['风铃']}),source_kind:'user_stated'},'exchange-anchor');
   const reply=recentAssistantQuote(input);
   const affect=explicitAssistantAffect(reply);
   const {makeEvidence}=await import('../../character-core/src/index.js');
