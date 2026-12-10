@@ -1655,6 +1655,7 @@ test('[Isolated host] standard onboarding does not capture or inject before owne
     assert.equal((await adapter.readWorkbench()).setup.required,true);
     await adapter.createRole({name:'小满',preset:'warm'});
     assert.equal((await adapter.readWorkbench()).activationAvailable,true);
+    assert.equal((await adapter.readWorkbench()).conversationState,'needs-activation');
     async function next(id){
       const header={id,origin:'web'};
       host.sessionStore.set(id,{header,inheritedEventCount:0,events:[]});
@@ -1669,7 +1670,12 @@ test('[Isolated host] standard onboarding does not capture or inject before owne
     assert.equal((await adapter.recordCompletedTurn('before-activation',1)).reason,'role-not-activated');
     await adapter.createRole({mode:'activate'});
     assert.equal((await adapter.readWorkbench()).activationAvailable,false);
+    assert.equal((await adapter.readWorkbench()).conversationState,'active');
     assert.match(await next('after-activation'),/Character: 小满/u);
+    await writeSettings(dir,{enabled:false,inferencePolicy:'local-only'});
+    const paused=await adapter.readWorkbench();
+    assert.equal(paused.character.name,'小满');assert.equal(paused.conversationState,'paused');
+    assert.equal(await next('after-pause'),'');
   }finally{await ctx.disposeLocal();await mem.disposeLocal();}
 });
 

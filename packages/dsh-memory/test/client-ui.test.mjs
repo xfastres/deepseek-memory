@@ -100,17 +100,17 @@ test('the loading state renders a skeleton and never fabricates memory rows', as
   assert.ok(!texts.some((value) => /M-\d{8}/u.test(value)), 'no memory ids before data arrives');
 });
 
-test('the header marks one primary action and disables the refresh while loading', async () => {
+test('while loading, refresh is disabled and management is reachable without a fake primary chat action', async () => {
   const { plugin } = await load();
   const tree = renderMain(mount(plugin));
   const buttons = [];
   walk(tree, (node) => { if (node.type === 'button') buttons.push(node); });
-  const primary = buttons.filter((button) => String(button.props.className).includes('dm-primary'));
-  assert.equal(primary.length, 1, 'exactly one primary action in the header');
-  assert.equal(primary[0].props.disabled, true, 'refresh is disabled while the first read is in flight');
-  const quiet = buttons.filter((button) => String(button.props.className).includes('dm-quiet'));
-  assert.equal(quiet.length, 1, 'the Host test action is visually secondary');
-  assert.equal(quiet[0].props.disabled, false, 'the Host test action stays available');
+  const refresh = buttons.find(node => node.children.includes('refresh'));
+  const manage = buttons.find(node => node.children.includes('wbSettings'));
+  assert.equal(refresh?.props.disabled, true);
+  assert.ok(manage && !manage.props.disabled);
+  assert.ok(!buttons.some(node => String(node.props.className).includes('dm-primary')));
+  assert.ok(!buttons.some(node => node.children.includes('wbAdvanced')), 'diagnostics is inside management');
 });
 
 test('the status line pairs its text with a decorative dot and a machine-readable state', async () => {

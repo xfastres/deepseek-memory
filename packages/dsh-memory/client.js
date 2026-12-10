@@ -7,12 +7,19 @@ window.__ModuleLoader__.load({
     const NS = '@local/dsh-memory';
     const PANEL = 'memory';
     const zh = {
-      wbActivate:'启用角色交流',wbActivateHint:'启用后，角色会在当前记忆与隐私设置允许的范围内记录交流并延续上下文。不会新增独立模型请求。',wbActivateError:'启用失败，请刷新后重试。',wbLegacySetup:'补全角色档案',wbLegacyHint:'保留这个角色原有的记忆、身份和诞生时间，只补充它的设定。',wbLegacyConfirm:'保存角色档案',wbProfileInterests:'兴趣',wbProfileOpinions:'观点',
+      wbSpace:'角色空间', wbNow:'此刻', wbAbout:'关于她', wbSettings:'管理', wbBackSpace:'返回角色空间',
+      wbInMind:'最近在意的事', wbNowEmpty:'还没有可展示的近况。', wbRecentDiary:'最近的日记',
+      wbChatManual:'这里无法确认或打开角色会话。要聊聊，请从 DSH 侧栏回到你已确认的角色专属项目。',
+      wbNotActive:'尚未启用角色交流', wbPaused:'角色交流已暂停', wbPausedHint:'目前不会记录新的角色交流。你仍可以翻看以前的日记。',
+      wbStateUnknown:'暂时无法确认角色交流状态', wbStateUnknownHint:'你仍可以查看已有的日记和档案。',
+      wbManageScope:'查找、核对或纠正被记住的内容。', wbReadLocal:'读取本机今日会话', wbHideLocal:'收起会话原文',
+      wbLocalScope:'这是旧版的本机时间线，不限于这个角色，也可能包含其他项目的会话。只有点开才会读取。',
+      wbActivate:'启用角色交流',wbActivateHint:'启用后，角色会在当前记忆与隐私设置允许的范围内记录交流并延续上下文。启用操作本身不会发起模型请求。',wbActivateError:'启用失败，请刷新后重试。',wbLegacySetup:'补全角色档案',wbLegacyHint:'保留这个角色原有的记忆、身份和诞生时间，只补充它的设定。',wbLegacyConfirm:'保存角色档案',wbProfileInterests:'兴趣',wbProfileOpinions:'观点',
       wbProfile:'角色档案', wbBirthTitle:'一个新的开始', wbBirthIntro:'创造一个独特的角色。它的经历、性格和故事，将在未来逐渐形成。', wbBirthStart:'开始创造', wbBirthName:'角色名称', wbBirthPersonality:'初始性格', wbBirthNatural:'不预设，自然成长', wbBirthWarm:'温柔细腻', wbBirthCurious:'好奇活泼', wbBirthIndependent:'理性独立', wbBirthCustom:'自定义', wbBirthLook:'外貌描述（可选）', wbBirthBackground:'背景与初始想象（可选）', wbBirthStyle:'表达风格（可选）', wbBirthRelation:'初始关系', wbBirthCreator:'你始终是角色的创造者。其他关系可以在相处中变化。', wbBirthFriend:'朋友', wbBirthFamily:'家人', wbBirthPartner:'虚拟伴侣', wbBirthConfirm:'让角色诞生', wbBirthError:'暂时无法创建角色，请检查填写内容或刷新重试。', wbBirthBusy:'正在创建…', wbBornAt:'诞生日期', wbFirstWords:'出生寄语', wbChatHint:'现在可以返回聊天，与这个角色开始交流。',
       wbDiary:'日记', wbShared:'共同经历', wbGrowth:'成长轨迹', wbManage:'记忆管理', wbAdvanced:'高级诊断', wbLocale:'zh-CN',
       wbDates:'日记归档', wbLatest:'返回最新日记', wbChooseDate:'选择日期', wbGo:'前往', wbOlder:'更早的日期', wbNewer:'较近的日期', wbDayDiary:'查看当天日记',
-      wbLoading:'正在读取角色资料…', wbUnavailable:'角色资料尚未连接', wbUnavailableHint:'此会话没有可读取的角色资料。你仍可以使用记忆管理，或在高级诊断中检查连接。',
-      wbReadError:'暂时无法读取角色资料', wbReadHint:'请刷新重试。为避免展示过时的内容，这里不会保留上一页的日记。',
+      wbLoading:'正在读取角色资料…', wbUnavailable:'角色资料尚未连接', wbUnavailableHint:'没有读到角色资料。你可以在「管理」中核对记忆或检查连接。',
+      wbReadError:'暂时无法读取角色资料', wbReadHint:'请刷新重试。这里不会用上一次读到的内容代替。',
       wbNoDiary:'还没有可阅读的日记', wbDayEmpty:'这一天没有可阅读的日记', wbNoDiaryHint:'只有角色档案实际记录的日记才会显示。',
       wbBackfill:'这篇日记是在之后补记的。', wbSources:'查看这篇记录的依据', wbNoShared:'还没有可回顾的共同经历。', wbNoGrowth:'还没有可追溯的成长记录。',
       wbSourceGone:'这条经历已不可见。', wbFeeling:'当时的模拟情绪', wbInterest:'这次关注', wbOpinion:'当时的想法',
@@ -100,12 +107,19 @@ window.__ModuleLoader__.load({
       kindConstraint: '约束记忆', kindDynamic: '动态记忆',
     };
     const en = {
-      wbActivate:'Enable character conversations',wbActivateHint:'Enable recording and continuity within the current memory and privacy settings. No additional model requests.',wbActivateError:'Could not enable the character. Refresh and try again.',wbLegacySetup:'Complete character profile',wbLegacyHint:'Keep this character’s existing identity, memories and birth date; only complete its profile.',wbLegacyConfirm:'Save character profile',wbProfileInterests:'Interests',wbProfileOpinions:'Views',
+      wbSpace:'Character space', wbNow:'Now', wbAbout:'About', wbSettings:'Manage', wbBackSpace:'Back to character space',
+      wbInMind:'A recent interest', wbNowEmpty:'No recent update to show yet.', wbRecentDiary:'Latest diary entry',
+      wbChatManual:'This page cannot verify or open a character conversation. To talk, return to the dedicated character project you’ve confirmed in the DSH sidebar.',
+      wbNotActive:'Character conversations are not enabled yet', wbPaused:'Character conversations are paused', wbPausedHint:'New character conversations are not being recorded. Your earlier diaries are still available.',
+      wbStateUnknown:'Could not confirm the conversation status', wbStateUnknownHint:'Existing diaries and the profile are still available.',
+      wbManageScope:'Find, check or correct a memory.', wbReadLocal:'Read today’s local conversations', wbHideLocal:'Hide original conversations',
+      wbLocalScope:'This legacy timeline includes local sessions, possibly from other projects, not just this character. It is only read when you open it.',
+      wbActivate:'Enable character conversations',wbActivateHint:'Enable recording and continuity within the current memory and privacy settings. Enabling does not itself make a model request.',wbActivateError:'Could not enable the character. Refresh and try again.',wbLegacySetup:'Complete character profile',wbLegacyHint:'Keep this character’s existing identity, memories and birth date; only complete its profile.',wbLegacyConfirm:'Save character profile',wbProfileInterests:'Interests',wbProfileOpinions:'Views',
       wbProfile:'Character profile', wbBirthTitle:'A new beginning', wbBirthIntro:'Create a unique character. Its experiences, personality and story will develop over time.', wbBirthStart:'Start creating', wbBirthName:'Character name', wbBirthPersonality:'Initial personality', wbBirthNatural:'Let it develop naturally', wbBirthWarm:'Warm and gentle', wbBirthCurious:'Curious and lively', wbBirthIndependent:'Rational and independent', wbBirthCustom:'Custom', wbBirthLook:'Appearance (optional)', wbBirthBackground:'Background and initial ideas (optional)', wbBirthStyle:'Voice style (optional)', wbBirthRelation:'Initial relationship', wbBirthCreator:'You are always the creator. Other relationships may evolve over time.', wbBirthFriend:'Friend', wbBirthFamily:'Family', wbBirthPartner:'Virtual partner', wbBirthConfirm:'Create character', wbBirthError:'Could not create the character. Check the fields or refresh and try again.', wbBirthBusy:'Creating…', wbBornAt:'Birth date', wbFirstWords:'Birth greeting', wbChatHint:'Return to chat to begin talking with your character.',
       wbDiary:'Diary', wbShared:'Shared experiences', wbGrowth:'Growth', wbManage:'Manage memories', wbAdvanced:'Diagnostics', wbLocale:'en',
       wbDates:'Diary archive', wbLatest:'Back to latest diary', wbChooseDate:'Choose a date', wbGo:'Go', wbOlder:'Earlier dates', wbNewer:'Newer dates', wbDayDiary:'Read that day’s diary',
-      wbLoading:'Reading the character archive…', wbUnavailable:'Character archive not connected', wbUnavailableHint:'No character archive is available to this session. You can still manage memories or check the connection in Diagnostics.',
-      wbReadError:'Cannot read the character archive', wbReadHint:'Refresh to try again. An earlier diary is never substituted for a failed read.',
+      wbLoading:'Reading the character archive…', wbUnavailable:'Character archive not connected', wbUnavailableHint:'No character archive was available. Use Manage to check memories or the connection.',
+      wbReadError:'Cannot read the character archive', wbReadHint:'Refresh to try again. This page does not substitute previously visible content.',
       wbNoDiary:'No diary entries yet', wbDayEmpty:'No diary entry available for this day', wbNoDiaryHint:'Only entries actually recorded in the character archive appear here.',
       wbBackfill:'Recorded later as a retrospective entry.', wbSources:'Sources for this entry', wbNoShared:'No shared experiences to revisit yet.', wbNoGrowth:'No evidenced changes to show yet.',
       wbSourceGone:'That experience is no longer visible.', wbFeeling:'Simulated feeling at the time', wbInterest:'Interest at the time',
@@ -1598,7 +1612,9 @@ window.__ModuleLoader__.load({
           : null);
     }
 
-    const sections = { diary: 'wbDiary', profile:'wbProfile', shared: 'wbShared', growth: 'wbGrowth', manage: 'wbManage', advanced: 'wbAdvanced' };
+    const sections = { now:'wbNow', diary:'wbDiary', profile:'wbProfile', shared:'wbShared', growth:'wbGrowth', manage:'wbManage', advanced:'wbAdvanced' };
+    const aboutAreas = ['profile','shared','growth'];
+    const managementAreas = ['settings','manage','advanced'];
     const kindKeys = new Map(Object.entries({feeling:'wbFeeling', interest:'wbInterest', opinion:'wbOpinion',
       relationship:'wbRelationship', user_stated:'wbStated', user_corrected:'wbCorrected', observed:'wbObserved'}));
     const civilDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value);
@@ -1622,7 +1638,7 @@ window.__ModuleLoader__.load({
 
     // Treat the wire projection as text, not HTML, image URLs, CSS or commands.
     function workspaceView(ws) {
-      if (!ws || !ws.character || !Array.isArray(ws.archive?.days) ||
+      if (!ws || !copy(ws.character?.name) || !Array.isArray(ws.archive?.days) ||
         !Array.isArray(ws.experiences) || !Array.isArray(ws.growth)) throw hostError('unexpected');
       const character = Object.fromEntries(['name', 'intro', 'emotion', 'focus','bornAt','firstWords','relationship','look','background'].map(key => [key, copy(ws.character[key])]));
       character.interests=Array.isArray(ws.character.interests)?ws.character.interests.filter(copy).slice(0,5):[];
@@ -1636,7 +1652,12 @@ window.__ModuleLoader__.load({
       if (diary != null && (!civilDay(diary.day) || !Array.isArray(diary.paragraphs) || !diary.paragraphs.every(copy))) {
         throw hostError('unexpected');
       }
-      return { character, activationAvailable:ws.activationAvailable===true, legacySetupAvailable:ws.legacySetupAvailable===true, days, nextBefore: civilDay(ws.archive.nextBefore) ? ws.archive.nextBefore : null,
+      const activationAvailable=ws.activationAvailable===true;
+      // Older hosts may report the explicit activation gate but nothing about
+      // the memory setting. Absence of that gate is not proof of active capture.
+      const conversationState = activationAvailable ? 'needs-activation' :
+        ['active','paused','needs-activation'].includes(ws.conversationState) ? ws.conversationState : 'unknown';
+      return { character, activationAvailable, conversationState, legacySetupAvailable:ws.legacySetupAvailable===true, days, nextBefore: civilDay(ws.archive.nextBefore) ? ws.archive.nextBefore : null,
         diary: !diary ? null : {day:diary.day, zone:copy(diary.zone), paragraphs:diary.paragraphs,
           recordedAt:copy(diary.recordedAt), backfilled:diary.backfilled === true,
           linkedExperiences:Array.isArray(diary.linkedExperiences) ? rows(diary.linkedExperiences, 'title') : [],
@@ -1645,8 +1666,8 @@ window.__ModuleLoader__.load({
         shared: rows(ws.experiences, 'title'), growth: rows(ws.growth, 'text') };
     }
 
-    function MemoryPage({ sessions, t }) {
-      const [area, setArea] = useState('diary');
+    function MemoryPage({ getSessions, t }) {
+      const [area, setArea] = useState('now');
       const [route, setRoute] = useState({ before: null, day: null, trail: [] });
       const [version, setVersion] = useState(0);
       const [result, setResult] = useState(null);
@@ -1659,18 +1680,24 @@ window.__ModuleLoader__.load({
       const [birthError,setBirthError]=useState(false);
       const [activationError,setActivationError]=useState(false);
       const birthFlight=useRef(false);
-      const toolsArea = area === 'manage' || area === 'advanced';
-      const requestKey = JSON.stringify([route.before, route.day, version, area]);
+      const toolsArea = managementAreas.includes(area);
+      const aboutArea = aboutAreas.includes(area);
+      // A date being browsed is not “now”. Only the diary and a drill-down
+      // opened from it may read an archived day.
+      const archiveArea = area === 'diary' || (area === 'shared' && selectedSource !== null);
+      const before = archiveArea ? route.before : null, day = archiveArea ? route.day : null;
+      // Distinguish a fresh visit from A → pending B → A at the same coordinates.
+      const requestKey = JSON.stringify([before, day, version, area]);
       const reload = () => setVersion(n => n + 1);
       useEffect(() => {
         if (toolsArea) return;
         let active = true;
         if (typeof fetch !== 'function') { setResult({ key: requestKey, error: 'network' }); return; }
-        createHostClient(fetch).workspace({ before:route.before, day:route.day, limit:12 }).then(raw => {
+        createHostClient(fetch).workspace({ before, day, limit:area==='now'?1:12 }).then(raw => {
           if (!active || document.visibilityState === 'hidden') return;
           if (raw?.setup?.required === true) {setResult({key:requestKey,setup:true});return;}
           const projected = workspaceView(raw);
-          if (route.day && projected.diary && projected.diary.day !== route.day) throw hostError('unexpected');
+          if (day && projected.diary && projected.diary.day !== day) throw hostError('unexpected');
           setResult({ key:requestKey, view:projected });
         }).catch(error => { if (active) setResult({ key:requestKey, error:error?.reason || 'network' }); });
         return () => { active = false; };
@@ -1700,7 +1727,7 @@ window.__ModuleLoader__.load({
         try{
           await createHostClient(fetch).createRole({...birth,mode:legacySetup?'complete-legacy':'create',locale:t('wbLocale')});
           setLegacySetup(false);setBirthStep(0);setBirth({name:'',preset:'natural',personality:'',look:'',background:'',style:'',relationship:'natural',relationshipNote:''});
-          setArea('profile');reload();
+          setArea('now');reload();
         }catch{setBirthError(true);}
         finally{birthFlight.current=false;setBirthBusy(false);}
       };
@@ -1714,14 +1741,13 @@ window.__ModuleLoader__.load({
       // Keep only already visible calendar labels during a date switch. The
       // selected story/body, sources, emotions and focus always need a fresh read.
       const calendar = view || (result?.pendingKey === requestKey ? result.calendar : null);
-      const person = view?.character || (toolsArea ? result?.identity : calendar?.identity);
+      const person = view?.character || calendar?.identity;
       const loading = !toolsArea && !current;
       const unavailable = ['character-workspace-unavailable','not-mounted','forbidden','unauthorized'].includes(current?.error);
       const changeArea = next => {
         if(next!==area&&!birthBusy){setLegacySetup(false);setBirthError(false);}
-        if (next !== area && (toolsArea || next === 'manage' || next === 'advanced')) {
-          setResult(next === 'manage' || next === 'advanced' ? {identity:person?.name ? {name:person.name} : null} : null);
-        }
+        if (next !== area || selectedSource !== null) reload();
+        if (next !== area && (toolsArea || managementAreas.includes(next))) setResult(null);
         setSelectedSource(null);
         setArea(next);
       };
@@ -1729,23 +1755,27 @@ window.__ModuleLoader__.load({
         if (!civilDay(day)) return;
         setPick('');
         if (day === route.day || day === story?.day) return;
-        if (calendar) setResult({ pendingKey:JSON.stringify([route.before, day, version, 'diary']),
+        if (calendar) setResult({ pendingKey:JSON.stringify([route.before, day, version + 1, 'diary']),
           calendar:{days:calendar.days, nextBefore:calendar.nextBefore,
             identity:person?.name ? {name:person.name} : null} });
-        setRoute(old=>({...old,day}));
+        setRoute(old=>({...old,day}));reload();
       };
       const latest = () => {
         setPick('');
         setResult(null);
-        setRoute({ before:null, day:null, trail:[] });
+        setRoute({ before:null, day:null, trail:[] });reload();
+      };
+      const openDiaryDay = day => {
+        if (!civilDay(day)) return;
+        setPick('');setRoute({before:null,day,trail:[]});changeArea('diary');
       };
       const page = older => {
         setPick('');
-        if (older && view?.nextBefore) setRoute(old=>({ before:view.nextBefore,day:null,trail:[...old.trail,old.before] }));
-        if (!older && route.trail.length) setRoute(old=>({ before:old.trail.at(-1),day:null,trail:old.trail.slice(0,-1) }));
+        if (older && view?.nextBefore) {setRoute(old=>({ before:view.nextBefore,day:null,trail:[...old.trail,old.before] }));reload();}
+        if (!older && route.trail.length) {setRoute(old=>({ before:old.trail.at(-1),day:null,trail:old.trail.slice(0,-1) }));reload();}
       };
-      const tab = key => h('button', { key, type:'button', className:'dm-wb-tab'+(key==='advanced'?' dm-quiet':''),
-        'aria-current':area===key?'page':undefined, disabled:false, onClick:()=>changeArea(key) }, t(sections[key]));
+      const tab = (key, label=sections[key], selected=area===key) => h('button', { key, type:'button', className:'dm-wb-tab',
+        'aria-current':selected?'page':undefined, onClick:()=>changeArea(key) }, t(label));
       const sharedById = new Map(view?.shared.filter(row => row.id).map(row => [row.id,row]) || []);
       const diaryById = new Map(story?.linkedExperiences.filter(row => row.id).map(row => [row.id,row]) || []);
       const openSource = (id, day) => {
@@ -1753,7 +1783,7 @@ window.__ModuleLoader__.load({
         // changes as the user opens its source. Never hold on to its content.
         if (day) setRoute(old=>old.day===day?old:{...old,day});
         setSelectedSource(id);
-        setArea('shared');
+        setArea('shared');reload();
       };
       const sourceButton = (id, title, day) => h('button', {type:'button', className:'dm-wb-source-link',
         onClick:() => openSource(id,day)}, title);
@@ -1762,8 +1792,14 @@ window.__ModuleLoader__.load({
           item.id && (sharedById.has(item.id)||diaryById.has(item.id))
             ? sourceButton(item.id, item.title, story.day) : item.title)))) : null;
       let content;
-      if (toolsArea) {
-        content = h(MemoryTools, { key:area, sessions, t, area });
+      if (area === 'settings') {
+        content = h('section',{className:'dm-wb-state dm-wb-settings'},h('h2',null,t('wbSettings')),
+          h('button',{type:'button',onClick:()=>changeArea('manage')},t('wbManage')),
+          h('p',null,t('wbManageScope')),
+          h('button',{type:'button',onClick:()=>changeArea('advanced')},t('wbAdvanced')),
+          h('p',null,t('wbAdvancedIntro')));
+      } else if (toolsArea) {
+        content = h(MemoryTools, { key:area, getSessions, t, area });
       } else if (loading && !(calendar && area === 'diary')) {
         content = h('div', { className:'dm-wb-state', role:'status' },
           h('p', {className:'dm-statusline','data-status':'probing'},
@@ -1786,7 +1822,30 @@ window.__ModuleLoader__.load({
       } else if (!view && !(calendar && area === 'diary')) {
         content = h('div', { className:'dm-wb-state', role:unavailable?'status':'alert' },
           h('h2',null,t(unavailable?'wbUnavailable':'wbReadError')),
-          h('p',null,t(unavailable?'wbUnavailableHint':'wbReadHint')));
+          h('p',null,t(unavailable?'wbUnavailableHint':'wbReadHint')),
+          area!=='now'?h('button',{type:'button',className:'dm-wb-source-link',onClick:()=>changeArea('now')},t('wbBackSpace')):null);
+      } else if (area === 'now') {
+        if (view.conversationState !== 'active') {
+          const initial = view.conversationState === 'needs-activation', paused = view.conversationState === 'paused';
+          content = h('section',{className:'dm-wb-state'},
+            h('h2',null,t(initial?'wbNotActive':paused?'wbPaused':'wbStateUnknown')),
+            h('p',null,t(initial?'wbActivateHint':paused?'wbPausedHint':'wbStateUnknownHint')),
+            view.activationAvailable?h('button',{type:'button',className:'dm-primary',disabled:birthBusy,onClick:activate},t('wbActivate')):null,
+            activationError&&view.activationAvailable?h('p',{role:'alert'},t('wbActivateError')):null);
+        } else {
+          // No owner-scoped conversation handle is supplied by this endpoint.
+          // Never enumerate sessions, probe their contents or guess a chat URL.
+          const recent = story?.sources.some(source=>source.id) && story.paragraphs.length ? story : null;
+          content = h('section',{className:'dm-wb-home','aria-label':t('wbNow')},
+            h('div',{className:'dm-wb-home-monogram','aria-hidden':true},Array.from(person.name)[0]),
+            person.focus ? h('div',null,h('p',{className:'dm-wb-caption'},t('wbInMind')),h('p',{className:'dm-wb-lead'},person.focus)) :
+              person.firstWords ? h('figure',null,h('figcaption',{className:'dm-wb-caption'},t('wbFirstWords')),
+                h('blockquote',{className:'dm-wb-lead'},person.firstWords)) :
+                h('p',{className:'dm-wb-lead'},t('wbNowEmpty')),
+            h('p',{className:'dm-wb-manual'},t('wbChatManual')),
+            recent?h('button',{type:'button',className:'dm-wb-recent',onClick:()=>openDiaryDay(recent.day)},
+              t('wbRecentDiary'),' · ',h('time',{dateTime:recent.day},dateLabel(recent.day,t))):null);
+        }
       } else if (area === 'profile') {
         content=h('section',{className:'dm-wb-state dm-wb-profile'},h('h2',null,t('wbProfile')),
           person?.bornAt?h('p',null,t('wbBornAt')+'：'+dateLabel(person.bornAt.slice(0,10),t,true)):null,
@@ -1794,8 +1853,7 @@ window.__ModuleLoader__.load({
           person?.look?h('p',null,person.look):null,person?.background?h('p',null,person.background):null,
           person?.interests?.length?h('div',null,h('h3',null,t('wbProfileInterests')),h('p',null,person.interests.join(' · '))):null,
           person?.opinions?.length?h('div',null,h('h3',null,t('wbProfileOpinions')),h('ul',null,person.opinions.map((item,i)=>h('li',{key:i},item.topic+'：'+item.position)))):null,
-          person?.firstWords?h('div',null,h('h3',null,t('wbFirstWords')),h('p',null,person.firstWords)):null,
-          h('p',null,t(view.activationAvailable?'wbActivateHint':'wbChatHint')));
+          person?.firstWords?h('div',null,h('h3',null,t('wbFirstWords')),h('p',null,person.firstWords)):null);
       } else if (area === 'diary') {
         content = h('div', { className:'dm-wb-split' },
           h('aside', {className:'dm-wb-dates','aria-label':t('wbDates')},
@@ -1837,25 +1895,28 @@ window.__ModuleLoader__.load({
             kindKeys.has(row.kind) ? h('small',null,t(kindKeys.get(row.kind))) : null,
             h('div',null,h('p',null,row.text), linked.length ? h('details', {className:'dm-wb-sources'},
               h('summary',null,t('wbLinkedSource')), h('ul',null,linked.map(id=>h('li',{key:id},sourceButton(id,sharedById.get(id).text))))) : null,
-            h('button',{type:'button',onClick:()=>{choose(row.day);changeArea('diary');}},t('wbDayDiary'))));
+            h('button',{type:'button',onClick:()=>openDiaryDay(row.day)},t('wbDayDiary'))));
           })));
       }
       return h('section',{className:'dm-page','data-workbench':'character','aria-busy':loading},
         h('header',{className:'dm-wb-header'},
-          person?.name?h('span',{className:'dm-wb-avatar','aria-hidden':true},Array.from(person.name)[0]):null,
-          h('div',{className:'dm-wb-person'},h('h1',null,person?.name||t('panel')),
-            person?.intro?h('p',null,person.intro):null,
-            person?.emotion||person?.focus?h('p',{className:'dm-wb-now'},[person.emotion&&t('wbMood')+person.emotion,person.focus&&t('wbFocus')+person.focus].filter(Boolean).join(' · ')):null),
-          !toolsArea?h('button',{type:'button',className:'dm-wb-refresh dm-primary',disabled:loading,onClick:reload},t('refresh')):null),
-        view?.activationAvailable&&!setup?h('div',{className:'dm-wb-state'},h('p',null,t('wbActivateHint')),h('button',{type:'button',className:'dm-primary',disabled:birthBusy,onClick:activate},t('wbActivate')),activationError?h('p',{role:'alert'},t('wbActivateError')):null):null,
-        view?.legacySetupAvailable&&!setup?h('div',{className:'dm-wb-state'},h('p',null,t('wbLegacyHint')),h('button',{type:'button',className:'dm-primary',onClick:()=>{setBirth(old=>({...old,name:person?.name||''}));setBirthStep(1);setLegacySetup(true);}},t('wbLegacySetup'))):null,
-        h('nav',{className:'dm-wb-tabs','aria-label':t('panel')},...Object.keys(sections).map(tab)),
-        h('div',{className:'dm-wb-pane',key:area},content));
+          h('div',{className:'dm-wb-person'},h('h1',null,person?.name||t('wbSpace')),person?.intro?h('p',null,person.intro):null),
+          h('div',{className:'dm-wb-utilities'},
+            !toolsArea?h('button',{type:'button',className:'dm-wb-refresh',disabled:loading,onClick:reload},t('refresh')):null,
+            toolsArea?h('button',{type:'button',className:'dm-wb-refresh',onClick:()=>changeArea('now')},t('wbBackSpace')):null,
+            area!=='settings'?h('button',{type:'button',className:'dm-wb-refresh',onClick:()=>changeArea('settings')},t('wbSettings')):null)),
+        !toolsArea&&!setup&&(view||calendar||(loading&&result?.view))?h('nav',{className:'dm-wb-tabs','aria-label':t('wbSpace')},
+          tab('now'),tab('diary'),tab('profile','wbAbout',aboutArea)):null,
+        h('div',{className:'dm-wb-pane',key:area},
+          aboutArea&&view&&!setup?h('nav',{className:'dm-wb-tabs dm-wb-subtabs','aria-label':t('wbAbout')},...aboutAreas.map(key=>tab(key))):null,
+          area==='profile'&&view?.legacySetupAvailable&&!setup?h('div',{className:'dm-wb-state'},h('p',null,t('wbLegacyHint')),h('button',{type:'button',className:'dm-primary',onClick:()=>{setBirth(old=>({...old,name:person?.name||''}));setBirthStep(1);setLegacySetup(true);}},t('wbLegacySetup'))):null,
+          content));
     }
 
-    function MemoryTools({ sessions, t, area }) {
+    function MemoryTools({ getSessions, t, area }) {
       const advanced = area === 'advanced';
-      const [state, setState] = useState({ status: 'loading', data: null, error: null });
+      const [showLocalHistory, setShowLocalHistory] = useState(false);
+      const [state, setState] = useState({ status: 'ready', data: null, error: null });
       const [selected, setSelected] = useState(null);
       const [candidates, setCandidates] = useState(loadCandidates);
       const [memories, setMemories] = useState(() => loadStored(FORMAL_KEY));
@@ -1964,6 +2025,7 @@ window.__ModuleLoader__.load({
         setEvidence({ status: 'loading', turn: null, ref });
         const controller = new AbortController();
         const load = async () => {
+          const sessions = getSessions();
           if (!sessions || typeof sessions.retain !== 'function') {
             setEvidence({ status: 'unavailable', turn: null, ref });
             return;
@@ -2097,12 +2159,12 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const controller = new AbortController();
         let active = true;
-        setState((old) => ({ ...old, status: 'loading', error: null }));
-        if (advanced) {
+        if (advanced || !showLocalHistory) {
           setState({status:'ready',data:null,error:null});
           return undefined;
         }
-        const service = sessions;
+        setState((old) => ({ ...old, status: 'loading', error: null }));
+        const service = getSessions();
         if (!service) {
           setState({ status: 'error', data: null, error: 'Session service is unavailable' });
           return undefined;
@@ -2118,8 +2180,8 @@ window.__ModuleLoader__.load({
           active = false;
           controller.abort();
         };
-      }, [revision]);
-      const data = state.data;
+      }, [revision,showLocalHistory]);
+      const data = showLocalHistory ? state.data : null;
       // Filters only ever narrow real data; they never invent a category.
       const activeMemories = memories.filter((memory) => memory.status === 'active');
       const typeOptions = memoryTypes([...activeMemories, ...ledger]);
@@ -2590,7 +2652,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dm-skeleton dm-skeleton-short', 'aria-hidden': true }))
             : null,
           !advanced && toolbar,
-          !advanced && data
+          !advanced
             ? h(React.Fragment, null,
               filtersActive && shownMemories.length === 0 && shownLedger.length === 0
                 ? h('p', { className: 'dm-muted dm-filter-empty', role: 'status' }, t('filterEmpty'))
@@ -2659,15 +2721,19 @@ window.__ModuleLoader__.load({
                         h('button', { type: 'button', className: 'dm-back', onClick: () => applyReview(candidate.id, 'reject') }, t('reject'))));
                   }))
                 : null,
-              h('div', { className: 'dm-dayline' },
+              h('section',{className:'dm-wb-local-history'},
+                h('p',{className:'dm-muted'},t('wbLocalScope')),
+                h('button',{type:'button',className:'dm-refresh','aria-expanded':showLocalHistory,onClick:()=>setShowLocalHistory(on=>!on)},
+                  t(showLocalHistory?'wbHideLocal':'wbReadLocal'))),
+              data && h('div', { className: 'dm-dayline' },
                 h('h2', null, data.display_date),
                 h('span', { className: 'dm-muted' }, t('localOnly'))),
-              data.warnings.length > 0
+              data && data.warnings.length > 0
                 ? h('details', { className: 'dm-warning' },
                   h('summary', null, t('warnings')),
                   data.warnings.map((warning) => h('p', { key: warning.session_id }, warning.message)))
                 : null,
-              data.turns.length === 0
+              !data ? null : data.turns.length === 0
                 ? h('div', { className: 'dm-empty' },
                   h(MemoryIcon, { size: 36 }),
                   h('h3', null, t('empty')),
@@ -2869,18 +2935,27 @@ window.__ModuleLoader__.load({
         outline:2px solid var(--wb-ring);outline-offset:2px;border-radius:var(--wb-radius)}
       .dm-wb-header,.dm-wb-tabs,.dm-wb-pane{width:min(76rem,100%);box-sizing:border-box;align-self:center}
       .dm-wb-header{display:flex;align-items:center;gap:.85rem;padding:1.25rem 0 .9rem;flex:none}
-      .dm-wb-avatar{display:grid;place-items:center;min-width:2.75rem;height:2.75rem;border:1px solid var(--wb-line);
-        border-radius:50%;background:var(--wb-selected);color:var(--wb-ink);font-size:1.1rem;font-weight:600}
+      .dm-wb-utilities{margin-inline-start:auto;display:flex;gap:.4rem;flex-wrap:wrap;justify-content:end}
       .dm-wb-person,.dm-wb-story,.dm-wb-dates,.dm-wb-timeline,.dm-wb-tools{min-width:0;overflow-wrap:anywhere}
       .dm-wb-person h1{font:600 1.15rem/1.4 system-ui,sans-serif;letter-spacing:.012em;margin:0;color:var(--wb-ink)}
       .dm-wb-person p{font-size:.9rem;line-height:1.5;margin:.2rem 0 0;color:var(--wb-muted);white-space:pre-line;max-width:72ch}
-      .dm-wb-person .dm-wb-now{font-size:.82rem}
+      .dm-wb-home{box-sizing:border-box;max-width:42rem;margin:0 auto;padding:clamp(2.5rem,9vh,6rem) .5rem 3rem;text-align:center;overflow-wrap:anywhere}
+      .dm-wb-home-monogram{display:grid;place-items:center;width:clamp(5.5rem,20vw,8rem);aspect-ratio:1;margin:0 auto 1.8rem;
+        border-radius:50%;border:1px solid var(--wb-line);background:var(--wb-selected);color:var(--wb-ink);
+        font-family:inherit;font-weight:500;font-size:clamp(2rem,8vw,3.4rem);line-height:1}
+      .dm-wb-home figure{margin:0}.dm-wb-home .dm-wb-caption{font-size:.85rem;color:var(--wb-muted);margin:0 0 .45rem}
+      .dm-wb-home .dm-wb-lead{font-size:clamp(1.35rem,3vw,1.85rem);line-height:1.55;color:var(--wb-ink);white-space:pre-wrap;margin:0 auto;max-width:31ch}
+      .dm-wb-home .dm-wb-manual{font-size:.88rem;line-height:1.7;color:var(--wb-muted);margin:1.4rem auto 0;max-width:36ch}
+      .dm-wb-recent,.dm-wb-settings button{background:transparent;color:var(--wb-link);border:0;font:inherit;text-decoration:underline;
+        text-underline-offset:.18em;cursor:pointer;min-height:2.75rem}
+      .dm-wb-recent{margin-top:1.4rem;font-size:.9rem}.dm-wb-settings button{padding:0}
+      .dm-wb-settings p{margin:0 0 1rem}.dm-wb-subtabs{margin-top:.5rem}
       .dm-wb-tabs{display:flex;gap:.35rem;align-items:stretch;flex:none;flex-wrap:wrap;border-bottom:1px solid var(--wb-line)}
       .dm-wb-tab,.dm-wb-pages button,.dm-wb-timeline button,.dm-wb-jump button,.dm-wb-refresh{border:0;background:transparent;color:var(--wb-muted);font:inherit;cursor:pointer}
       .dm-wb-tab{padding:.5rem .7rem .6rem;min-height:2.6rem;border-radius:0;border-bottom:2px solid transparent;font-size:.91rem}
       .dm-wb-tab[aria-current=page]{color:var(--wb-ink);border-bottom-color:currentColor;font-weight:600}
       .dm-wb-tab:hover,.dm-wb-dates li button:hover,.dm-wb-pages button:hover,.dm-wb-jump button:hover{background:var(--wb-hover)}
-      .dm-wb-header .dm-wb-refresh{margin-left:auto;flex:none;padding:.45rem .68rem;color:var(--wb-ink);border:1px solid var(--wb-line);
+      .dm-wb-header .dm-wb-refresh{flex:none;min-height:2.75rem;padding:.45rem .68rem;color:var(--wb-ink);border:1px solid var(--wb-line);
         border-radius:var(--wb-radius);font-size:.85rem;font-weight:500}
       .dm-wb-header .dm-wb-refresh:disabled,.dm-wb-jump button:disabled{opacity:.55;cursor:default}
       .dm-wb-pane{min-height:0;min-width:0;flex:1 1 auto}
@@ -2982,11 +3057,11 @@ window.__ModuleLoader__.load({
         document.head.append(style);
         ctx.effect(() => () => style.remove(), 'dsh-memory: styles');
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-          name: 'sidebar.panellist', id: PANEL, order: 15, label: () => t('panel'), locale: NS,
+          name: 'sidebar.panellist', id: PANEL, order: 15, label: () => t('wbSpace'), locale: NS,
         }, MemoryIcon));
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main', key: PANEL, locale: NS,
-        }, () => h(MemoryPage, { sessions: ctx.get('sessions'), t })));
+        }, () => h(MemoryPage, { getSessions: () => ctx.get('sessions'), t })));
       },
     };
   },

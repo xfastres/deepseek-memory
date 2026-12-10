@@ -4,10 +4,12 @@ import { add, control, repository } from '../../character-core/fixtures/syntheti
 
 // Executes the real plugin factory, main slot, hook callbacks and event handlers,
 // not a separately rendered demo. This harness does not stand in for DSH Desktop.
-function harness(route,{allowBirth=false}={}) {
+function harness(route,{allowBirth=false, locale='zh',sessionService=null}={}) {
   let state = [], effects = [], cleanups = [], cursor = 0, render, changed, pending;
   const regs = [];
   const reqs = [];
+  const services = [];
+  let sidebarLabel;
   let zh;
   let registration;
   const listeners = new Map();
@@ -24,14 +26,18 @@ function harness(route,{allowBirth=false}={}) {
     globalThis.fetch=async(path,opts)=>{reqs.push(String(path));if(!allowBirth){assert.match(path,/^api\/dsh-memory\/character\/workspace(?:\?|$)/);assert.equal(opts.method??'GET','GET');}return route(new URL(path,'http://example.invalid/'),opts);};
     await import('../client.js?harness='+Math.random());
     const plugin=registration.factory(()=>React);
-    plugin.apply({effect(f){ f(); },locale:{register(_ns,dict){zh=dict.zh;},bind(){return (k)=>zh[k]??k;}},
-      get(){return null;},slots:{inject(_,f){f();},register(opts,fn){regs.push([opts,fn]);}}
+    plugin.apply({effect(f){ f(); },locale:{register(_ns,dict){zh=dict[locale];},bind(){return (k)=>zh[k]??k;}},
+      get(service){services.push(service);return service==='sessions'?sessionService:null;},slots:{inject(_,f){f();},register(opts,fn){regs.push([opts,fn]);}}
     });
-    const el=regs.find(([o])=>o.name==='main')[1]();
-    render=()=>{cursor=0;pending=[];changed=false; const tree=el.type(el.props);pending.forEach(f=>f());return tree;};
+    sidebarLabel=regs.find(([o])=>o.name==='sidebar.panellist')[0].label();
+    mount(regs.find(([o])=>o.name==='main')[1]());
   };
+  function mount(el) {
+    cleanups.forEach(f=>f?.());state=[];effects=[];cleanups=[];
+    render=()=>{cursor=0;pending=[];changed=false;const tree=el.type(el.props);pending.forEach(f=>f());return tree;};
+  }
   async function settle() {let tree; for(let i=0;i<15;i++){tree=render();await new Promise(resolve=>setImmediate(resolve));if(!changed)return tree;}throw Error('render did not settle');}
-  return {setup,settle,reqs,listeners};
+  return {setup,mount,settle,reqs,listeners,services, get sidebarLabel(){return sidebarLabel;}};
 }
 function nodes(t){return t&&typeof t==='object'?[t,...(t.children??[]).flat(Infinity).flatMap(nodes)]:[];}
 function text(t){return t==null||typeof t==='boolean'?'':typeof t==='object'?(t.children??[]).flat(Infinity).map(text).join(' '):String(t);}
@@ -44,6 +50,7 @@ const ws=(url,version='accepted')=>{
   const days=filtered.slice(0,limit);
   const day=url.searchParams.get('day')??days[0];
   return {
+    conversationState:'active',
     character:{name:'Test character',intro:'A verified introduction',emotion:null,focus:null},
     archive:{days:days.map(day=>({day,zone:'Asia/Shanghai',recordedAt:day+'T18:00:00Z'})),nextBefore:filtered.length>limit?days.at(-1):null},
     diary:day&&allDays.includes(day)?{day,zone:'Asia/Shanghai',recordedAt:day+'T18:00:00Z',backfilled:false,revision:'opaque-private-version',paragraphs:[version+' '+day],sources:[{id:'private-id-001',kind:'episode',title:'Earlier conversation'}]}:null,
@@ -51,26 +58,148 @@ const ws=(url,version='accepted')=>{
     growth:[{id:'event-2',day:allDays[0],kind:'interest_event',text:'Recorded interest'}],
   };
 };
-test('existing Memory slot opens directly at diary, reaches dates outside first 14, source IDs never become overview copy',async()=>{
+test('the existing slot opens at Now and archive navigation retains all older diaries and About timelines',async()=>{
   const h=harness(u=>ok(ws(u)));await h.setup();let t=await h.settle();
-  assert.match(text(t),/Test character/);assert.match(text(t),/accepted 2026-12-20/);assert.equal(nodes(t).filter(e=>e.type==='h1').length,1);
-  assert.doesNotMatch(text(t),/private-id-001|opaque-private-version|Git 账本|Host 候选队列/);
+  assert.equal(h.sidebarLabel,'角色空间');assert.match(text(t),/Test character/);
+  assert.equal(button(t,'此刻').props['aria-current'],'page');
+  assert.deepEqual(nodes(t).filter(n=>n.type==='nav')[0].children.map(text),['此刻','日记','关于她']);
+  assert.doesNotMatch(text(t),/accepted 2026|工作记忆|高级诊断|记忆管理|private-id-001/);
+  assert.deepEqual(h.services,[],'an ordinary role visit does not even look up the session service');
   assert.equal(h.reqs.length,1);
+  button(t,'日记').props.onClick();t=await h.settle();
+  assert.match(text(t),/accepted 2026-12-20/);assert.equal(nodes(t).filter(e=>e.type==='h1').length,1);
+  assert.doesNotMatch(text(t),/private-id-001|opaque-private-version|Git 账本|Host 候选队列/);
+  assert.equal(h.reqs.length,2);
   button(t,'更早的日期').props.onClick(); t=await h.settle();
   assert.ok(h.reqs.some(p=>p.includes('before=2026-12-09')));assert.match(text(t),/accepted 2026-12-08/);
   button(t,'2026-12-05').props.onClick();t=await h.settle();assert.match(text(t),/accepted 2026-12-05/);assert.doesNotMatch(text(t),/accepted 2026-12-08/);
+  button(t,'关于她').props.onClick();t=await h.settle();
   button(t,'共同经历').props.onClick();t=await h.settle();assert.match(text(t),/Verified shared moment/);assert.doesNotMatch(text(t),/accepted 2026/);
   button(t,'成长轨迹').props.onClick();t=await h.settle();assert.match(text(t),/Recorded interest/);
 });
+test('Now shows only fresh owner-projected state; untrusted session targets never become an action', async () => {
+  let quiet=false;
+  const h=harness(u=>{
+    const data=ws(u);
+    data.character={name:'小满',focus:quiet?null:'给蓝风铃配一条绳',emotion:quiet?null:'期待',firstWords:'初次见面。'};
+    data.navigation={url:'/unverified/session/private-room',sessionId:'wrong-workspace-or-temporary'};
+    if(quiet) {data.diary=null;data.archive={days:[],nextBefore:null};}
+    return ok(data);
+  });
+  await h.setup();let panel=await h.settle();
+  assert.match(text(panel),/给蓝风铃配一条绳/);assert.doesNotMatch(text(panel),/期待|当下心情/,'do not publish an internal mood label as speech');
+  assert.doesNotMatch(text(panel),/accepted 2026|private-room|wrong-workspace|private-id-001/);
+  assert.deepEqual(h.services,[]);assert.equal(nodes(panel).filter(n=>n.type==='a').length,0);
+  assert.match(text(panel),/侧栏/,'no unverified one-click chat target');
+  button(panel,'日记').props.onClick();panel=await h.settle();
+  button(panel,allDays[5]).props.onClick();panel=await h.settle();
+  quiet=true;button(panel,'此刻').props.onClick();panel=await h.settle();
+  assert.doesNotMatch(h.reqs.at(-1),/[?&](?:day|before)=/);
+  assert.match(text(panel),/出生寄语/);assert.match(text(panel),/初次见面。/);
+  assert.doesNotMatch(text(panel),/给蓝风铃配一条绳|期待|accepted 2026/);
+});
+
+test('an empty day is quiet: a diary marker without a visible source is not promoted as a new entry',async()=>{
+  let evidenced=false;
+  const h=harness(u=>{const data=ws(u);data.character={name:'小满'};
+    data.diary.sources=evidenced?[{id:'owner-visible',title:'Blue wind chime'}]:[{title:'Unresolved'}];
+    return ok(data);});
+  await h.setup();let p=await h.settle();assert.match(text(p),/还没有可展示的近况/);
+  assert.doesNotMatch(text(p),/最近的日记|Unresolved|accepted 2026|生日|当下心情/);
+  evidenced=true;button(p,'刷新').props.onClick();p=await h.settle();
+  const link=nodes(p).find(n=>n.type==='button'&&text(n).startsWith('最近的日记'));
+  assert.ok(link);link.props.onClick();p=await h.settle();
+  assert.match(h.reqs.at(-1),/day=2026-12-20/);assert.match(text(p),/accepted 2026-12-20/);
+});
+
+test('a growth-to-diary link opens the clicked day, not the archive page visited before About',async()=>{
+  const h=harness(u=>ok(ws(u)));await h.setup();let p=await h.settle();
+  button(p,'日记').props.onClick();p=await h.settle();button(p,allDays[4]).props.onClick();p=await h.settle();
+  button(p,'关于她').props.onClick();p=await h.settle();button(p,'成长轨迹').props.onClick();p=await h.settle();
+  button(p,'查看当天日记').props.onClick();p=await h.settle();
+  assert.match(text(p),/accepted 2026-12-20/);assert.doesNotMatch(text(p),/accepted 2026-12-16/);
+});
+
+test('a legacy profile can still be completed from About without creating a second role',async()=>{
+  let submitted=null;
+  const reply=(body)=>({status:200,ok:true,text:async()=>JSON.stringify(body)});
+  const h=harness((url,opts)=>{
+    if(url.pathname.endsWith('/state'))return reply({ok:true,writeToken:'legacy-test-token'});
+    if(opts.method==='POST'){submitted=JSON.parse(opts.body);return reply({ok:true});}
+    const data=ws(url);data.character.name=submitted?.name??'旧角色';data.legacySetupAvailable=!submitted;
+    data.character.firstWords='原来的出生寄语';return ok(data);
+  },{allowBirth:true});
+  await h.setup();let p=await h.settle();assert.doesNotMatch(text(p),/补全角色档案/);
+  button(p,'关于她').props.onClick();p=await h.settle();button(p,'补全角色档案').props.onClick();p=await h.settle();
+  const name=nodes(p).find(n=>n.type==='input'&&n.props.required);assert.equal(name.props.value,'旧角色');
+  name.props.onChange({target:{value:'小满'}});p=await h.settle();
+  await nodes(p).find(n=>n.type==='form').props.onSubmit({preventDefault(){}});p=await h.settle();
+  assert.equal(submitted.mode,'complete-legacy');assert.equal(submitted.name,'小满');
+  assert.match(text(p),/小满/);assert.match(text(p),/原来的出生寄语/);
+  assert.deepEqual(h.services,[]);
+});
+
+test('paused, not yet activated and unknown host states never claim the role is listening', async () => {
+  let state='paused';
+  const h=harness(u=>{
+    const data=ws(u);data.conversationState=state;data.activationAvailable=state==='needs-activation';
+    data.character.focus='stale focus';return ok(data);
+  });
+  await h.setup();let panel=await h.settle();
+  assert.match(text(panel),/角色交流已暂停/);assert.doesNotMatch(text(panel),/stale focus|请从 DSH 侧栏/);
+  state='needs-activation';button(panel,'刷新').props.onClick();panel=await h.settle();
+  assert.ok(button(panel,'启用角色交流'));assert.doesNotMatch(text(panel),/stale focus|请从 DSH 侧栏/);
+  state=undefined;button(panel,'刷新').props.onClick();panel=await h.settle();
+  assert.match(text(panel),/无法确认角色交流状态/);assert.doesNotMatch(text(panel),/stale focus|请从 DSH 侧栏/);
+  assert.deepEqual(h.services,[]); // none of these states may probe other sessions
+});
+
+test('refresh failure removes identity and state, and retry shows the latest real projection', async () => {
+  let fail=false,focus='first thought';
+  const h=harness(u=>{if(fail)return {status:500,ok:false,text:async()=>'{"ok":false}'};
+    const data=ws(u);data.character.focus=focus;return ok(data);});
+  await h.setup();let p=await h.settle();assert.match(text(p),/first thought/);
+  fail=true;button(p,'刷新').props.onClick();p=await h.settle();
+  assert.match(text(p),/暂时无法读取角色资料/);assert.doesNotMatch(text(p),/Test character|first thought|侧栏/);
+  fail=false;focus='second thought';button(p,'刷新').props.onClick();p=await h.settle();
+  assert.match(text(p),/second thought/);assert.doesNotMatch(text(p),/first thought/);
+});
+
+test('the fallback and current navigation are localized in English too', async()=>{
+  const h=harness(u=>ok(ws(u)),{locale:'en'});await h.setup();const p=await h.settle();
+  assert.equal(h.sidebarLabel,'Character space');
+  assert.equal(button(p,'Now').props['aria-current'],'page');
+  assert.ok(button(p,'About'));assert.ok(button(p,'Manage'));
+  assert.match(text(p),/sidebar/i);assert.doesNotMatch(text(p),/wb[A-Z]|approved|private-id-001/);
+});
+
 test('unavailable is not an empty diary or a made-up identity and management remains reachable',async()=>{
   const h=harness(()=>({status:503,ok:false,text:async()=>JSON.stringify({ok:false,error:'character-workspace-unavailable'})}));await h.setup();let t=await h.settle();
   assert.match(text(t),/角色资料尚未连接/);assert.doesNotMatch(text(t),/Moss|今天很安静/);
+  button(t,'管理').props.onClick();t=await h.settle();assert.deepEqual(h.services,[]);
   button(t,'记忆管理').props.onClick();t=await h.settle();assert.ok(nodes(t).some(n=>typeof n.type==='function'&&n.props.area==='manage'));
+  button(t,'管理').props.onClick();t=await h.settle();
   button(t,'高级诊断').props.onClick();t=await h.settle();assert.ok(nodes(t).some(n=>typeof n.type==='function'&&n.props.area==='advanced'));
 });
+test('even the legacy memory manager does not read unrelated chat history until explicitly requested',async()=>{
+  let reads=0;
+  const sessionService={async refresh(){reads++;},list:{getSnapshot:()=>({ids:[],byId:{}})}};
+  const h=harness(u=>u.pathname.endsWith('/workspace')?ok(ws(u)):
+    {status:503,ok:false,text:async()=>'{"ok":false}'},{allowBirth:true,sessionService});
+  await h.setup();let p=await h.settle();
+  button(p,'管理').props.onClick();p=await h.settle();button(p,'记忆管理').props.onClick();p=await h.settle();
+  h.mount(nodes(p).find(n=>typeof n.type==='function'&&n.props.area==='manage'));p=await h.settle();
+  assert.deepEqual(h.services,[]);assert.equal(reads,0);
+  assert.match(text(p),/其他项目/);
+  button(p,'读取本机今日会话').props.onClick();p=await h.settle();
+  assert.deepEqual(h.services,['sessions']);assert.equal(reads,1);assert.match(text(p),/今天还没有可显示的交互/);
+  button(p,'收起会话原文').props.onClick();p=await h.settle();
+  assert.doesNotMatch(text(p),/今天还没有可显示的交互/);assert.equal(reads,1);
+});
+
 test('refresh refetches host-visible projection and discards prior content after withdrawal',async()=>{
   let active=true;const h=harness(u=>{const data=ws(u);if(!active){data.diary=null;data.archive.days=[];data.archive.nextBefore=null;data.experiences=[];data.growth=[];}return ok(data);});
-  await h.setup();let t=await h.settle();assert.match(text(t),/accepted 2026/);active=false;
+  await h.setup();let t=await h.settle();button(t,'日记').props.onClick();t=await h.settle();assert.match(text(t),/accepted 2026/);active=false;
   button(t,'刷新').props.onClick();t=await h.settle();assert.doesNotMatch(text(t),/accepted 2026|Earlier conversation/);assert.match(text(t),/还没有可阅读的日记/);
 });
 test('a diary source drills down only when a fresh visible shared experience still exists',async()=>{
@@ -80,7 +209,7 @@ test('a diary source drills down only when a fresh visible shared experience sti
     if(revoked) data.experiences=[];
     return ok(data);
   });
-  await h.setup();let t=await h.settle();
+  await h.setup();let t=await h.settle();button(t,'日记').props.onClick();t=await h.settle();
   assert.equal(nodes(t).filter(n=>n.type==='button'&&text(n)==='Receipt only').length,0);
   button(t,'Linked source').props.onClick();t=await h.settle();
   assert.equal(nodes(t).filter(n=>n.props['data-selected-source']==='true').length,1);
@@ -91,9 +220,10 @@ test('a diary source drills down only when a fresh visible shared experience sti
 });
 test('reports real read failures differently from empty history, never presents another day as the selected day',async()=>{
   const h=harness(u=>{const data=ws(u);if(u.searchParams.get('day'))data.diary.day=allDays[0];return ok(data);});
-  await h.setup();let t=await h.settle();
+  await h.setup();let t=await h.settle();button(t,'日记').props.onClick();t=await h.settle();
   button(t,allDays[1]).props.onClick();t=await h.settle();
   assert.match(text(t),/暂时无法读取角色资料/);assert.doesNotMatch(text(t),/accepted 2026/);
+  button(t,'返回角色空间').props.onClick();t=await h.settle();assert.equal(button(t,'此刻').props['aria-current'],'page');
 });
 
 test('a real S3 projection links an ordinary diary source without promoting it to the curated list', async t => {
@@ -114,9 +244,12 @@ test('a real S3 projection links an ordinary diary source without promoting it t
   const h=harness(u=>ok(u.searchParams.get('day')===earlier ? older : latest));
   await h.setup(); let panel=await h.settle();
   assert.match(text(panel),/小满/u);
+  assert.doesNotMatch(text(panel),/Blue wind chime|Other workspace note/);
+  button(panel,'日记').props.onClick();panel=await h.settle();
   assert.match(text(panel),/Blue wind chime/);
   assert.doesNotMatch(text(panel),/Other workspace note/);
   assert.ok(!nodes(panel).some(n=>n.type==='button' && text(n)==='Speculative note'));
+  button(panel,'关于她').props.onClick();panel=await h.settle();
   button(panel,'共同经历').props.onClick(); panel=await h.settle();
   assert.doesNotMatch(text(panel),/Blue wind chime/,'the tab alone does not promote routine entries');
   button(panel,'日记').props.onClick(); panel=await h.settle();
@@ -146,6 +279,7 @@ test('an archived diary can return directly to the latest fresh projection', asy
   const h = harness(u => ok(ws(u, latest)));
   await h.setup();
   let panel = await h.settle();
+  button(panel,'日记').props.onClick();panel=await h.settle();
   assert.match(text(panel), /initial 2026-12-20/);
   button(panel, '更早的日期').props.onClick();
   panel = await h.settle();
@@ -163,7 +297,7 @@ test('an archived diary can return directly to the latest fresh projection', asy
   assert.doesNotMatch(text(panel), /initial 2026-12-05|返回最新日记/);
 });
 
-test('first use presents a role creation form and navigates to the saved character profile',async()=>{
+test('first use hides the empty tabs and opens Now after creation without silently changing settings',async()=>{
   let saved=null;
   const response=(body,status=200)=>({status,ok:status<400,text:async()=>JSON.stringify(body)});
   const h=harness((u,opts)=>{
@@ -177,7 +311,7 @@ test('first use presents a role creation form and navigates to the saved charact
     const data=ws(u);data.character={name:saved.name,bornAt:'2026-12-10T00:00:00Z',firstWords:'你好，愿我们慢慢认识彼此。',relationship:'朋友'};return ok(data);
   },{allowBirth:true});
   await h.setup();let panel=await h.settle();
-  assert.match(text(panel),/一个新的开始/);
+  assert.match(text(panel),/一个新的开始/);assert.equal(nodes(panel).filter(n=>n.type==='nav').length,0);
   button(panel,'开始创造').props.onClick();panel=await h.settle();
   const input=nodes(panel).find(n=>n.type==='input'&&n.props.required===true);
   assert.ok(input);input.props.onChange({target:{value:'小满'}});
@@ -186,5 +320,30 @@ test('first use presents a role creation form and navigates to the saved charact
   panel=await h.settle();const form=nodes(panel).find(n=>n.type==='form');
   await form.props.onSubmit({preventDefault(){}});panel=await h.settle();
   assert.equal(saved.name,'小满');assert.equal(saved.preset,'warm');assert.match(text(panel),/小满/);
-  assert.match(text(panel),/出生寄语/);assert.match(text(panel),/现在可以返回聊天/);
+  assert.equal(button(panel,'此刻').props['aria-current'],'page');
+  assert.match(text(panel),/出生寄语/);assert.match(text(panel),/你好，愿我们慢慢认识彼此。/u);
+  assert.equal(h.reqs.filter(p=>p.includes('/settings')).length,0);
+});
+
+test('returning to a pending area cannot resurrect the previous projection with the same coordinates',async()=>{
+  let old=true, finishArchive, finishNow;
+  const h=harness(u=>{
+    if(old) {
+      const data=ws(u);data.character.focus='old sensitive-looking synthetic interest';
+      return ok(data);
+    }
+    return new Promise(resolve=>{
+      if(u.searchParams.get('limit')==='1') finishNow=()=>resolve(ok(ws(u,'freshened')));
+      else finishArchive=()=>resolve(ok(ws(u,'old sibling')));
+    });
+  });
+  await h.setup();
+  let t=await h.settle();assert.match(text(t),/old sensitive-looking synthetic interest/);
+  old=false;
+  button(t,'日记').props.onClick();t=await h.settle();assert.equal(typeof finishArchive,'function');
+  button(t,'此刻').props.onClick();t=await h.settle();assert.equal(typeof finishNow,'function');
+  assert.doesNotMatch(text(t),/old sensitive-looking synthetic interest/);
+  finishArchive();t=await h.settle();assert.doesNotMatch(text(t),/old sibling|old sensitive-looking synthetic interest/);
+  finishNow();t=await h.settle();assert.equal(button(t,'此刻').props['aria-current'],'page');
+  assert.doesNotMatch(text(t),/old sensitive-looking synthetic interest/);
 });

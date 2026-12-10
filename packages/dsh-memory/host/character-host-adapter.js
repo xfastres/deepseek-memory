@@ -985,7 +985,11 @@ export function createCharacterHostAdapter({
       if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
       const legacySetupAvailable=requireExplicitBirth&&identity.born_name==='AI Brain'&&identity.first_words==='Hello.'&&
         !value.legacyProfileRecorded&&value.character.name==='AI Brain';
-      return {...value,activationAvailable:activationRequired&&!runtimeActive,legacySetupAvailable,character:{bornAt:identity.born_at,
+      const activationAvailable=activationRequired&&!runtimeActive;
+      // Read the existing capture gate. Visiting the space must never activate
+      // the role, change a setting, or expose a session ID or a model route.
+      const conversationState=activationAvailable?'needs-activation':captureEnabled()?'active':'paused';
+      return {...value,activationAvailable,conversationState,legacySetupAvailable,character:{bornAt:identity.born_at,
         firstWords:identity.first_words,relationship:identity.initial_context.relationship_note,
         look:identity.initial_context.look_desc,background:identity.initial_context.background_note,
         voiceGuides:identity.constitution.voice_guides,...value.character}};
