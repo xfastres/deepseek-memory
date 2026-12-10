@@ -67,6 +67,10 @@ export function roleExperienceChecks(boot) {
     // The RC.5 Web host exits 130 after the probe explicitly requests SIGINT.
     isolatedHostCompleted:(boot.exit===0 || boot.exit===130) && !boot.timedOut &&
       boot.traceSummary.guardUnavailable===0 && !!event('role-experience-done'),
+    ownerCreatedAndActivated: event('role-experience-owner-setup')?.freshSetup===true &&
+      event('role-experience-owner-setup')?.named===true &&
+      event('role-experience-owner-setup')?.activationRequired===true &&
+      event('role-experience-owner-setup')?.activated===true,
     firstCompletedInteractiveTurn:first?.completed===true && first?.verifiedUserOnly===true,
     namedSameDayDiaryWithSource:typeof diary?.day==='string' && diary.named===true && diary.sameDay===true &&
       diary.containsDetail===true && diary.linkableSource===true,
@@ -122,6 +126,16 @@ async function run(ctx, adapter, timeZone, record) {
     const turn = await waitTurn(webSession,prompt);
     return { ...turn, id:sessionId, session:webSession };
   };
+  const setup=await adapter.readWorkbench();
+  const created=await adapter.createRole({name:story.name,preset:'curious',relationship:'friend',locale:'zh-CN'});
+  const inactive=await adapter.readWorkbench();
+  const activation=await adapter.createRole({mode:'activate'});
+  const active=await adapter.readWorkbench();
+  const birth={freshSetup:setup.setup?.required===true,named:created.name===story.name&&active.character?.name===story.name,
+    activationRequired:inactive.activationAvailable===true,
+    activated:activation.activated===true&&active.activationAvailable===false};
+  record('role-experience-owner-setup',birth);
+  if(!Object.values(birth).every(Boolean))return;
   const first=await send('m24-experience-first',story.first);
   record('role-experience-first-turn',{ completed:first.completed,verifiedUserOnly:first.verifiedUserOnly });
   if (!first.completed || !first.verifiedUserOnly || !first.completedAt) return;

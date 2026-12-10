@@ -4,11 +4,11 @@
 
 它把用户确认过的事实写进本机 Git 账本，并在后续对话里按需注入，而不是把整段聊天压成摘要。正式记忆必须能指回会话证据（`session_id` + `event_seq`），变更可追溯、可撤回、可纠正。提取、检索或存储失败时，主对话必须还能用。
 
-> **AI Brain V1：隔离候选，未发布。** 本页后述的是既有 dsh-memory 插件，不代表 V1 已接入真实 DSH。V1 的单一 S3 角色内核可用纯合成数据试跑，不需要账号、API Key 或模型。
+> **AI Brain 产品重构：main 开发中，尚未正式发布。** Bundle 增加角色创建入口；新用户创建唯一角色，主动启用后才开始角色交流。已有角色保留原 ID 和历史记录。现有记忆/隐私设置仍生效。真实安装验收与未完事项见[施工状态](docs/status/PRODUCT-REBUILD.md)。
 >
 > 在 Linux / Node 24 的测试副本运行：`node packages/character-core/bin/character-cli.mjs "$(mktemp -d)"`。用 `/state`、`/recall <关键词>` 查看角色，用 `/quit` 退出；聊天回复为固定测试夹具。真实低风险任务的授权、定时执行、回执与日记，请按[合成调度示例](docs/status/AI-BRAIN-S3-LINUX-SCHEDULER.md)，只用新建的临时目录。
 >
-> [当前交付裁决与证据](docs/status/AI-BRAIN-V1-RELEASE-AUDIT.md) · [核心功能验收表](docs/status/AI-BRAIN-V1-DELIVERY-GATES.md)。实装 DSH 和最终出站未过关前，不启用生产 V1。
+> [历史 V1 交付裁决](docs/status/AI-BRAIN-V1-RELEASE-AUDIT.md) · [历史核心功能验收表](docs/status/AI-BRAIN-V1-DELIVERY-GATES.md)。本轮未授权额外模型调用或自主任务。
 
 ## 它做什么
 
@@ -88,7 +88,10 @@ flowchart LR
 
 2. 把 `@local/dsh-memory` 加进该 Profile 的 `dsh.profile.bundles` 列表。
 3. 在 Profile 目录执行安装（使 link 生效），然后重启 DSH。
-4. 侧边栏应出现「记忆」。面板里「测试 Host 连接」应返回 200；也可以让模型调用 `dsh_memory_ping`。
+4. 侧边栏应出现「记忆」。首次打开角色页，点「开始创造」，填写名称和可选设定，再点击「让角色诞生」。
+5. 在角色档案页确认记忆与隐私提示，点「启用角色交流」，返回聊天。日记、共同经历和成长记录都在同一角色工作台。已有角色无需重新创建。
+
+升级前如果曾手动插入 `dsh-character-host`，请移除重复插入（不要删除角色数据），改用 Bundle 内同一 id；如需自定义配置，覆盖已有 id 而不是插入第二个。当前尚未复验原生 Windows Desktop 的标准安装路径。
 
 `packages/dsh-memory/cordis.patch.yml` 会把 Host 半边插入 composition，无需改 DSH 根配置（根 `cordis.yml` 在启动时会被写成空数组）。
 

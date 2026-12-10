@@ -1,0 +1,32 @@
+name: AI Brain installed DSH Web acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ai-brain-real-host.yml'
+      - 'scripts/ai-brain-m2-1-host-acceptance.mjs'
+      - 'scripts/lib/ai-brain-role-experience.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.16.0'
+      - name: Install pinned public DSH CLI
+        run: npm install --prefix "$RUNNER_TEMP/ai-brain-dsh" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.5
+      - name: Run installed Web host in loopback-only network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_path="$(command -v node)"
+          git_path="$(command -v git)"
+          host_path="$RUNNER_TEMP/ai-brain-dsh/node_modules/@deepseek-ai/dsh"
+          sudo unshare --net bash -c 'ip link set lo up; exec setpriv --reuid "$1" --regid "$2" --clear-groups "$3" "$4" "$5" "$6" --experience' _ "$(id -u)" "$(id -g)" "$node_path" "$PWD/scripts/ai-brain-m2-1-host-acceptance.mjs" "$host_path" "$git_path"

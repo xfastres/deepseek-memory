@@ -12,6 +12,7 @@ const inspect = (...messages) => ({
   namedExperience:inspectRoleRequest(JSON.stringify({messages})),
 });
 const events = [
+  {kind:'role-experience-owner-setup',freshSetup:true,named:true,activationRequired:true,activated:true},
   {kind:'role-experience-first-turn', completed:true, verifiedUserOnly:true},
   {kind:'role-experience-diary', day:'2026-12-10', named:true, sameDay:true, containsDetail:true, linkableSource:true},
   {kind:'role-experience-fresh-turn', completed:true, distinctSession:true, verifiedUserOnly:true,

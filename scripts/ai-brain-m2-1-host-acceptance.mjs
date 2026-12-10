@@ -283,8 +283,8 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
         '        workspaceEnabled: true',
         '        timeZone: Asia/Shanghai',
         '        defaultWorkspaceId: ws-' + wsHash,
-        '        characterOptions:',
-        '          bornName: ' + JSON.stringify(story.name),
+        '        requireExplicitBirth: true',
+        '        activationRequired: true',
       ] : profile === 'web' ? [
         '    - id: m2-1-uninjected-probe',
         '      name: ' + JSON.stringify(pathToFileURL(uninjectedProbePath).href),
