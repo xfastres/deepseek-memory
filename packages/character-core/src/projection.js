@@ -422,6 +422,14 @@ export function validateAgainstHistory(draft, lookup, projected) {
     requireThat(sensitivity.indexOf(draft.sensitivity) >= sensitivity.indexOf(effective?.sensitivity ?? source.sensitivity), 'sensitivity downgrade');
   }
   if(type==='conversation_exchange')requireThat(lookup.get(p.episode_id)?.type==='episode','invalid exchange episode');
+  if (type === 'continuity_note') {
+    requireThat(lookup.get(p.episode_id)?.type === 'episode' && draft.sensitivity === 'local_only', 'invalid continuity source');
+    if (p.supersedes) {
+      const prior = lookup.get(p.supersedes);
+      requireThat(prior?.type === 'continuity_note' && prior.payload.kind === p.kind &&
+        prior.workspace_id === draft.workspace_id && projected?.active.has(prior.event_id), 'invalid continuity predecessor');
+    }
+  }
   if (type === 'appraisal') {
     const source = lookup.get(p.episode_id);
     requireThat(source?.type === 'episode' && (!(p.trait_evidences?.length) || source.payload.significance_tier >= 3), 'invalid appraisal episode');

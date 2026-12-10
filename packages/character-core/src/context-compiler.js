@@ -145,15 +145,41 @@ export function compileContext(projection, query = '', options = {}) {
   }
   const exchanges=new Map((projection.usable??[]).filter(row=>row.type==='conversation_exchange'&&
     projection.active.has(row.event_id)&&canSee(row,projection.view)).map(row=>[row.payload.episode_id,row]));
+  // Native model notes are local-only, evidence-linked interpretations. They
+  // are selected from the current authoritative projection, not a separate
+  // transcript cache. No time horizon or continuation keyword is required.
+  const notes = routeView === 'local' && workspaceId !== null ? (projection.usable ?? []).filter(row =>
+    row.type === 'continuity_note' && row.workspace_id === workspaceId && projection.active.has(row.event_id) &&
+    canSee(row, projection.view)) : [];
+  const supersededNotes = new Set(notes.map(row => row.payload.supersedes).filter(Boolean));
+  const availableNotes = notes.filter(row => !supersededNotes.has(row.event_id)).sort((a,b) => b.seq-a.seq);
+  const orderedNotes = [], chosen = new Set();
+  // Keep distinct cognition categories and topics under the existing budget.
+  // This is only budget selection; the note content comes from the model.
+  for (const kind of ['open_question','decision','referent','topic','user_state','shared_experience']) {
+    const row = availableNotes.find(item => item.payload.kind === kind);
+    if (row) { orderedNotes.push(row); chosen.add(row.event_id); }
+  }
+  const topics = new Set(orderedNotes.map(row => row.payload.topic.normalize('NFKC').toLowerCase()));
+  for (const row of availableNotes) {
+    const topic = row.payload.topic.normalize('NFKC').toLowerCase();
+    if (!chosen.has(row.event_id) && !topics.has(topic)) { orderedNotes.push(row); topics.add(topic); }
+    if (orderedNotes.length >= 8) break;
+  }
+  for (const [index,row] of orderedNotes.entries()) {
+    const p = row.payload;
+    add('note',1,'continuity-'+index,describe('Model interpretation ['+p.kind+', '+p.attribution+', '+p.status+']',
+      p.topic + ': ' + p.summary,120),[row.event_id,p.episode_id]);
+  }
   for (const [index, item] of recent.entries()) {
-    add('note', 1, 'recent-' + index, describe('Recent conversation candidate '+(index+1)+' [recorded, ' +
+    add('note', orderedNotes.length ? 2 : 1, 'recent-' + index, describe('Recent conversation candidate '+(index+1)+' [recorded, ' +
       item.occurred_at.slice(0, 10) + ']', item.payload.summary, 120), [item.event_id]);
     const exchange=exchanges.get(item.event_id);
-    if(exchange)add('note',1,'reply-'+index,describe('Prior reply to candidate '+(index+1)+' [quoted, not verified fact]',
+    if(exchange)add('note',orderedNotes.length ? 2 : 1,'reply-'+index,describe('Prior reply to candidate '+(index+1)+' [quoted, not verified fact]',
       exchange.payload.assistant_excerpt,100),[item.event_id,exchange.event_id]);
   }
   for (const [index, item] of recalled.entries()) {
-    add('note', 1, 'recall-' + index, describe(`Related experience [${epistemicTag(item.source_kind)}]`, item.summary, 120), [item.id]);
+    add('note', orderedNotes.length ? 2 : 1, 'recall-' + index, describe(`Related experience [${epistemicTag(item.source_kind)}]`, item.summary, 120), [item.id]);
   }
   const openLoop = state.openLoops.find(loop => Date.parse(loop.expires_at) > Date.parse(projection.view.now));
   if (openLoop) {

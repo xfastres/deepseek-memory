@@ -462,15 +462,18 @@ export class CharacterCore {
   }
 
   #hostCandidate(candidate, task) {
-    const validated = validateCandidate(candidate, task.turn);
-    requireThat(['appraisal', 'interest_event', 'relation_note', 'opinion_event'].includes(validated.type),
-      'unsupported host evaluation candidate');
+    const hostContinuity = task.extractorVersion === nativeResultVersion;
+    const validated = validateCandidate(candidate, task.turn, { hostContinuity });
+    requireThat(['appraisal', 'interest_event', 'relation_note', 'opinion_event'].includes(validated.type) ||
+      hostContinuity && validated.type === 'continuity_note', 'unsupported host evaluation candidate');
+    requireThat(validated.type !== 'continuity_note' || validated.payload.episode_id === task.anchorEventId,
+      'continuity note must reference its host episode');
     requireThat(validated.type !== 'appraisal' || validated.payload.episode_id === task.anchorEventId,
       'appraisal must reference its host episode');
     requireThat(validated.type !== 'relation_note' || validated.payload.op === 'note_update',
       'host evaluator cannot change relationship controls');
     validated.derived_from = [...new Set([...validated.derived_from, task.anchorEventId])];
-    return validateCandidate(validated, task.turn);
+    return validateCandidate(validated, task.turn, { hostContinuity });
   }
 
   // Trusted in-process host intake for an ALREADY obtained structured model result.

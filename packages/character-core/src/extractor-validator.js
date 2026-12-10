@@ -106,6 +106,9 @@ const payloadChecks = {
       interpretation: text(240), facts_observed: list(text(160)), milestone: text(120), self_narrative: text(200),
       inside_joke: text(120), open_loops: list(openLoop, 4) }),
   conversation_exchange: shape({episode_id:identifier,user_excerpt:text(160),assistant_excerpt:text(160)}),
+  continuity_note: shape({ episode_id: identifier, kind: oneOf('topic', 'decision', 'open_question', 'referent', 'user_state', 'shared_experience'),
+    topic: text(64), summary: text(160), attribution: oneOf('user', 'assistant', 'both'),
+    status: oneOf('active', 'resolved') }, { supersedes: identifier }),
   appraisal: shape({ episode_id: identifier, emotions: list(emotion, 3) },
     { trait_evidences: list(traitEvidence, 6), reactivated_by: identifier }),
   correction_episode: shape({ target_event_id: identifier, what_was_wrong: text(160), corrected_understanding: text(240) },
@@ -141,13 +144,15 @@ const sourceKinds = ['user_stated', 'observed', 'inferred', 'subjective', 'user_
 const humanProof = new Set(['episode', 'correction_episode', 'opinion_event', 'interaction_preference', ...control]);
 const assistantProof = (evidence, seq) => evidence.some(ref => ref.speaker === 'assistant' && ref.event_seq === seq);
 
-export function validateCandidate(input, turn, { owner = false, authorizeGlobalExperience = false } = {}) {
+export function validateCandidate(input, turn, { owner = false, authorizeGlobalExperience = false, hostContinuity = false } = {}) {
   const candidate = structuredClone(input);
   own(candidate, { type: type => Object.hasOwn(payloadChecks, type), payload: plain,
     source_kind: oneOf(...sourceKinds), evidence: list(plain), depends_on: ids, derived_from: ids,
     resolves: ids, facts: list(memoryId, 32) });
   const { type, payload, evidence, source_kind } = candidate;
   requireThat(owner || !control.has(type), 'untrusted control event');
+  requireThat(type !== 'continuity_note' || hostContinuity && !owner && turn.scope === 'workspace' &&
+    turn.sensitivity === 'normal' && source_kind === 'inferred', 'continuity note requires trusted host model intake');
   requireThat(turn.scope !== 'global' || publicFields.has(type) || owner && authorizeGlobalExperience,
     'global field requires explicit owner authorization');
   requireThat(evidence.length > 0, 'missing evidence');
@@ -163,7 +168,7 @@ export function validateCandidate(input, turn, { owner = false, authorizeGlobalE
   payloadChecks[type](payload);
   const nonProse = new Set(['episode_id', 'target_event_id', 'source_event_id', 'key_episode_ids',
     'consumed_event_ids', 'evidence_ids', 'dossier_hash', 'rollback_of', 'l1_memory_id',
-    'reactivated_by', 'resolved_root_ids']);
+    'reactivated_by', 'resolved_root_ids', 'supersedes']);
   const prose = (value, key) => {
     if (nonProse.has(key)) return;
     if (Array.isArray(value)) value.forEach(item => prose(item));
@@ -181,6 +186,15 @@ export function validateCandidate(input, turn, { owner = false, authorizeGlobalE
     requireThat(source_kind==='observed'&&turn.scope==='workspace'&&turn.sensitivity!=='normal'&&
       human.some(ref=>ref.quote===payload.user_excerpt)&&evidence.some(ref=>ref.speaker==='assistant'&&ref.quote===payload.assistant_excerpt),
       'unverified or nonlocal conversation exchange');
+  }
+  if (type === 'continuity_note') {
+    const assistant = evidence.some(ref => ref.speaker === 'assistant');
+    requireThat((payload.attribution === 'user' ? human.length > 0 : payload.attribution === 'assistant' ? assistant : human.length > 0 && assistant) &&
+      (!['decision', 'user_state'].includes(payload.kind) || payload.attribution === 'user' && human.length > 0) &&
+      (payload.status !== 'resolved' || payload.kind === 'open_question' && !!payload.supersedes), 'unsupported continuity attribution or status');
+    // A model summary is always an interpretation, not a new confirmed fact.
+    requireThat(candidate.facts.length === 0 && candidate.depends_on.length === 0 && candidate.resolves.length === 0 &&
+      candidate.derived_from.every(id => id === payload.episode_id), 'untrusted continuity dependency');
   }
   if (type === 'appraisal') {
     requireThat(payload.trait_evidences?.every(item => assistantProof(evidence, item.self_quote_seq)) ?? true,
@@ -222,14 +236,15 @@ export function makeDraft(candidate, turn, key, recordedAt, appraiser) {
   const { type, payload } = candidate;
   const nested = [
     ...(payload.open_loops ?? []).map(loop => loop.source_event_id), ...(payload.key_episode_ids ?? []),
-    ...(['appraisal', 'correction_episode','conversation_exchange'].includes(type) ? [payload.episode_id ?? payload.target_event_id] : []),
+    ...(['appraisal', 'correction_episode','conversation_exchange','continuity_note'].includes(type) ? [payload.episode_id ?? payload.target_event_id] : []),
+    ...(type === 'continuity_note' && payload.supersedes ? [payload.supersedes] : []),
     ...(payload.reactivated_by ? [payload.reactivated_by] : []),
     ...(payload.consumed_event_ids ?? []),
   ];
   const fields = candidate.type === 'amendment' ? candidate.derived_from : [...candidate.derived_from, ...nested];
   return { ...candidate, idempotency_key: key, occurred_at: turn.occurred_at, recorded_at: recordedAt,
-    scope: turn.scope, workspace_id: turn.workspace_id, sensitivity: turn.sensitivity,
-    taint: turn.sensitivity === 'normal' ? 'none' : turn.sensitivity, domain: turn.domain, appraiser_meta: appraiser,
+    scope: turn.scope, workspace_id: turn.workspace_id, sensitivity: type === 'continuity_note' ? 'local_only' : turn.sensitivity,
+    taint: type === 'continuity_note' ? 'local_only' : turn.sensitivity === 'normal' ? 'none' : turn.sensitivity, domain: turn.domain, appraiser_meta: appraiser,
     derived_from: [...new Set(fields)], facts: [...new Set([...candidate.facts, ...(payload.l1_memory_id ? [payload.l1_memory_id] : [])])] };
 }
 

@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { repository, turn, episode, candidate, control, at } from '../fixtures/synthetic.js';
+
+const meta = { provider: 'synthetic-native-result', model: 'offline-contract-test',
+  prompt_version: 'continuity@1', calibration_version: null };
+const owner = (core, input, n) => core.appendOwnerEvent(input,
+  { ...episode(input, input.messages[0].text), source_kind: 'user_stated' }, 'dsh-turn-' + n + '-1-continuity');
+const note = (input, id, kind, topic, summary, extra = {}) => candidate(input, 'continuity_note',
+  { episode_id: id, kind, topic, summary, attribution: 'user', status: 'active', ...extra }, { source_kind: 'inferred' });
+const local = { workspaceId: 'A', routeView: 'local', now: at(240) };
+const remote = { ...local, routeView: 'remote' };
+
+test('native semantic notes survive cross-session and long time gaps without keywords; privacy and withdrawal remain authoritative', async t => {
+  const { core } = await repository(t);
+  const first = turn('We agreed on the blue layout.', { time: at(1), session: 'native-first' });
+  const a = await owner(core, first, 1);
+  const one = await core.ingestHostModelEvaluation(first, a, [
+    note(first, a, 'decision', 'Layout', 'Use blue layout')
+  ], meta);
+  const second = turn('Should we test the map next?', { time: at(2), session: 'native-second', assistant: 'I suggest testing it next.' });
+  const b = await owner(core, second, 2);
+  const two = await core.ingestHostModelEvaluation(second, b, [
+    note(second, b, 'open_question', 'Map', 'Whether to test the map next', { attribution: 'both' })
+  ], meta);
+  const context = await core.compile('New unrelated greeting', local);
+  assert.match(context.xml, /Use blue layout/u);
+  assert.match(context.xml, /Whether to test the map next/u);
+  assert.ok(context.compiled_event_ids.includes(one.event_ids[0]));
+  assert.ok(context.compiled_event_ids.includes(two.event_ids[0]));
+  assert.doesNotMatch((await core.compile('', remote)).xml, /Model interpretation|Whether to test the map next/u);
+  assert.doesNotMatch((await core.compile('', { ...local, workspaceId: 'B' })).xml, /Use blue layout|Whether to test/u);
+  const third = turn('We finished the map test.', { time: at(3), session: 'native-third' });
+  const d = await owner(core, third, 3);
+  const resolved = await core.ingestHostModelEvaluation(third, d, [
+    note(third, d, 'open_question', 'Map', 'Map test finished', { status: 'resolved', supersedes: two.event_ids[0] })
+  ], meta);
+  const updated = await core.compile('', local);
+  assert.match(updated.xml, /Map test finished/u);
+  assert.doesNotMatch(updated.xml, /Whether to test the map next/u);
+  assert.ok(updated.compiled_event_ids.includes(resolved.event_ids[0]));
+  await control(core, 'withdraw-map', b, 'retract', null, { time: at(4) });
+  const after = await core.compile('', local);
+  assert.doesNotMatch(after.xml, /Whether to test the map next|Map test finished/u);
+  assert.match(after.xml, /Use blue layout/u);
+});
+
+test('continuity intake refuses model claims without matching speaker evidence, invented predecessors and direct owner promotion', async t => {
+  const { core } = await repository(t);
+  const input = turn('I shared a synthetic design.', { time: at(1), session: 'native-validation' });
+  const id = await owner(core, input, 1);
+  await assert.rejects(core.ingestHostModelEvaluation(input, id, [
+    note(input, id, 'user_state', 'Mood', 'User is upset', { attribution: 'assistant' })
+  ], meta), /unsupported continuity attribution/u);
+  await assert.rejects(core.ingestHostModelEvaluation(input, id, [
+    note(input, id, 'open_question', 'Map', 'Finished', { status: 'resolved' })
+  ], meta), /unsupported continuity attribution/u);
+  await assert.rejects(core.appendOwnerEvent(input, note(input, id, 'topic', 'Map', 'Shared topic'), 'direct-note'),
+    /continuity note requires trusted host model intake/u);
+});
