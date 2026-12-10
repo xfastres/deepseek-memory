@@ -98,5 +98,5 @@
 ### 真实浏览器点击验收与窄屏调整
 
 - [ff47741 实装 Chromium](https://github.com/xfastres/deepseek-memory/actions/runs/48589694255) 在官方 DSH 0.2.2-rc.5 Web Profile 内完成真实侧栏点击、创建、启用、Tab/Enter 打开日记、360px 无横向溢出、查看档案、保存暂停及再打开日记；保存了 5 张合成角色的真实截图。未调用模型。Ubuntu 26.04 runner 的依赖安装缺字体，浏览器 job 改为 Ubuntu 24.04 后通过，不影响其他宿主测试。
-- 实际 360px 截图发现日记日期控件和空态之间因双栏最小高度导致不必要的间隔；窄屏取消网格行拉伸，追加实际像素间距断言。修复版待新 Chromium 回归结果，桌面不受影响。
+- 实际 360px 截图发现日记日期控件和空态之间因双栏最小高度导致不必要的间隔；窄屏取消网格行拉伸，追加实际像素间距断言。首轮响应式修复未过布局断言，后续将窄屏切为自然块级流。[8db9a27 Chromium 复验](https://github.com/xfastres/deepseek-memory/actions/runs/48591264160) 通过：360px 面板 scrollWidth 仍为 360px，日期控件到空日记标题约 47px，并通过创建、启用、键盘日记、档案及暂停恢复路径。桌面不受窄屏样式影响；[同提交已安装 Web 主链](https://github.com/xfastres/deepseek-memory/actions/runs/48591264073) 也通过。
 - 安装／撤销代码 [416504a 双平台回归](https://github.com/xfastres/deepseek-memory/actions/runs/48587511861) 的 Linux 和 Windows 均已通过，不等于 Windows 原生 Desktop。另修复压力下 Windows 组合测试的冷 Git 依赖和测试时限，本地 DSH 476/476；生产权限、请求超时、保存读回不变。
