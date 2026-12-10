@@ -78,6 +78,10 @@ test('continuity revisions cannot branch from a superseded note or resolve an al
   ], meta), /continuity predecessor already superseded/u);
   // A rejected batch must never gain a journal entry.
   assert.doesNotMatch((await core.compile('', local)).xml, /Map question is open/u);
+  const repaired = await core.ingestHostModelEvaluation(third, c, [
+    note(third, c, 'topic', 'Map results', 'Reviewed the results')
+  ], meta);
+  assert.equal(repaired.status, 'done');
   const fourth = turn('We discussed the same result.', { time: at(4), session: 'revision-fourth' });
   const d = await owner(core, fourth, 4);
   await assert.rejects(core.ingestHostModelEvaluation(fourth, d, [

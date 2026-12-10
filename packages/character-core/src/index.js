@@ -203,7 +203,7 @@ export class CharacterCore {
     });
   }
 
-  async #append(cache, lock, turn, candidates, keys, appraiser) {
+  async #append(cache, lock, turn, candidates, keys, appraiser, beforeAppend = null) {
     requireThat(turn.occurred_at >= cache.root.born_at, 'turn predates character birth');
     const previous = heads(cache);
     const rows = [], staged = new Map(), ids = [];
@@ -239,6 +239,7 @@ export class CharacterCore {
       staged.set(row.event_id, row);
       ids.push(row.event_id);
     }
+    if (beforeAppend) await beforeAppend();
     await this.#store.append(cache, lock, rows);
     if (rows.length && Math.floor(previous.journal_seq / this.#store.snapshotEvery) !==
         Math.floor(cache.events.length / this.#store.snapshotEvery)) {
@@ -521,13 +522,17 @@ export class CharacterCore {
       // Persist the digest before appending. A crash between journal and cursor
       // cannot permit a different candidate batch to reuse the same turn key.
       // No new transcript copy or model response is written to this cursor.
-      if (!prior) {
-        cursor.turns[key] = { ...terminal, status: 'native_prepared' };
-        await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
-      }
-      signal?.throwIfAborted();
       const event_ids = await this.#append(cache, lock, turn, candidates,
-        candidates.map((_, index) => key + ':' + index), appraiser);
+        candidates.map((_, index) => key + ':' + index), appraiser, async () => {
+          signal?.throwIfAborted();
+          // Only reserve a digest AFTER every candidate has passed historical
+          // validation. Rejected candidates must not poison retries for a turn.
+          if (!prior) {
+            cursor.turns[key] = { ...terminal, status: 'native_prepared' };
+            await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
+          }
+          signal?.throwIfAborted();
+        });
       cursor.turns[key] = { ...terminal, status: 'done', event_ids };
       await this.#store.writeSidecar('extraction-cursor.json', cursor, lock);
       return { key, status: 'done', event_ids };
