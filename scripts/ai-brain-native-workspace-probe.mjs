@@ -8,7 +8,7 @@ import { basename, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { probeChecks } from './lib/ai-brain-native-workspace-observer.mjs';
+import { probeChecks, readinessReasons } from './lib/ai-brain-native-workspace-observer.mjs';
 import { parseWebReadyLine, smokeEnvironment } from './lib/dsh-profile-smoke.mjs';
 import { assertLoopbackNamespace, resolveLinuxHost } from './lib/linux-host-launch.mjs';
 
@@ -35,7 +35,8 @@ function readReceipt(root,mode) {
   if (result.ok===false) {
     const phase=probeChecks[mode].includes(result.phase)?result.phase:'startup';
     const kind=result.kind==='assertion'?'assertion':'runtime';
-    throw new Error('observer '+mode+' '+phase+' '+kind);
+    const diagnostic=readinessReasons.includes(result.diagnostic)?' '+result.diagnostic:'';
+    throw new Error('observer '+mode+' '+phase+' '+kind+diagnostic);
   }
   const checked=validateProbeReceipt(result,mode);
   if (!checked) throw new Error('invalid observer receipt');
@@ -126,7 +127,7 @@ if (import.meta.main) {
   try { await run(); }
   catch (error) {
     // Unknown native failures can contain a URL, filesystem path or id.
-    const controlled=/^(?:observer (?:available|missing) [a-z-]+ (?:assertion|runtime)|usage: node scripts\/ai-brain-native-workspace-probe\.mjs <absolute installed DSH dir> <absolute git>|invalid observer receipt|Web readiness not loopback|installed Web process exited before receipt|unexpected model step attempted|installed Web readiness or optional DI receipt deadline|isolated host shutdown deadline)$/u;
+    const controlled=/^(?:observer (?:available|missing) [a-z-]+ (?:assertion|runtime)(?: [a-z-]+)?|usage: node scripts\/ai-brain-native-workspace-probe\.mjs <absolute installed DSH dir> <absolute git>|invalid observer receipt|Web readiness not loopback|installed Web process exited before receipt|unexpected model step attempted|installed Web readiness or optional DI receipt deadline|isolated host shutdown deadline)$/u;
     process.stderr.write('Native workspace probe failed: '+(controlled.test(error?.message)?error.message:'environment or startup')+'\n');
     process.exitCode=1;
   }

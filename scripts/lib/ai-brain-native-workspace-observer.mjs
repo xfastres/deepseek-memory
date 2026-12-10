@@ -17,6 +17,8 @@ export const probeChecks = Object.freeze({
   missing: Object.freeze(['optional-di-absent','legacy-unbound-unchanged','bound-registry-unavailable']),
 });
 
+export const readinessReasons=Object.freeze(['registry-absent','controller-absent','sessions-absent','registry-list-not-ready','ctx-get-error']);
+
 async function eventually(find, timeout=12_000) {
   const end=performance.now()+timeout;
   while (performance.now()<end) {
@@ -30,16 +32,25 @@ async function eventually(find, timeout=12_000) {
 async function probeAvailable(ctx, root, check) {
   let native;
   await check('optional-di-ready',async()=>{
-    native=await eventually(()=>{
-      const registry=ctx.get('workspaceRegistry');
-      const controller=ctx.get('sessionController');
-      const sessions=ctx.get('sessions');
-      try {
-        if (registry && Array.isArray(registry.list()) && typeof controller?.create==='function' &&
-            typeof sessions?.get==='function') return {registry,controller};
-      } catch { /* optional service may still be opening its domain */ }
-      return null;
-    });
+    let reason;
+    try {
+      native=await eventually(()=>{
+        let registry,controller,sessions;
+        try {
+          registry=ctx.get('workspaceRegistry');
+          controller=ctx.get('sessionController');
+          sessions=ctx.get('sessions');
+        } catch { reason='ctx-get-error'; return null; }
+        if (!registry) { reason='registry-absent'; return null; }
+        if (typeof controller?.create!=='function') { reason='controller-absent'; return null; }
+        if (typeof sessions?.get!=='function') { reason='sessions-absent'; return null; }
+        try {
+          if (Array.isArray(registry.list())) return {registry,controller};
+        } catch { /* the published domain may still be opening */ }
+        reason='registry-list-not-ready';
+        return null;
+      });
+    } catch { throw Object.assign(new Error('native readiness timeout'),{probeReason:reason}); }
     assert.equal(ctx.get('workspaceRegistry'),native.registry,'one DI lifetime must return a stable registry');
     writeFileSync(join(root,'native-root-ready'),'',{flag:'wx'});
   });
@@ -169,7 +180,8 @@ export function applyNativeProbe(ctx, mode) {
       receipt({mode,ok:true,checks});
     } catch (error) {
       // Do not log assertion messages (they may contain native IDs/paths).
-      receipt({mode,ok:false,phase,kind:error?.code==='ERR_ASSERTION'?'assertion':'runtime'});
+      const diagnostic=readinessReasons.includes(error?.probeReason)?error.probeReason:undefined;
+      receipt({mode,ok:false,phase,kind:error?.code==='ERR_ASSERTION'?'assertion':'runtime',...(diagnostic?{diagnostic}:{})});
     }
   })();
 }
