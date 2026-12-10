@@ -105,6 +105,7 @@ const payloadChecks = {
     { significance_basis: oneOf('user_marked', 'life_event', 'milestone', 'repeated_recall'),
       interpretation: text(240), facts_observed: list(text(160)), milestone: text(120), self_narrative: text(200),
       inside_joke: text(120), open_loops: list(openLoop, 4) }),
+  conversation_exchange: shape({episode_id:identifier,user_excerpt:text(160),assistant_excerpt:text(160)}),
   appraisal: shape({ episode_id: identifier, emotions: list(emotion, 3) },
     { trait_evidences: list(traitEvidence, 6), reactivated_by: identifier }),
   correction_episode: shape({ target_event_id: identifier, what_was_wrong: text(160), corrected_understanding: text(240) },
@@ -133,7 +134,7 @@ const payloadChecks = {
     typeof value === 'string' && /^[a-f\d]{64}$/.test(value) }, { rollback_of: identifier }),
 };
 
-const control = new Set(['rename_character', 'amendment', 'trait_consolidation', 'model_switch', 'correction_episode']);
+const control = new Set(['rename_character', 'amendment', 'trait_consolidation', 'model_switch', 'correction_episode','conversation_exchange']);
 const publicFields = new Set(['rename_character', 'trait_consolidation', 'model_switch', 'amendment',
   'interaction_preference']);
 const sourceKinds = ['user_stated', 'observed', 'inferred', 'subjective', 'user_corrected'];
@@ -176,6 +177,11 @@ export function validateCandidate(input, turn, { owner = false, authorizeGlobalE
     requireThat(!payload.facts_observed?.length || payload.facts_observed.every(fact =>
       human.some(ref => ref.quote.includes(fact))), 'unverified observed fact');
   }
+  if(type==='conversation_exchange') {
+    requireThat(source_kind==='observed'&&turn.scope==='workspace'&&turn.sensitivity!=='normal'&&
+      human.some(ref=>ref.quote===payload.user_excerpt)&&evidence.some(ref=>ref.speaker==='assistant'&&ref.quote===payload.assistant_excerpt),
+      'unverified or nonlocal conversation exchange');
+  }
   if (type === 'appraisal') {
     requireThat(payload.trait_evidences?.every(item => assistantProof(evidence, item.self_quote_seq)) ?? true,
       'unverified assistant evidence');
@@ -216,7 +222,7 @@ export function makeDraft(candidate, turn, key, recordedAt, appraiser) {
   const { type, payload } = candidate;
   const nested = [
     ...(payload.open_loops ?? []).map(loop => loop.source_event_id), ...(payload.key_episode_ids ?? []),
-    ...(['appraisal', 'correction_episode'].includes(type) ? [payload.episode_id ?? payload.target_event_id] : []),
+    ...(['appraisal', 'correction_episode','conversation_exchange'].includes(type) ? [payload.episode_id ?? payload.target_event_id] : []),
     ...(payload.reactivated_by ? [payload.reactivated_by] : []),
     ...(payload.consumed_event_ids ?? []),
   ];

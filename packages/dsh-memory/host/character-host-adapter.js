@@ -31,6 +31,7 @@ import {
 } from './message-provenance.js';
 import { plainMessageText } from './session-evidence.js';
 import { roleBirthOptions } from './role-birth.js';
+import { recentAssistantQuote, explicitAssistantAffect } from './role-conversation.js';
 
 export const CHARACTER_CONTEXT_NAME = 'dsh-character-context';
 const DEFAULT_DIARY_TOKEN_BUDGET = 140;
@@ -460,6 +461,30 @@ export function createCharacterHostAdapter({
     );
 
     if (evaluationQueued) scheduleEvaluation(openedCore);
+    // Reuse verified L0 assistant messages, not a model fixture or a separate
+    // transcript store. The reply excerpt is local-only by default; the
+    // narrow affect record contains only the explicit first-person phrase.
+    let derivativesDone=true;
+    const reply=recentAssistantQuote(built.turn);
+    if(reply&&captureEnabled()&&built.turn.sensitivity!=='private'){
+      try{
+        await openedCore.appendOwnerEvent({...built.turn,sensitivity:'local_only'},{
+          type:'conversation_exchange',payload:{episode_id:eventId,user_excerpt:evidence[0].quote,assistant_excerpt:reply.evidence.quote},
+          source_kind:'observed',evidence:[...evidence,reply.evidence],depends_on:[eventId],derived_from:[],resolves:[],facts:[],
+        },idempotencyKey+'-exchange');
+      }catch{derivativesDone=false;emit('character:exchange-write-error',{sessionId,turn:turnNumber});}
+      if(!evaluationProvider&&captureEnabled()){
+        const affect=explicitAssistantAffect(reply);
+        if(affect){
+          try{
+            await openedCore.appendOwnerEvent(built.turn,{
+              type:'appraisal',payload:{episode_id:eventId,emotions:[affect.emotion]},source_kind:'subjective',
+              evidence:[...evidence,affect.evidence],depends_on:[eventId],derived_from:[],resolves:[],facts:[],
+            },idempotencyKey+'-expressed-affect');
+          }catch{emit('character:expressed-affect-rejected',{sessionId,turn:turnNumber});}
+        }
+      }
+    }
 
     // Diary markers are local-only and never authorize autonomous activity.
     // Keep the durable episode outcome separate from diary write failures.
@@ -485,7 +510,7 @@ export function createCharacterHostAdapter({
     }
     // A queue persistence failure does not erase the base episode or its diary;
     // do not mark the turn as handled in memory, so a repeated event can retry.
-    if (sessionMeta && (!shouldEvaluate || evaluationQueued)) sessionMeta.recordedTurns.add(turnNumber);
+    if (sessionMeta && derivativesDone && (!shouldEvaluate || evaluationQueued)) sessionMeta.recordedTurns.add(turnNumber);
     emit('character:turn-recorded', {
       sessionId,
       turn: turnNumber,

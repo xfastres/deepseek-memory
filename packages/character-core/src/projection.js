@@ -421,6 +421,7 @@ export function validateAgainstHistory(draft, lookup, projected) {
       (source.scope === 'global' || source.scope === draft.scope && source.workspace_id === draft.workspace_id), 'invalid or cross-workspace dependency');
     requireThat(sensitivity.indexOf(draft.sensitivity) >= sensitivity.indexOf(effective?.sensitivity ?? source.sensitivity), 'sensitivity downgrade');
   }
+  if(type==='conversation_exchange')requireThat(lookup.get(p.episode_id)?.type==='episode','invalid exchange episode');
   if (type === 'appraisal') {
     const source = lookup.get(p.episode_id);
     requireThat(source?.type === 'episode' && (!(p.trait_evidences?.length) || source.payload.significance_tier >= 3), 'invalid appraisal episode');
