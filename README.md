@@ -93,7 +93,7 @@ flowchart LR
 
 升级前如果曾手动插入 `dsh-character-host`，请移除重复插入（不要删除角色数据），改用 Bundle 内同一 id；如需自定义配置，覆盖已有 id 而不是插入第二个。当前尚未复验原生 Windows Desktop 的标准安装路径。
 
-**撤销本次安装**：关闭 DSH，只撤销本次添加的依赖和 Bundle，保留其他配置。在 Profile 目录再次运行 `pnpm install` 后重启。若原本已安装旧版，改回原链接并恢复先前的启用状态；不要覆盖后来新增的其他配置。不要删除 `dsh-memory` 数据目录、角色或账本。源码链接的撤销不等于数据格式降级，跨版本迁移仍需单独验证。
+**撤销本次安装**：关闭 DSH，从 Profile 的 `dsh.profile.bundles` 只移除 `@local/dsh-memory`，保留其他配置。若依赖仍在 Profile 中，在该目录运行 `pnpm remove @local/dsh-memory` 后重启；若已手动删掉依赖条目，可改用 `pnpm install` 更新锁文件。官方 Profile 的 hoisted 链接器可能留下缓存链接；以重启后侧栏不再显示插件为准，不用手动删目录。若原本已安装旧版，改回原链接并恢复先前的启用状态。不要删 `dsh-memory` 数据目录、角色或账本；撤销源码链接不等于跨版本降级。见[标准 Web Profile 验收](docs/ops/dsh-memory-standard-profile-smoke.md)。
 
 要离线复核链接安装与撤销，在仓库根目录运行 `node --test scripts/ai-brain-profile-link.test.mjs`（需要 pnpm；Windows 可用 `AI_BRAIN_PNPM_CLI` 指定 pnpm 的绝对 JS 入口路径）。它只使用临时 Profile 和合成角色，不会修改现用 DSH。
 

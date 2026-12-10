@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/ai-brain-real-host.yml'
       - 'scripts/ai-brain-m2-1-host-acceptance.mjs'
+      - 'scripts/ai-brain-installed-profile.mjs'
       - 'scripts/lib/**'
       - 'scripts/ai-brain-profile-link.test.mjs'
       - 'scripts/check-dsh-profile.mjs'
@@ -28,7 +29,7 @@ jobs:
         run: npm install --prefix "$RUNNER_TEMP/ai-brain-pnpm" --ignore-scripts --no-audit --no-fund pnpm@11.25.0
       - name: Test source-linked profile installation and rollback (offline)
         shell: bash
-        run: AI_BRAIN_PNPM_CLI="$RUNNER_TEMP/ai-brain-pnpm/node_modules/pnpm/bin/pnpm.mjs" node --test scripts/ai-brain-profile-link.test.mjs
+        run: AI_BRAIN_PNPM_CLI="$RUNNER_TEMP/ai-brain-pnpm/node_modules/pnpm/bin/pnpm.mjs" node --test scripts/ai-brain-profile-link.test.mjs scripts/lib/dsh-profile-smoke.test.mjs
       - name: Install pinned public DSH CLI
         run: npm install --prefix "$RUNNER_TEMP/ai-brain-dsh" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.5
       - name: Run installed Web host in loopback-only network namespace
@@ -40,3 +41,12 @@ jobs:
           host_path="$RUNNER_TEMP/ai-brain-dsh/node_modules/@deepseek-ai/dsh"
           sudo unshare --net bash -c 'ip link set lo up; exec setpriv --reuid "$1" --regid "$2" --clear-groups "$3" "$4" "$5" "$6" --experience' _ "$(id -u)" "$(id -g)" "$node_path" "$PWD/scripts/ai-brain-m2-1-host-acceptance.mjs" "$host_path" "$git_path"
           sudo unshare --net bash -c 'ip link set lo up; exec setpriv --reuid "$1" --regid "$2" --clear-groups "$3" "$4" "$5" "$6" --reflection' _ "$(id -u)" "$(id -g)" "$node_path" "$PWD/scripts/ai-brain-m2-1-host-acceptance.mjs" "$host_path" "$git_path"
+      - name: Boot and roll back the normal source-linked Web profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_path="$(command -v node)"
+          git_path="$(command -v git)"
+          host_path="$RUNNER_TEMP/ai-brain-dsh/node_modules/@deepseek-ai/dsh"
+          pnpm_cli="$RUNNER_TEMP/ai-brain-pnpm/node_modules/pnpm/bin/pnpm.mjs"
+          sudo unshare --net bash -c 'ip link set lo up; exec setpriv --reuid "$1" --regid "$2" --clear-groups "$3" "$4" "$5" "$6" "$7"' _ "$(id -u)" "$(id -g)" "$node_path" "$PWD/scripts/ai-brain-installed-profile.mjs" "$host_path" "$pnpm_cli" "$git_path"
