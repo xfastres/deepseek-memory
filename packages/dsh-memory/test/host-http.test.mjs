@@ -232,6 +232,7 @@ test('date paging and withdrawal use the S3 data on the existing DSH route', asy
   await core.reconcileDailyDiary('A', { timeZone: zone, now: '2026-12-02T00:00:00.000Z', maxDays: 1 });
   const sourceId = await add(core, 'Shoreline map fixture', { time: '2026-12-02T15:59:00.000Z' }, {}, { source_kind: 'user_stated' });
   await add(core, 'New day atlas fixture', { time: '2026-12-02T16:01:00.000Z' }, {}, { source_kind: 'user_stated' });
+  await add(core, 'Third real diary fixture', { time: '2026-12-06T12:01:00.000Z' }, {}, { source_kind: 'user_stated' });
   await core.reconcileDailyDiary('A', { timeZone: zone, now: nowIso, maxDays: 30 });
   const registrations = new Map();
   const memoryEffects = [];
@@ -264,11 +265,15 @@ test('date paging and withdrawal use the S3 data on the existing DSH route', asy
     return JSON.parse(response.body).workspace;
   };
   try {
-    const first = await get('?limit=14');
+    const archiveDays = view => view.archive.days.map(row=>row.day);
+    const first = await get('?limit=1');
     assert.equal(first.character.name, 'Archive test');
-    assert.equal(first.archive.days.length, 14);
-    assert.ok(first.archive.nextBefore);
+    assert.deepEqual(archiveDays(first), ['2026-12-06']);
+    assert.equal(first.diary.day, '2026-12-06', 'quiet later days do not replace the latest real story');
+    assert.equal(first.archive.nextBefore, '2026-12-06');
     const older = await get('?before=' + first.archive.nextBefore + '&day=2026-12-02');
+    assert.deepEqual(archiveDays(older), ['2026-12-03','2026-12-02']);
+    assert.equal(older.archive.nextBefore,null);
     assert.match(older.diary.paragraphs.join(' '), /Shoreline map/);
     assert.doesNotMatch(JSON.stringify(older.diary), /New day atlas/);
     assert.deepEqual(older.diary.linkedExperiences.map(row => row.id), [sourceId],
@@ -284,8 +289,11 @@ test('date paging and withdrawal use the S3 data on the existing DSH route', asy
     });
     const corrected = await get('?day=2026-12-02');
     assert.doesNotMatch(JSON.stringify(corrected), /Shoreline map/);
-    assert.notEqual(corrected.diary.revision, older.diary.revision);
-    assert.deepEqual(corrected.diary.linkedExperiences, []);
+    assert.deepEqual(archiveDays(corrected), ['2026-12-06','2026-12-03']);
+    assert.equal(corrected.diary,null);
+    const quiet = await get('?day=2026-12-18');
+    assert.equal(quiet.diary,null);
+    assert.deepEqual(archiveDays(quiet), archiveDays(corrected));
     await writeSettings(dataDir, { enabled: false, inferencePolicy: 'local-only' });
     const paused = await get('?day=2026-12-03');
     assert.equal(paused.diary.revision, next.diary.revision, 'pausing automatic capture does not erase existing history');

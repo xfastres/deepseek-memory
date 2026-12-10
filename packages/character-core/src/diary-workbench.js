@@ -167,7 +167,51 @@ function episodeLine(row) {
   return prefix + asSentence(accountOf(row));
 }
 
-function renderDay(marker, rows, episodes, visibleTasks) {
+function visibleCompletedTasks(result, rows, workspaceId) {
+  const visibleIds = new Set(rows.map(row=>row.event_id));
+  const tasks = new Map();
+  for (const row of result.events) {
+    if (row.type!=='sandbox_activity'||row.workspace_id!==workspaceId) continue;
+    if (row.payload.op==='plan') {
+      tasks.set(row.event_id,{plan:row,origin:result.episodes.get(row.payload.source),valid:visibleIds.has(row.event_id)});
+    } else {
+      const task=tasks.get(row.payload.task_id);
+      if (!task) continue;
+      // A hidden transition invalidates the entire receipt, not just that transition.
+      task.valid &&= visibleIds.has(row.event_id);
+      if (row.payload.op==='receipt') task.receipt=row;
+    }
+  }
+  return [...tasks.values()].filter(t=>t.receipt&&t.valid&&t.origin?.workspace_id===workspaceId);
+}
+
+const utcDayNumber = stamp => Math.floor(Date.parse(stamp) / 86_400_000);
+function archiveEvidence(episodes, reflections, completedTasks) {
+  const buckets = new Map();
+  const add = ({occurred_at}) => {
+    const key=utcDayNumber(occurred_at), prior=buckets.get(key);
+    if (prior) prior.push(occurred_at);
+    else buckets.set(key,[occurred_at]);
+  };
+  for (const episode of episodes) add(episode);
+  for (const row of reflections) add(row);
+  for (const {receipt} of completedTasks) add(receipt);
+
+  return ({payload:{day,zone=utc}}) => {
+    const key=utcDayNumber(day);
+    if (zone===utc) return buckets.has(key);
+    // An Intl zone shifts a date by at most one UTC day. Check just these
+    // buckets so each source is considered for at most three distinct marker
+    // dates, even with mixed historical zones. Do not render each diary.
+    for (let offset=-1; offset<=1; offset++) {
+      const times=buckets.get(key+offset);
+      if (times?.some(stamp=>calendarDay(stamp,zone)===day)) return true;
+    }
+    return false;
+  };
+}
+
+function renderDay(marker, rows, episodes, completedTasks) {
   const {day,zone=utc} = marker.payload;
   const onDay = row => calendarDay(row.occurred_at,zone)===day;
   const backfilled = calendarDay(marker.recorded_at,zone)>day;
@@ -215,15 +259,13 @@ function renderDay(marker, rows, episodes, visibleTasks) {
       opinion:'当时我是这么想的：', relationship:'关于我们，我当时记下的是：'})[r.kind] + asSentence(value));
     reflectionCount++;
   }
-  for (const {plan,receipt,origin} of visibleTasks) {
-    if (!receipt || !onDay(receipt) || used.size>=9) continue;
+  for (const {plan,receipt,origin} of completedTasks) {
+    if (!onDay(receipt) || used.size>=9) continue;
     const topic=remember(receipt,plan.payload.topic,'receipt');
     remember(origin,titleOf(origin)); remember(plan,plan.payload.topic,'plan');
     paragraphs.push('本地阅读任务留下了完成回执；我读的是「'+topic+'」这份资料。');
   }
-  if (!paragraphs.length) paragraphs.push(backfilled ?
-    '补记这一天时，我没有找到可以回顾的记录。这一页就留白吧。' :
-    '这一天，我没有可供回顾的记录。');
+  if (!paragraphs.length) return null;
   const sources=[...used.values()];
   return {day,zone,recordedAt:marker.recorded_at,backfilled,paragraphs,sources,
     revision:hash({day,zone,sources,paragraphs})};
@@ -240,12 +282,20 @@ export function readWorkbenchProjection(result,{day,before,limit=18,timeZone:con
   const timeZone = saved.mixed ? configured ?? utc : saved.zone ?? (configured === undefined ? systemZone() : configured);
   const rows=result.usable.filter(row=>row.workspace_id===workspaceId);
   const markers = rows.filter(row=>row.type==='sandbox_diary').sort(newestDate);
-  const page=markers.filter(row=>!before || row.payload.day<before).slice(0,limit+1);
-  const hasMore=page.length>limit;
-  if(hasMore) page.pop();
-  const selected=day ? markers.find(row=>row.payload.day===day) : page[0];
   const episodes=[...result.episodes.values()].filter(row=>row.workspace_id===workspaceId).sort(newest);
   const recents=rows.filter(row=>reflection(row)).sort(newest);
+  const diaryReflections=markers.length ? recents.filter(row=>reflection(row)?.text) : [];
+  const completedTasks=markers.length ? visibleCompletedTasks(result,rows,workspaceId) : [];
+  const hasEvidence=markers.length ? archiveEvidence(episodes,diaryReflections,completedTasks) : () => false;
+  const page=[];
+  for (const marker of markers) {
+    if ((before && marker.payload.day>=before) || !hasEvidence(marker)) continue;
+    page.push(marker);
+    if (page.length>limit) break;
+  }
+  const hasMore=page.length>limit;
+  if (hasMore) page.pop();
+  const selected=day ? markers.find(row=>row.payload.day===day && hasEvidence(row)) : page[0];
   const state=result.state;
   const details=result.usable.find(row=>row.type==='role_setup_details')?.payload;
   const character={name:state.identity.display_name, intro:null,
@@ -267,22 +317,8 @@ export function readWorkbenchProjection(result,{day,before,limit=18,timeZone:con
     const r=reflection(row);return {id:row.event_id,day:calendarDay(row.occurred_at,timeZone),kind:r.kind,text:boundedText(r.text),
       sourceIds:references(row).filter(id=>episodeIds.has(id))};
   });
-  let diary=null;
-  if(selected){
-    const visibleIds=new Set(rows.map(r=>r.event_id));
-    const tasks=new Map();
-    for(const row of result.events){
-      if(row.type!=='sandbox_activity'||row.workspace_id!==workspaceId) continue;
-      if(row.payload.op==='plan') {
-        tasks.set(row.event_id,{plan:row,origin:result.episodes.get(row.payload.source),valid:visibleIds.has(row.event_id)});
-      } else {
-        const task=tasks.get(row.payload.task_id);
-        if(!task) continue;
-        task.valid &&= visibleIds.has(row.event_id);
-        if(row.payload.op==='receipt') task.receipt=row;
-      }
-    }
-    diary=renderDay(selected,recents,episodes,[...tasks.values()].filter(t=>t.valid&&t.origin));
+  const diary=selected ? renderDay(selected,diaryReflections,episodes,completedTasks) : null;
+  if (diary) {
     // Normal chat episodes may not belong in the curated timeline. Resolve
     // only the chosen diary's sources against the current visible episodes,
     // without adding speculative accounts, task rows, or another workspace.
