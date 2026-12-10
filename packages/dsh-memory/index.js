@@ -568,6 +568,20 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
     inferenceGuard,
     turnContextRegistry,
     getSettings: () => settings(),
+    registerRoleReflectionTool: definition => {
+      if (closed || definition?.name !== 'role_reflect') return null;
+      const tools = lookup('tools');
+      return typeof tools?.register === 'function' ? tools.register(definition) : null;
+    },
+    getReflectionPromptSources: signal => {
+      const bound = turnBySignal.get(signal), compiled = compiledBySignal.get(signal);
+      if (closed || !bound || !compiled || signal.aborted || bound.sessionId !== compiled.sessionId || bound.turn !== compiled.turn) return null;
+      const ui = getApp().service.createUiContext({ workspaceId: compiled.workspaceId });
+      const rows = getApp().service.engine.trustedList(ui).memories ?? [];
+      const ids = [...compiled.memoryIds];
+      if (!ids.every(id => rows.some(row => row.memory_id === id && row.sensitivity === 'normal' && promptSafe(row)))) return null;
+      return ids;
+    },
     registerCharacterWorkspace(reader, creator = null) {
       if (closed || typeof reader !== 'function' || characterWorkspaceReader !== null || (creator !== null && typeof creator !== 'function')) return null;
       const registration = options => reader(options);

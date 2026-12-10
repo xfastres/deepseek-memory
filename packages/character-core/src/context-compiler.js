@@ -177,7 +177,7 @@ export function compileContext(projection, query = '', options = {}) {
   }
   for (const [index,row] of orderedNotes.entries()) {
     const p = row.payload;
-    add('note',1,'continuity-'+index,describe('Model interpretation ['+p.kind+', '+p.attribution+', '+p.status+']',
+    add('note',1,'continuity-'+index,describe('Model interpretation ['+p.kind+', '+p.attribution+', '+p.status+']'+(projection.view.roleReflection===true ? ' ref='+row.event_id : ''),
       p.topic + ': ' + p.summary,120),[row.event_id,p.episode_id]);
   }
   for (const [index, item] of recent.entries()) {

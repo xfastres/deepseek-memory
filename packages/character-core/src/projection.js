@@ -419,7 +419,11 @@ export function validateAgainstHistory(draft, lookup, projected) {
     // can be promoted to experience or appraisal evidence. Owner controls may
     // still retract the marker itself through their separately validated target.
     requireThat(!['sandbox_diary','character_diary_calendar'].includes(source?.type), 'diary cannot be used as source evidence');
-    requireThat(!['role_setup_identity','role_setup_details','role_runtime_activation'].includes(source?.type), 'role setup cannot be used as conversation evidence');
+    // A role reflection can depend on the already-visible role identity as
+    // context, but its actual conversation evidence remains L0 quotations.
+    const identityContext = source?.type === 'role_setup_identity' &&
+      /^role-chat-reflection-(?:local|cloud)@1$/u.test(draft.appraiser_meta?.prompt_version ?? '');
+    requireThat(identityContext || !['role_setup_identity','role_setup_details','role_runtime_activation'].includes(source?.type), 'role setup cannot be used as conversation evidence');
     const effective = projected?.lineage.get(id);
     requireThat(source && source.type !== 'amendment' && source.occurred_at <= draft.occurred_at &&
       (source.scope === 'global' || source.scope === draft.scope && source.workspace_id === draft.workspace_id), 'invalid or cross-workspace dependency');

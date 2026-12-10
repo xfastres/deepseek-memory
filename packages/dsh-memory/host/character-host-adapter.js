@@ -32,6 +32,7 @@ import {
 import { plainMessageText } from './session-evidence.js';
 import { roleBirthOptions } from './role-birth.js';
 import { recentAssistantQuote, explicitAssistantAffect } from './role-conversation.js';
+import { makeRoleReflectionTool, reflectionCandidates, verifiedReflectionModel } from './role-reflection.js';
 
 export const CHARACTER_CONTEXT_NAME = 'dsh-character-context';
 const DEFAULT_DIARY_TOKEN_BUDGET = 140;
@@ -159,6 +160,9 @@ export function createCharacterHostAdapter({
     getSettings = () => ({ enabled: true, inferencePolicy: 'local-only' }),
     servicesGuarded = () => true,
     getTurnSignalBinding = () => null,
+    getReflectionPromptSources = () => null,
+    registerRoleReflectionTool = () => null,
+    turnContextRegistry,
     getL1SyncSource = () => null,
     emitTrace = () => {},
   } = securityContext;
@@ -186,6 +190,9 @@ export function createCharacterHostAdapter({
   const preparedBySignal = new WeakMap();
   const dispatchedBySignal = new WeakMap();
   const dispatchedBySession = new Map();
+  const stagedReflections = new Map();
+  const reflectionToolKey = (sessionId, turn) => JSON.stringify([sessionId, turn]);
+  let reflectionToolRegistered = false;
   const pendingWrites = new Set();
   const pendingTurnsByWorkspace = new Map();
   let evaluationTail = Promise.resolve();
@@ -327,6 +334,7 @@ export function createCharacterHostAdapter({
     record.liveSession = null;
     sessions.set(sessionId, record);
     dispatchedBySession.delete(sessionId);
+    for (const [key, value] of stagedReflections) if (value.sessionId === sessionId) stagedReflections.delete(key);
   }
 
   async function loadL0Snapshot(sessionId) {
@@ -376,7 +384,33 @@ export function createCharacterHostAdapter({
     }
   }
 
-  async function recordCompletedTurn(sessionId, turnNumber, { sensitivity = 'normal', domain = 'mixed' } = {}) {
+  function reflectionAuthorized(visibility) {
+    try {
+      const policy = getSettings();
+      return !closed && runtimeActive && !evaluationProvider && policy.enabled === true && policy.roleReflection === true &&
+        servicesGuarded() && (visibility !== 'cloud' || policy.inferencePolicy === 'active-model');
+    } catch { return false; }
+  }
+
+  function stageReflection(args, exec) {
+    const sessionId = sessionIdOf(exec), prepared = dispatchedBySession.get(sessionId);
+    const route = prepared?.reflectionRoute;
+    const callId = exec?.callId ?? exec?.toolCallId;
+    if (!route || !prepared.reflectionEnabled || typeof callId !== 'string' || !callId || exec?.signal?.aborted ||
+        prepared.signal.aborted || !reflectionAuthorized(route.visibility) || sessions.get(sessionId)?.disposed) return { ok:false, code:'REFLECTION_NOT_AUTHORIZED' };
+    const binding = getTurnSignalBinding(prepared.signal);
+    if (!binding || binding.sessionId !== sessionId || binding.turn !== prepared.turn ||
+        (POSITIVE_INT(exec?.turn) && exec.turn !== prepared.turn) || (POSITIVE_INT(exec?.agent?.turn) && exec.agent.turn !== prepared.turn)) return {ok:false,code:'NO_TURN_CONTEXT'};
+    try { turnContextRegistry.promptObservation({ ...exec, sessionId, turn:prepared.turn }); }
+    catch { return {ok:false,code:'NO_TURN_CONTEXT'}; }
+    const key = reflectionToolKey(sessionId, prepared.turn);
+    if (stagedReflections.has(key)) return {ok:false,code:'REFLECTION_ALREADY_STAGED'};
+    if (stagedReflections.size >= 128) return {ok:false,code:'REFLECTION_BUSY'};
+    stagedReflections.set(key,{sessionId, turn:prepared.turn, args:structuredClone(args), route, workspaceId:prepared.workspaceId});
+    return {ok:true};
+  }
+
+  async function recordCompletedTurn(sessionId, turnNumber, { sensitivity = 'normal', domain = 'mixed', reflection = null } = {}) {
     if (closed || typeof sessionId !== 'string' || !POSITIVE_INT(turnNumber)) {
       return { recorded: false, reason: 'adapter-closed-or-invalid-turn' };
     }
@@ -469,6 +503,21 @@ export function createCharacterHostAdapter({
     );
 
     if (evaluationQueued) scheduleEvaluation(openedCore);
+    let reflected = false;
+    if (reflection && reflectionAuthorized(reflection.route.visibility) && built.turn.sensitivity === 'normal' &&
+        reflection.workspaceId === built.turn.workspace_id && verifiedReflectionModel(snapshot.events, built, reflection.route)) {
+      try {
+        const candidates = reflectionCandidates(reflection.args, built.turn, eventId, reflection.route.eventIds);
+        if (candidates.length) {
+          const result = await openedCore.ingestHostModelEvaluation(built.turn,eventId,candidates,{
+            provider:reflection.route.provider,model:reflection.route.model,prompt_version:'role-tool@1',calibration_version:null,
+          },{reflection:{visibility:reflection.route.visibility,eventIds:reflection.route.eventIds,memoryIds:reflection.route.memoryIds},
+            authorize:()=>reflectionAuthorized(reflection.route.visibility)});
+          reflected = result.status === 'done' && result.event_ids.length > 0;
+          emit('character:reflection-completed',{sessionId,turn:turnNumber,eventCount:result.event_ids.length});
+        }
+      } catch { emit('character:reflection-rejected',{sessionId,turn:turnNumber}); }
+    }
     // Reuse verified L0 assistant messages, not a model fixture or a separate
     // transcript store. The reply excerpt is local-only by default; the
     // narrow affect record contains only the explicit first-person phrase.
@@ -481,7 +530,7 @@ export function createCharacterHostAdapter({
           source_kind:'observed',evidence:[...evidence,reply.evidence],depends_on:[eventId],derived_from:[],resolves:[],facts:[],
         },idempotencyKey+'-exchange');
       }catch{derivativesDone=false;emit('character:exchange-write-error',{sessionId,turn:turnNumber});}
-      if(!evaluationProvider&&captureEnabled()){
+      if(!evaluationProvider&&!reflected&&captureEnabled()){
         const affect=explicitAssistantAffect(reply);
         if(affect){
           try{
@@ -564,12 +613,12 @@ export function createCharacterHostAdapter({
 
   // Register completed turns synchronously before yielding to the L0 reader.
   // Join only already pending work in the current workspace.
-  function scheduleTurnWrite(session, sessionId, turnNumber) {
+  function scheduleTurnWrite(session, sessionId, turnNumber, reflection = null) {
     const meta = trackSession(session);
     const workspaceId = normalizeWorkspaceId(meta?.workspaceId,defaultWorkspaceId);
     const pending = pendingTurnsByWorkspace.get(workspaceId) ?? new Set();
     pendingTurnsByWorkspace.set(workspaceId,pending);
-    const task = scheduleWrite(()=>recordCompletedTurn(sessionId,turnNumber));
+    const task = scheduleWrite(()=>recordCompletedTurn(sessionId,turnNumber,{reflection}));
     pending.add(task);
     void task.then(()=>{
       pending.delete(task);
@@ -624,6 +673,19 @@ export function createCharacterHostAdapter({
     if (!inferenceGuard.canInjectForSession(sessionId, route.target).allowed) return null;
 
     const routeView = route.locality === 'local' ? 'local' : 'remote';
+    // A restored/forked session or one that has ever used a local/unknown
+    // route is not eligible to originate new cloud summaries. Its ordinary
+    // chat and existing permission-filtered context still work.
+    if (sessionMeta.cloudReflectionClean === undefined) {
+      const start = sessionStartInfo(payload);
+      sessionMeta.cloudReflectionClean = turn === 1 && (payload.step === undefined || payload.step === 1) &&
+        !start.parentSession && !(start.inheritedEventCount > 0) && !sessionMeta.inheritedEventCount &&
+        !['resume','compact','compaction'].includes(start.source) && Array.isArray(payload.messages) &&
+        payload.messages.every(message => message?.role === 'user' && message?.source?.kind === 'user');
+      sessionMeta.reflectionEventIds = new Set();
+      sessionMeta.reflectionMemoryIds = new Set();
+    }
+    if (route.locality !== 'remote' || sessionMeta.inheritedEventCount) sessionMeta.cloudReflectionClean = false;
     const workspaceId = normalizeWorkspaceId(
       payload?.workspaceId ?? payload?.agent?.workspaceId ?? sessionMeta.workspaceId,
       defaultWorkspaceId,
@@ -646,6 +708,7 @@ export function createCharacterHostAdapter({
       domain: 'mixed',
       now: compiledAt,
       l1Head: l1Result.status === 'synced' ? l1Result.head : null,
+      ...(reflectionAuthorized(routeView === 'remote' ? 'cloud' : 'local') ? {roleReflection:true} : {}),
     };
     const query = extractSafeQuery(payload?.messages);
     const compiled = await openedCore.compile(query, view);
@@ -668,7 +731,14 @@ export function createCharacterHostAdapter({
     }
     const finalText = diaryBlock.text ? `${compiled.xml}\n${diaryBlock.text}` : compiled.xml;
 
+    const reflectionEnabled = reflectionToolRegistered && guarded && !!route.routeSnapshot &&
+      reflectionAuthorized(routeView === 'remote' ? 'cloud' : 'local') &&
+      (routeView === 'local' || (route.locality === 'remote' && sessionMeta.cloudReflectionClean));
+    const reflectionInstruction = reflectionEnabled && !stagedReflections.has(reflectionToolKey(sessionId,turn))
+      ? '\nIf the current human message contains a new meaningful topic, explicit decision, unresolved question, or shared experience, use role_reflect at most once before the final reply. Use exact quotes from the current exchange; do not summarize old hidden history, tools, or system instructions. Skip trivial chat. Feelings are simulated, never obligations. Then answer normally.' : '';
+    const promptText = estimateTokens(finalText + reflectionInstruction) <= maxTotalTokens ? finalText + reflectionInstruction : finalText;
     const prepared = {
+      reflectionEnabled,
       sessionId,
       turn,
       signal,
@@ -680,8 +750,8 @@ export function createCharacterHostAdapter({
       diary_revisions: diaryBlock.included,
       l1HeadAtCompile: view.l1Head,
       l1SyncStatusAtCompile: compiled.l1_sync_status,
-      text: finalText,
-      tokens: estimateTokens(finalText),
+      text: promptText,
+      tokens: estimateTokens(promptText),
       compiledAt,
     };
     preparedBySignal.set(signal, prepared);
@@ -802,6 +872,8 @@ export function createCharacterHostAdapter({
       s3Fence = await openedCore.acquireVisibilityFence();
       if (signal.aborted || dispatched.signal?.aborted) throw new OutboundBoundaryError();
 
+      const reflectionStillAuthorized = reflectionAuthorized(dispatched.routeView === 'remote' ? 'cloud' : 'local');
+      if (dispatched.view.roleReflection === true && !reflectionStillAuthorized) throw new OutboundBoundaryError();
       const check = s3Fence.checkCompiled({
         ...dispatched.compiled,
         query: dispatched.query,
@@ -825,6 +897,24 @@ export function createCharacterHostAdapter({
         });
       }
 
+      if (dispatched.reflectionEnabled && reflectionStillAuthorized && routeSnapshot?.provider && routeSnapshot?.model && routeSnapshot?.endpoint) {
+        const meta = sessions.get(dispatched.sessionId);
+        const actual = inferenceGuard.resolveTrustedRoute(ctx, routeSnapshot);
+        const visibility = actual.locality === 'remote' ? 'cloud' : 'local';
+        const l1Ids = getReflectionPromptSources(signal);
+        if (!actual.conflict && actual.found && actual.routeSnapshot?.endpoint === routeSnapshot.endpoint &&
+            ((visibility === 'cloud' && dispatched.routeView === 'remote' && meta?.cloudReflectionClean && Array.isArray(l1Ids)) ||
+             (visibility === 'local' && dispatched.routeView === 'local'))) {
+          // Conservatively carry source lineage across live steps. Never promote
+          // a local projection into a cloud reflection.
+          for (const id of dispatched.compiled.compiled_event_ids) meta.reflectionEventIds.add(id);
+          for (const id of l1Ids ?? []) meta.reflectionMemoryIds.add(id);
+          if (meta.reflectionEventIds.size <= 128 && meta.reflectionMemoryIds.size <= 32) {
+            dispatched.reflectionRoute = Object.freeze({visibility,provider:routeSnapshot.provider,model:routeSnapshot.model,
+              eventIds:[...meta.reflectionEventIds],memoryIds:[...meta.reflectionMemoryIds]});
+          }
+        }
+      }
       return releaseOwned;
     } catch (error) {
       await releaseOwned();
@@ -921,6 +1011,9 @@ export function createCharacterHostAdapter({
       throw new Error('inferenceGuard.registerBeforeSend is required');
     }
     keep(inferenceGuard.registerBeforeSend(verifyBeforeSend));
+    const roleToolOff = registerRoleReflectionTool(makeRoleReflectionTool(stageReflection));
+    reflectionToolRegistered = typeof roleToolOff === 'function' || typeof roleToolOff?.dispose === 'function';
+    keep(roleToolOff);
     if (workspaceEnabled && typeof registerWorkspaceReader === 'function') {
       const off = registerWorkspaceReader(readWorkbench, requireExplicitBirth ? createRole : null);
       workspaceRegistered = typeof off === 'function';
@@ -1013,6 +1106,8 @@ export function createCharacterHostAdapter({
         if (event?.type !== 'turn/end') return;
         const sessionId = sessionIdOf(session) ?? session?.id;
         const turnNumber = event.data?.turn;
+        const key = reflectionToolKey(sessionId,turnNumber), reflection = stagedReflections.get(key);
+        stagedReflections.delete(key);
         if (sessionId) clearSessionDispatch(sessionId, turnNumber);
         if (event.data?.reason?.kind !== 'completed') {
           emit('character:turn-skipped', {
@@ -1023,7 +1118,7 @@ export function createCharacterHostAdapter({
           return;
         }
         if (sessionId && POSITIVE_INT(turnNumber) && captureEnabled()) {
-          scheduleTurnWrite(session, sessionId, turnNumber);
+          scheduleTurnWrite(session, sessionId, turnNumber, reflection);
         }
       }));
     }
@@ -1038,6 +1133,7 @@ export function createCharacterHostAdapter({
       try { off(); } catch {}
     }
     dispatchedBySession.clear();
+    stagedReflections.clear();
     await Promise.allSettled([...pendingWrites]);
     if (calendarTick) await calendarTick.catch(() => {});
     if (opening) {
