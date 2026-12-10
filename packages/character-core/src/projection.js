@@ -428,6 +428,9 @@ export function validateAgainstHistory(draft, lookup, projected) {
       const prior = lookup.get(p.supersedes);
       requireThat(prior?.type === 'continuity_note' && prior.payload.kind === p.kind &&
         prior.workspace_id === draft.workspace_id && projected?.active.has(prior.event_id), 'invalid continuity predecessor');
+      requireThat(!projected.usable.some(row => row.type === 'continuity_note' && row.payload.supersedes === prior.event_id),
+        'continuity predecessor already superseded');
+      requireThat(p.status !== 'resolved' || prior.payload.status === 'active', 'continuity question already resolved');
     }
   }
   if (type === 'appraisal') {

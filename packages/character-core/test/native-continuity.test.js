@@ -58,3 +58,29 @@ test('continuity intake refuses model claims without matching speaker evidence, 
   await assert.rejects(core.appendOwnerEvent(input, note(input, id, 'topic', 'Map', 'Shared topic'), 'direct-note'),
     /continuity note requires trusted host model intake/u);
 });
+
+test('continuity revisions cannot branch from a superseded note or resolve an already resolved question', async t => {
+  const { core } = await repository(t);
+  const first = turn('Should we test the map?', { time: at(1), session: 'revision-first' });
+  const a = await owner(core, first, 1);
+  const one = await core.ingestHostModelEvaluation(first, a, [
+    note(first, a, 'open_question', 'Map', 'Whether to test the map')
+  ], meta);
+  const second = turn('The map test is finished.', { time: at(2), session: 'revision-second' });
+  const b = await owner(core, second, 2);
+  const two = await core.ingestHostModelEvaluation(second, b, [
+    note(second, b, 'open_question', 'Map', 'Map test finished', {status:'resolved', supersedes:one.event_ids[0]})
+  ], meta);
+  const third = turn('We reviewed the results.', { time: at(3), session: 'revision-third' });
+  const c = await owner(core, third, 3);
+  await assert.rejects(core.ingestHostModelEvaluation(third, c, [
+    note(third, c, 'open_question', 'Map', 'Map question is open', {supersedes:one.event_ids[0]})
+  ], meta), /continuity predecessor already superseded/u);
+  // A rejected batch must never gain a journal entry.
+  assert.doesNotMatch((await core.compile('', local)).xml, /Map question is open/u);
+  const fourth = turn('We discussed the same result.', { time: at(4), session: 'revision-fourth' });
+  const d = await owner(core, fourth, 4);
+  await assert.rejects(core.ingestHostModelEvaluation(fourth, d, [
+    note(fourth, d, 'open_question', 'Map', 'Map question resolved again', {status:'resolved', supersedes:two.event_ids[0]})
+  ], meta), /continuity question already resolved/u);
+});
