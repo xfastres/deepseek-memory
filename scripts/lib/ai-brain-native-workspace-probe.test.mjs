@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { probeOverlay, validateProbeReceipt } from '../ai-brain-native-workspace-probe.mjs';
-import { applyNativeProbe, probeChecks } from './ai-brain-native-workspace-observer.mjs';
+import { applyNativeProbe, probeChecks, mountProbeRegistry } from './ai-brain-native-workspace-observer.mjs';
 
 test('the test-only Web overlay isolates just workspaceRegistry for the missing-service observer', () => {
   const available='file:///native-probe-available.mjs', missing='file:///native-probe-missing.mjs';
@@ -35,4 +35,33 @@ for(const mode of ['available','missing']){
 test('the observer refuses mounting outside the owned loopback fixture',()=>{
   const ctx={get(){ assert.fail('no real host may be queried');},on(){assert.fail('no hooks on a real host');}};
   assert.throws(()=>applyNativeProbe(ctx,'available'),/refusing native workspace probe outside an isolated fixture/u);
+});
+
+test('a public Cordis injected lifetime never keeps a revoked registry facade',()=>{
+  const callbacks=[];
+  const ctx={inject(deps, callback){assert.deepEqual(deps,['workspaceRegistry']);callbacks.push(callback);return {}; }};
+  const mounted=mountProbeRegistry(ctx);
+  assert.equal(mounted.current(),undefined);
+  const load=label=>{
+    let cleanup;
+    callbacks[0]({
+      // Fresh JS wrappers on each access, as in the pinned host.
+      get(name){ assert.equal(name,'workspaceRegistry'); return {get:()=>label}; },
+      effect(effect){cleanup=effect();},
+    });
+    return cleanup;
+  };
+  const firstOff=load('a'), a=mounted.current();
+  assert.equal(a,mounted.current());
+  assert.equal(a.get('item'),'a');
+  firstOff();
+  assert.equal(mounted.current(),undefined);
+  assert.throws(()=>a.get('item'),/lifetime ended/u);
+  const secondOff=load('b'), b=mounted.current();
+  assert.notEqual(b,a);
+  assert.equal(b.get('item'),'b');
+  firstOff();
+  assert.equal(mounted.current(),b);
+  secondOff();
+  assert.equal(mounted.current(),undefined);
 });

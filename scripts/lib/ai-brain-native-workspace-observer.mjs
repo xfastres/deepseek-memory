@@ -13,7 +13,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{1
 
 export const probeChecks = Object.freeze({
   available: Object.freeze(['optional-di-ready','published-uuid','live-header','bound-member','unattached-refusal',
-    'archive-retains-membership','unarchive-removes-archive-flag','moved-directory-refusal','no-rebinding-by-path']),
+    'archive-retains-membership','unarchive-removes-archive-flag','moved-directory-refusal','no-rebinding-by-path','registry-lifetime-disposal']),
   missing: Object.freeze(['optional-di-absent','legacy-unbound-unchanged','bound-registry-unavailable']),
 });
 
@@ -29,7 +29,36 @@ async function eventually(find, timeout=12_000) {
   throw new Error('native probe dependency did not become ready');
 }
 
+// Test-only adaptor. Each required service lifetime gets a fresh facade;
+// operations still resolve through the active injected context.
+export function mountProbeRegistry(ctx) {
+  let current;
+  const fiber=ctx.inject(['workspaceRegistry'],scoped=>{
+    const read=()=>{
+      const registry=current===facade&&scoped.get('workspaceRegistry');
+      if (!registry) throw new Error('registry lifetime ended');
+      return registry;
+    };
+    const facade=Object.freeze({
+      get:(...args)=>read().get(...args),
+      list:(...args)=>read().list(...args),
+      resolveByPath:(...args)=>read().resolveByPath(...args),
+      create:(...args)=>read().create(...args),
+      archiveSession:(...args)=>read().archiveSession(...args),
+      unarchiveSession:(...args)=>read().unarchiveSession(...args),
+      delete:(...args)=>read().delete(...args),
+      get archivedSessionIds(){return read().archivedSessionIds;},
+    });
+    scoped.effect(()=>()=>{
+      if(current===facade) current=undefined;
+    });
+    current=facade;
+  });
+  return {current:()=>current,fiber};
+}
+
 async function probeAvailable(ctx, root, check) {
+  const mounted=mountProbeRegistry(ctx);
   let native;
   await check('optional-di-ready',async()=>{
     let reason;
@@ -37,7 +66,7 @@ async function probeAvailable(ctx, root, check) {
       native=await eventually(()=>{
         let registry,controller,sessions;
         try {
-          registry=ctx.get('workspaceRegistry');
+          registry=mounted.current();
           controller=ctx.get('sessionController');
           sessions=ctx.get('sessions');
         } catch { reason='ctx-get-error'; return null; }
@@ -52,7 +81,7 @@ async function probeAvailable(ctx, root, check) {
       });
     } catch { throw Object.assign(new Error('native readiness timeout'),{probeReason:reason}); }
     let observed;
-    try { observed=ctx.get('workspaceRegistry'); }
+    try { observed=mounted.current(); }
     catch { throw Object.assign(new Error('native registry recheck failed'),{probeReason:'registry-recheck-error'}); }
     if(observed!==native.registry) throw Object.assign(new Error('native registry reference changed'),{
       probeReason:'registry-reference-unstable',
@@ -81,7 +110,7 @@ async function probeAvailable(ctx, root, check) {
     guard=createRoleWorkspacePreflight({
       // Test authority only: no persisted role binding or configuration.
       readScope:()=>({mode:'bound',characterId:syntheticRole,workspaceId:workspace.id,epoch:1}),
-      getWorkspaceRegistry:()=>ctx.get('workspaceRegistry'),
+      getWorkspaceRegistry:mounted.current,
       getLiveSession:id=>ctx.get('sessions')?.get(id),
     });
     assert.deepEqual(await guard.workspace(),{status:'workspace-ready'});
@@ -135,6 +164,12 @@ async function probeAvailable(ctx, root, check) {
     assert.notEqual(replacement.id,workspace.id);
     assert.equal(registry.get(workspace.id),undefined);
     assert.deepEqual(await guard.workspace(),{status:'denied',reason:'workspace-unregistered'});
+  });
+  await check('registry-lifetime-disposal',async()=>{
+    await mounted.fiber.dispose();
+    assert.equal(mounted.current(),undefined);
+    assert.throws(()=>registry.list(),/lifetime ended/u);
+    assert.deepEqual(await guard.workspace(),{status:'denied',reason:'registry-unavailable'});
   });
 }
 
