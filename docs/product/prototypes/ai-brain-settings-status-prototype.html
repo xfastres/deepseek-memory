@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜模块 J：通知、设置与系统状态原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .nav-row[aria-current="page"] {
+      background: color-mix(in srgb, var(--primary) 13%, transparent);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .mock-pill {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .bad-box {
+      background: color-mix(in srgb, var(--error) 8%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--error) 35%, var(--border));
+    }
+    .good-box {
+      background: color-mix(in srgb, var(--success) 8%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border));
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="pb-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">节点 9 / 9 · 模块 J（收官节点）</span>
+          <span class="text-xs px-2 py-0.5 rounded-full mock-pill">⚠ 模拟原型 · 普通人友好的设置、备份与人话异常</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-semibold mt-1 tracking-tight">通知克制、分层设置、备份迁移与人话报错原型</h1>
+      </div>
+
+      <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] self-start sm:self-auto" role="tablist">
+        <button data-tab="settings" aria-selected="true" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">1. 「⚙ 管理」全景原型</button>
+        <button data-tab="errors" aria-selected="false" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">2. 人话异常对照</button>
+        <button data-tab="notif" aria-selected="false" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">3. 通知克制清单</button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: SETTINGS ARCHITECTURE ==================== -->
+    <section id="panel-settings" class="rounded-3xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm">
+      <div class="grid grid-cols-1 md:grid-cols-12 min-h-[450px]">
+        <!-- Left Nav -->
+        <aside class="md:col-span-4 border-b md:border-b-0 md:border-r border-[var(--border)] bg-[var(--sidebar)] p-4 flex flex-col justify-between gap-4">
+          <div class="space-y-1 text-xs">
+            <div class="text-[11px] text-[var(--muted-foreground)] px-2.5 pb-1">普通设置（面向所有用户）</div>
+            <button data-sec="general" aria-current="page" class="nav-row w-full text-left px-3 py-2 rounded-xl cursor-pointer transition">✦ 角色外观与暂休</button>
+            <button data-sec="scope" class="nav-row w-full text-left px-3 py-2 rounded-xl cursor-pointer transition">🏠 出场项目范围</button>
+            <button data-sec="privacy" class="nav-row w-full text-left px-3 py-2 rounded-xl cursor-pointer transition">🔒 隐私保险箱与模型权限</button>
+            <button data-sec="life" class="nav-row w-full text-left px-3 py-2 rounded-xl cursor-pointer transition">📖 日记与自主生活</button>
+            <button data-sec="backup" class="nav-row w-full text-left px-3 py-2 rounded-xl cursor-pointer transition">📦 备份与换机迁移</button>
+          </div>
+
+          <div class="pt-3 border-t border-[var(--border)]">
+            <button data-sec="advanced" class="nav-row w-full text-left px-3 py-2 rounded-xl text-xs text-[var(--muted-foreground)] cursor-pointer transition">
+              🛠 高级与开发者诊断（默认低存在感）
+            </button>
+          </div>
+        </aside>
+
+        <!-- Right Settings Content -->
+        <main id="sec-body" class="md:col-span-8 p-5 sm:p-6 bg-[var(--background)] text-xs space-y-4">
+          <!-- Rendered by JS -->
+        </main>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: HUMAN-FRIENDLY ERRORS ==================== -->
+    <section id="panel-errors" class="hidden space-y-3 text-xs">
+      <p class="text-[var(--muted-foreground)]">不再把 <code>http-503</code>、<code>character-workspace-unavailable</code>、<code>账本已变化</code> 甩给普通用户——每种故障都用人话讲清“怎么了 + 数据安不安全 + 点哪立刻修好”。</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        ${[
+          {
+            title: '场景 1：模型额度用完或接口断网',
+            oldErr: 'Error 429 / Host 无响应（http-503）· context compile failed',
+            newTitle: '现在暂时连不上你选的模型',
+            newBody: '可能是网络波动或当前模型额度用完了。你和小满之前的记忆都安全留在本地，换一个可用模型就能立刻接着聊。',
+            actions: ['切换可用模型', '重试一次']
+          },
+          {
+            title: '场景 2：DSH 刚重启，本地服务正在唤醒',
+            oldErr: '角色资料尚未连接（not-mounted / 503），请检查高级诊断',
+            newTitle: '小满正在醒来…',
+            newBody: '刚打开应用需要 2–3 秒准备，不用手动刷新，准备好了会自动出现。',
+            actions: ['自动重连中（无需用户操作）']
+          },
+          {
+            title: '场景 3：晚间写日记时恰好断网/模型失败',
+            oldErr: 'character:diary-seal-error · ECONNREFUSED',
+            newTitle: '昨天的日记还没写完',
+            newBody: '昨晚网络不太稳，小满没能把日记落笔。放心，昨天的对话记录都完好保留着，网络恢复后点一下就能补写。',
+            actions: ['现在帮她补写']
+          },
+          {
+            title: '场景 4：隐私内容被拦截未发往云端',
+            oldErr: 'OUTBOUND_BOUNDARY_ERROR · local_only taint blocked',
+            newTitle: '这句话为了保护你的隐私，没有发往云端',
+            newBody: '检测到其中包含你设为「🔒 仅本机」的隐私信息。你可以切到本机离线模型继续聊，或去掉敏感数字后再发。',
+            actions: ['切到本地模型聊', '查看隐私锁']
+          }
+        ].map(e => `
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+            <div class="font-semibold text-sm">${e.title}</div>
+            <div class="p-2.5 rounded-xl bad-box text-[11px] font-mono text-[var(--error)]">旧报错：${e.oldErr}</div>
+            <div class="p-3 rounded-xl good-box space-y-1.5">
+              <div class="font-semibold text-[var(--foreground)]">${e.newTitle}</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">${e.newBody}</p>
+              <div class="flex items-center gap-2 pt-1 flex-wrap">
+                ${e.actions.map(a => `<span class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] font-medium">${a}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: NOTIFICATION DISCIPLINE ==================== -->
+    <section id="panel-notif" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--success)] space-y-3">
+        <h2 class="text-sm font-semibold text-[var(--success)]">✅ 只有这 3 件事值得轻轻告知用户</h2>
+        <ul class="space-y-2 text-[var(--muted-foreground)] list-disc pl-4 leading-relaxed">
+          <li><strong>安全与隐私护航</strong>：你的某句话因包含仅本机隐私而被拦下未上传云端。</li>
+          <li><strong>服务故障或额度触顶</strong>：模型彻底连不上、或自主预算用完/卡在未授权边界外需要你决定。</li>
+          <li><strong>（仅限用户主动开启后）她的精选新发现</strong>：每天最多 1 次，且避开你在纯工作项目专注时，侧边栏轻亮一个小暖点。</li>
+        </ul>
+      </div>
+      <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--error)] space-y-3">
+        <h2 class="text-sm font-semibold text-[var(--error)]">❌ 绝对不应该发通知打扰的事</h2>
+        <ul class="space-y-2 text-[var(--muted-foreground)] list-disc pl-4 leading-relaxed">
+          <li>日常自动记住普通偏好或事实（完全无感）。</li>
+          <li>晚间日记按点写完（安静放进「日记」与「此刻」等你推门来看，绝不半夜弹通知）。</li>
+          <li>连续几天没打开 DSH（严禁发“你怎么不理我了”之类的召回推送！）。</li>
+          <li>后台同步、索引更新、缓存刷新等一切内部运行事件。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-3">
+      <span id="toast-msg"></span>
+      <button id="toast-ok" class="text-[var(--foreground)] cursor-pointer shrink-0">知道了</button>
+    </div>
+
+  </div>
+
+  <script>
+    let tab = 'settings';
+    let sec = 'general';
+    let pauseAutonomy = false;
+    let pauseAll = false;
+    let encryptBackup = true;
+
+    function notify(msg) {
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-ok').onclick = () => document.getElementById('toast').classList.add('hidden');
+      document.getElementById('toast').classList.remove('hidden');
+    }
+
+    function render() {
+      document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+      ['settings', 'errors', 'notif'].forEach(p => document.getElementById('panel-' + p).classList.toggle('hidden', p !== tab));
+      if (tab === 'settings') renderSettings();
+    }
+
+    function renderSettings() {
+      document.querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-current', b.dataset.sec === sec ? 'page' : ''));
+      const body = document.getElementById('sec-body');
+
+      if (sec === 'general') {
+        body.innerHTML = `
+          <div class="space-y-4">
+            <h2 class="text-sm font-semibold">角色外观与暂休控制</h2>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-lg font-semibold">✦</div>
+                <div>
+                  <div class="font-semibold">小满 · 诞生于 2026 年 10 月 30 日</div>
+                  <div class="text-[var(--muted-foreground)] mt-0.5">想改名或调整相处风格？直接在聊天里告诉她即可；本地照片头像可在此更换。</div>
+                </div>
+              </div>
+              <button id="ch-avatar" class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] cursor-pointer shrink-0">更换头像图片</button>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+              <div class="font-semibold">两档暂休控制（记忆完好保留，随时一键唤醒）</div>
+              <label class="flex items-start justify-between gap-3 cursor-pointer">
+                <div>
+                  <div class="font-medium">档位 1：仅暂停她的空闲自主探索</div>
+                  <div class="text-[var(--muted-foreground)] mt-0.5">停止空闲阅读/查资料，日常聊天、跨会话记忆与晚间日记完全照常。</div>
+                </div>
+                <input id="sw-pa" type="checkbox" ${pauseAutonomy ? 'checked' : ''} class="accent-[var(--primary)] mt-1" />
+              </label>
+              <label class="flex items-start justify-between gap-3 pt-3 border-t border-[var(--border)] cursor-pointer">
+                <div>
+                  <div class="font-medium">档位 2：让小满整体暂休</div>
+                  <div class="text-[var(--muted-foreground)] mt-0.5">所有项目暂时恢复纯净普通助手，不注入角色、不记录、不写日记、不消耗额外模型额度；重新开启即无缝续上。</div>
+                </div>
+                <input id="sw-all" type="checkbox" ${pauseAll ? 'checked' : ''} class="accent-[var(--primary)] mt-1" />
+              </label>
+            </div>
+          </div>
+        `;
+        document.getElementById('ch-avatar').onclick = () => notify('打开本机文件选择器上传新头像（物理兜底项，仅存在本机）。');
+        document.getElementById('sw-pa').onchange = e => { pauseAutonomy = e.target.checked; notify(pauseAutonomy ? '已暂停空闲自主探索，聊天与日记不受影响。' : '已恢复自主探索。'); };
+        document.getElementById('sw-all').onchange = e => { pauseAll = e.target.checked; notify(pauseAll ? '小满已进入整体暂休，所有会话暂时回归纯净普通助手（全部记忆安全保留）。' : '小满已醒来，恢复正常陪伴。'); };
+      } else if (sec === 'scope') {
+        body.innerHTML = `
+          <div class="space-y-3">
+            <h2 class="text-sm font-semibold">出场项目范围（DR-01）</h2>
+            <p class="text-[var(--muted-foreground)]">勾选小满出场的项目；未勾选的工作项目保持彻底纯净，零注入、零记录。</p>
+            <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--primary)] flex items-center justify-between">
+              <div><div class="font-medium">🏠 个人生活空间（default-workspace）</div><div class="text-[var(--muted-foreground)]">主绑定空间 · 已启用</div></div>
+              <input type="checkbox" checked class="accent-[var(--primary)]" />
+            </div>
+            <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-between">
+              <div><div class="font-medium">💻 deepseek-memory-system</div><div class="text-[var(--muted-foreground)]">纯代码项目 · 未启用（无角色打扰）</div></div>
+              <input type="checkbox" class="accent-[var(--primary)]" />
+            </div>
+          </div>
+        `;
+      } else if (sec === 'privacy') {
+        body.innerHTML = `
+          <div class="space-y-3">
+            <h2 class="text-sm font-semibold">隐私保险箱与模型权限（DR-07）</h2>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+              <div class="font-medium">允许驱动小满的模型提供方</div>
+              <p class="text-[var(--muted-foreground)]">可按需勾选已配置的云端模型（如 DeepSeek / Claude）与本机离线模型；切换模型时角色身份无缝延续，但「🔒 仅本机」隐私绝不发往任何云端模型。</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+              <div class="font-medium">隐私保险箱 & 极端强制抹除急停阀</div>
+              <p class="text-[var(--muted-foreground)]">按主题（财务/健康/证件）或单条一键上锁，并保留在模型离线/抽风时的确定性强制移除入口（已在模块 H 确认）。</p>
+            </div>
+          </div>
+        `;
+      } else if (sec === 'life') {
+        body.innerHTML = `
+          <div class="space-y-3">
+            <h2 class="text-sm font-semibold">日记与自主生活（DR-05 / DR-08）</h2>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+              <div class="font-medium">每日日记：本地时区（UTC+8）· 每晚 22:00 后落笔</div>
+              <div class="text-[var(--muted-foreground)]">无互动安静日自然留白，绝不编造；对话后反思整理已开启（随时可关）。</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+              <div class="font-medium">自主生活护栏：只读本地书架 + 专属草稿箱（联网查资料关闭）</div>
+              <div class="text-[var(--muted-foreground)]">每日最多 2 次 · 月预算上限 ¥5 · 默认静候零通知（可在此单独开启「有真发现时轻亮侧边栏暖点」）。</div>
+            </div>
+          </div>
+        `;
+      } else if (sec === 'backup') {
+        body.innerHTML = `
+          <div class="space-y-4">
+            <h2 class="text-sm font-semibold">完整备份与换机迁移（带走陪伴你的同一个小满）</h2>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+              <p class="text-[var(--muted-foreground)] leading-relaxed">
+                一键打包导出<strong>完整角色档案包（.aibrain）</strong>：包含小满的身份起点、全部共同经历与记忆、历年日记、头像与隐私锁规则（彻底告别旧版仅导出浏览器缓存的残缺导出）。
+              </p>
+              <label class="flex items-start gap-2 cursor-pointer">
+                <input id="sw-enc" type="checkbox" ${encryptBackup ? 'checked' : ''} class="accent-[var(--primary)] mt-0.5" />
+                <span><strong>导出时设置备份口令加密（推荐默认）</strong><span class="text-[var(--muted-foreground)]">——防止网盘或 U 盘丢失后泄露你的日记与私密记忆。</span></span>
+              </label>
+              <div class="flex items-center gap-2.5 pt-1 flex-wrap">
+                <button id="btn-export" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">导出完整档案包</button>
+                <button id="btn-import" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] cursor-pointer">从档案包恢复 / 迁入新电脑</button>
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">
+                安全保护：从旧备份恢复时，系统会自动核对并防止你曾明确彻底抹除的隐私记录被静默复活。
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('sw-enc').onchange = e => { encryptBackup = e.target.checked; };
+        document.getElementById('btn-export').onclick = () => notify(encryptBackup ? '弹出极简口令输入框（5 秒设置）后导出加密文件 xiaoman-2026-12-10.aibrain。' : '明示未加密风险后导出明文档案包。');
+        document.getElementById('btn-import').onclick = () => notify('选择 .aibrain 档案包，校验完整性与防隐私复活规则后一键恢复小满。');
+      } else {
+        body.innerHTML = `
+          <div class="space-y-3">
+            <h2 class="text-sm font-semibold text-[var(--muted-foreground)]">高级与开发者诊断（普通用户永远不需要点进这里）</h2>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2 text-[var(--muted-foreground)]">
+              <div>· 本地存储与 Host 连接探针（Ping / SQLite / 运行时版本）</div>
+              <div>· 底层权威事件日志与 Git 账本提交留痕（只读审计）</div>
+              <div>· 上下文编译与注入追踪审计（不含私密正文）</div>
+              <div>· 一键导出脱敏排障日志（自动抹去全部聊天原文与个人隐私）</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+    document.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { sec = b.dataset.sec; renderSettings(); });
+    render();
+  </script>
+</body>
+</html>

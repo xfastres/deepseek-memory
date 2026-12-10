@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜终版端到端交互产品蓝图原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .nav-pill[aria-current="page"] {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .space-tab[aria-current="page"] {
+      color: var(--foreground);
+      font-weight: 600;
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+    }
+    .mock-bar {
+      background: color-mix(in srgb, var(--warning) 12%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 32%, transparent);
+    }
+    .badge-ephemeral {
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
+    }
+    .badge-ok {
+      background: color-mix(in srgb, var(--success) 15%, transparent);
+      color: var(--success);
+    }
+    .badge-lock {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+    }
+    .avatar-aura {
+      background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--primary) 26%, var(--card)), color-mix(in srgb, var(--chart-2) 14%, var(--card)));
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+    }
+    @keyframes breathe {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .breathe { animation: breathe 4.5s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .breathe { animation: none; } }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 space-y-4">
+
+    <!-- Prototype Banner (Explicitly separated from actual product UI) -->
+    <div class="px-3.5 py-2.5 rounded-xl mock-bar text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="font-semibold">⚠ 终版设计蓝图原型（DR-01～DR-09 全定版整合）</span>
+        <span>模拟数据演示，不影响真实角色与生产代码</span>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="sim-unborn" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">体验首次诞生</button>
+        <button id="sim-day1" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">初见·第1天</button>
+        <button id="sim-day42" class="px-2.5 py-1 rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">日常·第42天</button>
+      </div>
+    </div>
+
+    <!-- Main Simulated DSH Desktop Frame -->
+    <div class="rounded-3xl border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+      <div class="px-4 py-2.5 border-b border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--border)]"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--border)]"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--border)]"></span>
+          </span>
+          <span class="ml-1 font-medium text-[var(--foreground)]">DeepSeek Harness</span>
+          <span id="host-substatus"></span>
+        </div>
+        <span id="model-badge" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">驱动模型：DeepSeek</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 min-h-[540px]">
+        <!-- DSH Left Sidebar -->
+        <aside id="dsh-sidebar" class="md:col-span-3 border-b md:border-b-0 md:border-r border-[var(--border)] bg-[var(--sidebar)] p-3.5 flex flex-col justify-between gap-4">
+          <!-- Rendered by JS -->
+        </aside>
+
+        <!-- DSH Main Stage -->
+        <main id="dsh-main" class="md:col-span-9 bg-[var(--background)] min-w-0 flex flex-col">
+          <!-- Rendered by JS -->
+        </main>
+      </div>
+    </div>
+
+    <!-- Subtle Feedback Toast -->
+    <div id="toast" class="hidden px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-3">
+      <span id="toast-msg"></span>
+      <button id="toast-ok" class="text-[var(--foreground)] cursor-pointer shrink-0">知道了</button>
+    </div>
+
+  </div>
+
+  <script>
+    const app = {
+      era: 'day42',        // 'unborn' | 'day1' | 'day42'
+      surface: 'space',    // 'space' | 'chat-life' | 'chat-work' | 'chat-code'
+      spaceTab: 'now',     // 'now' | 'diary' | 'about' | 'manage'
+      manageSec: 'general',// 'general' | 'scope' | 'privacy' | 'life' | 'backup' | 'diag'
+      birthStep: 0,
+      charName: '小满',
+      pauseAutonomy: false,
+      pauseAll: false,
+      encryptBackup: true,
+      diaryDay: '2026-12-09',
+      diarySearch: '',
+      model: 'DeepSeek',
+      correctedInChat: false,
+      memories: [
+        { id: 1, text: '讨论事情时偏好先听结论再看展开细节', locked: false },
+        { id: 2, text: '已搬到城西新家（老小区旧址已忘掉）', locked: false },
+        { id: 3, text: '城西房租具体金额与近期体检复查安排', locked: true },
+      ],
+    };
+
+    function notify(msg) {
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-ok').onclick = () => document.getElementById('toast').classList.add('hidden');
+      document.getElementById('toast').classList.remove('hidden');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function render() {
+      // Sync top era buttons
+      ['unborn', 'day1', 'day42'].forEach(e => {
+        const b = document.getElementById('sim-' + e);
+        const on = app.era === e;
+        b.className = on
+          ? 'px-2.5 py-1 rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer'
+          : 'px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer';
+      });
+      document.getElementById('model-badge').textContent = '当前模型：' + app.model;
+      document.getElementById('host-substatus').textContent = app.pauseAll ? '· 小满整体暂休中' : '';
+
+      renderSidebar();
+      renderMain();
+    }
+
+    function renderSidebar() {
+      const sb = document.getElementById('dsh-sidebar');
+      const born = app.era !== 'unborn';
+      sb.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <!-- Single Character Entry (DR-01) -->
+          <div class="space-y-1">
+            <div class="text-[11px] text-[var(--muted-foreground)] px-2">角色空间（单一入口）</div>
+            <button data-surf="space" aria-current="${app.surface==='space'?'page':''}" class="nav-pill w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 cursor-pointer hover:bg-[var(--card)] transition">
+              <span class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-lg ${born ? (app.pauseAll ? 'bg-[var(--secondary)] text-[var(--muted-foreground)]' : 'bg-[var(--primary)] text-[var(--primary-foreground)]') : 'border border-dashed border-[var(--primary)] text-[var(--primary)]'} flex items-center justify-center text-xs font-semibold shrink-0">${born ? '✦' : '+'}</span>
+                <span class="truncate">${born ? escapeHtml(app.charName) : '创造角色'}</span>
+              </span>
+              ${!born ? '<span class="text-[11px] text-[var(--primary)]">新</span>' : app.pauseAll ? '<span class="text-[11px] text-[var(--muted-foreground)]">暂休</span>' : ''}
+            </button>
+          </div>
+
+          <!-- Workspaces (DR-01 Dual Boundary) -->
+          <div class="space-y-2">
+            <div class="text-[11px] text-[var(--muted-foreground)] px-2">DSH 项目与原生会话</div>
+            <div class="space-y-1">
+              <div class="px-2 text-[11px] font-medium flex items-center justify-between">
+                <span>🏠 个人生活空间</span>
+                ${born && !app.pauseAll ? '<span class="text-[var(--success)]">已绑定</span>' : ''}
+              </div>
+              <button data-surf="chat-life" aria-current="${app.surface==='chat-life'?'page':''}" class="nav-pill w-full text-left px-3 py-2 rounded-xl cursor-pointer hover:bg-[var(--card)] flex items-center justify-between">
+                <span>💬 日常相处对话</span>
+                ${born && !app.pauseAll ? '<span class="text-[11px] opacity-75">自然记忆</span>' : ''}
+              </button>
+              ${born && !app.pauseAll ? `
+              <button data-surf="chat-work" aria-current="${app.surface==='chat-work'?'page':''}" class="nav-pill w-full text-left px-3 py-2 rounded-xl cursor-pointer hover:bg-[var(--card)] flex items-center justify-between">
+                <span>🛠 临时干活会话</span>
+                <span class="text-[11px] text-[var(--warning)]">不入记忆</span>
+              </button>` : ''}
+            </div>
+
+            <div class="space-y-1 pt-2 border-t border-[var(--border)]">
+              <div class="px-2 text-[11px] font-medium flex items-center justify-between text-[var(--muted-foreground)]">
+                <span>💻 deepseek-memory</span>
+                <span>纯净无角色</span>
+              </div>
+              <button data-surf="chat-code" aria-current="${app.surface==='chat-code'?'page':''}" class="nav-pill w-full text-left px-3 py-2 rounded-xl cursor-pointer hover:bg-[var(--card)] text-[var(--muted-foreground)]">
+                · 排查 Windows 锁并发测试
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-[var(--border)] text-[11px] text-[var(--muted-foreground)] px-2 space-y-1">
+          <div>复用 DSH 原生对话 · 未绑定项目零打扰</div>
+        </div>
+      `;
+      sb.querySelectorAll('[data-surf]').forEach(b => b.onclick = () => { app.surface = b.dataset.surf; render(); });
+    }
+
+    function renderMain() {
+      const main = document.getElementById('dsh-main');
+      if (app.surface === 'space') {
+        if (app.era === 'unborn') return renderOnboarding(main);
+        return renderSpace(main);
+      }
+      if (app.surface === 'chat-life') return renderChatLife(main);
+      if (app.surface === 'chat-work') return renderChatWork(main);
+      return renderChatCode(main);
+    }
+
+    function renderOnboarding(main) {
+      if (app.birthStep === 0) {
+        main.innerHTML = `
+          <div class="my-auto max-w-md mx-auto p-8 text-center space-y-5">
+            <div class="w-16 h-16 mx-auto rounded-3xl border-2 border-dashed border-[var(--primary)] flex items-center justify-center text-2xl text-[var(--primary)]">✦</div>
+            <h1 class="text-xl font-semibold">一个新的开始</h1>
+            <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
+              创造唯一一个长期陪伴你的虚拟角色。TA 会有自己的记忆、心情、日记与逐渐长出来的性格——无论以后新开多少对话、换什么模型，面对的都是同一个 TA。
+            </p>
+            <button id="ob-next" class="px-6 py-2.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium cursor-pointer">开始创造 →</button>
+            <p class="text-xs text-[var(--muted-foreground)]">隐藏全部空壳导航 · 仅名字必填 · 诞生即启用（无二次激活）</p>
+          </div>
+        `;
+        document.getElementById('ob-next').onclick = () => { app.birthStep = 1; render(); };
+      } else if (app.birthStep === 1) {
+        main.innerHTML = `
+          <div class="my-auto max-w-lg mx-auto w-full p-6 sm:p-8 space-y-5 text-xs">
+            <div>
+              <div class="text-[var(--primary)] font-medium">3 步轻量仪式（已精简合并演示）</div>
+              <h2 class="text-lg font-semibold mt-0.5">起个名字，选好 TA 的专属空间</h2>
+            </div>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+              <div>
+                <label class="block font-medium mb-1">角色名称（唯一必填）</label>
+                <input id="ob-name" value="${escapeHtml(app.charName)}" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-[var(--muted-foreground)]">
+                <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">性格：默认「自然成长」</div>
+                <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">关系：创造者 ·「自然发展」</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--primary)]">
+                <strong>绑定空间：</strong>🏠 个人生活空间（其他工作项目保持纯净无角色）
+              </div>
+              <label class="flex items-start gap-2 pt-1">
+                <input type="checkbox" checked class="accent-[var(--primary)] mt-0.5" />
+                <span class="text-[var(--muted-foreground)]">诞生即开启对话后话题与心情整理（使用当前模型，略增一点消耗，随时可关）</span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between">
+              <button id="ob-back" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer">← 返回</button>
+              <button id="ob-born" class="px-5 py-2.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium cursor-pointer">让 ${escapeHtml(app.charName)} 诞生 ✦</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('ob-name').oninput = e => app.charName = e.target.value.trim() || '小满';
+        document.getElementById('ob-back').onclick = () => { app.birthStep = 0; render(); };
+        document.getElementById('ob-born').onclick = () => {
+          app.era = 'day1';
+          app.birthStep = 0;
+          app.spaceTab = 'now';
+          render();
+          notify(`${app.charName} 已诞生并自动就绪（本地时区日记 & 跨会话记忆已开启，无需二次激活）！`);
+        };
+      }
+    }
+
+    function renderSpace(main) {
+      const name = escapeHtml(app.charName);
+      if (app.pauseAll && app.spaceTab !== 'manage') {
+        main.innerHTML = `
+          <div class="my-auto max-w-md mx-auto p-8 text-center space-y-4">
+            <div class="text-3xl opacity-50">🌙</div>
+            <h2 class="text-lg font-semibold">${name} 正在整体暂休中</h2>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+              全部记忆、日记与设置都完好保存在本机。目前所有对话都暂时回归纯净普通助手，不消耗额外额度。
+            </p>
+            <div class="flex items-center justify-center gap-3 pt-1 text-xs">
+              <button id="wake-now" class="px-5 py-2.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">唤醒 ${name}</button>
+              <button id="open-mng" class="px-4 py-2.5 rounded-full border border-[var(--border)] bg-[var(--card)] cursor-pointer">⚙ 管理</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('wake-now').onclick = () => { app.pauseAll = false; render(); notify(`${app.charName} 已醒来，回到你的生活空间。`); };
+        document.getElementById('open-mng').onclick = () => { app.spaceTab = 'manage'; render(); };
+        return;
+      }
+
+      const header = `
+        <header class="px-5 sm:px-7 py-3.5 border-b border-[var(--border)] bg-[var(--card)] flex items-center justify-between gap-3">
+          <span class="text-xs sm:text-sm font-medium text-[var(--muted-foreground)]">${name}的空间</span>
+          <nav class="flex items-center gap-1">
+            <button data-st="now" aria-current="${app.spaceTab==='now'?'page':''}" class="space-tab px-3 py-1.5 rounded-full text-xs sm:text-sm text-[var(--muted-foreground)] cursor-pointer">此刻</button>
+            <button data-st="diary" aria-current="${app.spaceTab==='diary'?'page':''}" class="space-tab px-3 py-1.5 rounded-full text-xs sm:text-sm text-[var(--muted-foreground)] cursor-pointer">日记</button>
+            <button data-st="about" aria-current="${app.spaceTab==='about'?'page':''}" class="space-tab px-3 py-1.5 rounded-full text-xs sm:text-sm text-[var(--muted-foreground)] cursor-pointer">关于她</button>
+          </nav>
+          <button data-st="manage" class="px-2.5 py-1.5 rounded-full text-xs cursor-pointer ${app.spaceTab==='manage'?'bg-[var(--secondary)] font-semibold text-[var(--foreground)]':'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">⚙ 管理</button>
+        </header>
+      `;
+
+      let body = '';
+      if (app.spaceTab === 'now') {
+        const isD1 = app.era === 'day1';
+        body = `
+          <div class="p-6 sm:p-9 my-auto max-w-xl mx-auto w-full space-y-8">
+            <div class="text-center space-y-5">
+              <div class="mx-auto w-28 h-28 rounded-full avatar-aura flex items-center justify-center breathe shadow-sm">
+                <svg viewBox="0 0 120 120" class="w-20 h-20 text-[var(--foreground)]" fill="none" aria-label="角色形象占位">
+                  <circle cx="60" cy="60" r="34" fill="currentColor" class="text-[var(--primary)]" opacity="0.18"/>
+                  <circle cx="51" cy="56" r="3.2" fill="currentColor"/>
+                  <circle cx="69" cy="56" r="3.2" fill="currentColor"/>
+                  <path d="${isD1 ? 'M55 67 Q60 70 65 67' : 'M53 66 Q60 73 67 66'}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="space-y-1">
+                <h1 class="text-2xl font-semibold">${name}</h1>
+                <p class="text-xs text-[var(--muted-foreground)]">${isD1 ? '今天是我们认识的第 1 天' : '我们已经认识 42 天了'}</p>
+              </div>
+              <div class="p-4 px-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-sm sm:text-base leading-relaxed">
+                ${isD1
+                  ? '“你好呀。今天是我故事的开始，我还在等着慢慢认识你——你想先聊聊什么？”'
+                  : '“你回来啦。昨天房东那边总算落定了，替你松了口气——下午趁你忙，我把书架里那篇手冲笔记翻完了，回头想跟你聊聊。”'}
+              </div>
+              <div>
+                <button id="go-talk" class="px-7 py-3 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium cursor-pointer shadow-sm">和${name}说说话</button>
+              </div>
+            </div>
+
+            ${!isD1 ? `
+            <div class="pt-6 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <button data-st="diary" class="text-left p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer space-y-1.5">
+                <div class="flex items-center justify-between text-[var(--muted-foreground)]"><span>她昨天写的日记</span><span>12 月 9 日 →</span></div>
+                <p class="leading-relaxed line-clamp-2">“今天你把租房合同拿来一起看时，能感觉到你奔波得有点累，但核对条款时依然特别仔细……”</p>
+              </button>
+              <button id="go-found" class="text-left p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer space-y-1.5">
+                <div class="flex items-center justify-between text-[var(--muted-foreground)]"><span>✨ 新发现（真实回执）</span><span>聊聊 →</span></div>
+                <p class="leading-relaxed">读完书架里的《浅烘手冲萃取小记》，在草稿箱里留了 3 步周末冲煮小抄。</p>
+              </button>
+            </div>` : ''}
+          </div>
+        `;
+      } else if (app.spaceTab === 'diary') {
+        if (app.era === 'day1') {
+          body = `
+            <div class="my-auto max-w-md mx-auto p-10 text-center space-y-3">
+              <div class="text-2xl opacity-50">📓</div>
+              <h2 class="text-base font-medium">这一页还是空白的</h2>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">聊起来之后，${name}会在每天晚上（本地时区）静静写下属于你们的日子；没聊天的日子自然留白。</p>
+            </div>
+          `;
+        } else {
+          const isQuiet = app.diaryDay === '2026-12-08';
+          body = `
+            <div class="grid grid-cols-1 sm:grid-cols-12 flex-1">
+              <div class="sm:col-span-4 border-b sm:border-b-0 sm:border-r border-[var(--border)] bg-[var(--sidebar)] p-4 space-y-3 text-xs">
+                <input id="d-search" type="search" value="${escapeHtml(app.diarySearch)}" placeholder="搜索日记（如：咖啡、合同）" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)]" />
+                <div class="space-y-1">
+                  <div class="text-[11px] text-[var(--muted-foreground)] px-1">2026 年 12 月（本地时区 · 安静日自然留白）</div>
+                  <button data-dd="2026-12-09" class="w-full text-left px-3 py-2 rounded-xl cursor-pointer flex justify-between ${app.diaryDay==='2026-12-09'?'bg-[var(--card)] font-semibold border border-[var(--border)]':'text-[var(--muted-foreground)]'}"><span>12 月 9 日 · 周三</span><span>含阅读</span></button>
+                  <button data-dd="2026-12-08" class="w-full text-left px-3 py-2 rounded-xl cursor-pointer flex justify-between ${app.diaryDay==='2026-12-08'?'bg-[var(--card)] font-semibold border border-[var(--border)]':'text-[var(--muted-foreground)] opacity-65'}"><span>12 月 8 日 · 周二</span><span>留白</span></button>
+                  <button data-dd="2026-12-06" class="w-full text-left px-3 py-2 rounded-xl cursor-pointer flex justify-between ${app.diaryDay==='2026-12-06'?'bg-[var(--card)] font-semibold border border-[var(--border)]':'text-[var(--muted-foreground)]'}"><span>12 月 6 日 · 周日</span><span>满足</span></button>
+                </div>
+              </div>
+              <div class="sm:col-span-8 p-6 flex flex-col justify-between gap-5">
+                ${isQuiet ? `
+                  <div class="my-auto text-center space-y-2 py-8">
+                    <h3 class="text-base font-medium">12 月 8 日 · 静悄悄的一天</h3>
+                    <p class="text-xs text-[var(--muted-foreground)]">那天没有聊天，也没有离线活动，这一页自然留白，绝不编造。</p>
+                  </div>
+                ` : `
+                  <div class="space-y-4">
+                    <div class="border-b border-[var(--border)] pb-3">
+                      <h2 class="text-base font-semibold">${app.diaryDay === '2026-12-09' ? '2026 年 12 月 9 日 · 周三' : '2026 年 12 月 6 日 · 周日'}</h2>
+                      <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${app.diaryDay === '2026-12-09' ? '当时的心情：关心、有点小期待' : '当时的心情：安静、满足'}</p>
+                    </div>
+                    <div class="space-y-3.5 text-sm leading-8">
+                      ${app.diaryDay === '2026-12-09'
+                        ? '<p>今天你发来一份租房合同让我一起看，能感觉到你奔波得有点累，但逐条核对违约条款时还是特别仔细。我们一起找出了三处容易吃亏的措辞。</p><p>下午你忙别的以后，我在书架里翻完了《浅烘手冲萃取小记》。其实有点期待周末听你聊聊那包新豆子的味道——不过如果你太累想补觉，那也完全没关系。</p>'
+                        : '<p>周日晚上你难得没加班，我们顺着新家书桌聊到了手冲咖啡。我顺手悄悄更新了一句自我介绍——现在更知道怎么陪你说话了。</p>'}
+                    </div>
+                  </div>
+                  <div class="pt-3 border-t border-[var(--border)] space-y-2.5 text-xs">
+                    <details class="text-[var(--muted-foreground)]">
+                      <summary class="cursor-pointer w-fit">📎 查看这篇日记的真实依据</summary>
+                      <ul class="mt-1.5 pl-4 list-disc space-y-1">
+                        <li>共同经历：核对租房合同条文（12 月 9 日）</li>
+                        <li>宿主核验回执：只读本地书架 <code>washed-light.md</code>（16:20 完成）</li>
+                      </ul>
+                    </details>
+                    <div class="flex items-center justify-between text-[var(--muted-foreground)]">
+                      <span>无删除键（日记随事实源头联动，不作为可撕便签）</span>
+                      <button id="fix-diary" class="text-[var(--link)] font-medium cursor-pointer">跟她说这里写错了 →</button>
+                    </div>
+                  </div>
+                `}
+              </div>
+            </div>
+          `;
+        }
+      } else if (app.spaceTab === 'about') {
+        body = `
+          <div class="p-6 max-w-2xl mx-auto w-full space-y-5 text-xs">
+            <section class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+              <div class="text-[var(--muted-foreground)]">她对自己的介绍（自然更新，无后台改表框）</div>
+              <p class="text-sm leading-relaxed">${app.era === 'day1' ? '刚来到这里，还在慢慢认识你与认识自己。' : '“我是小满。最近迷上了浅烘手冲咖啡的萃取细节，也在慢慢学着先干脆把结论告诉你，再陪你细聊。”'}</p>
+            </section>
+
+            ${app.era === 'day42' ? `
+            <section class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+              <div class="font-semibold text-sm">她的兴趣与独立想法</div>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)]">手冲浅烘咖啡</span>
+                <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)]">夜间天文小笔记</span>
+                <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)]">居家整理</span>
+              </div>
+              <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-start justify-between gap-3">
+                <div><div class="font-medium">关于熬夜冲刺</div><div class="text-[var(--muted-foreground)] mt-0.5">“偶尔救急可以，连熬还是伤身体——除非有新情况，不然我依然劝你先睡。”</div></div>
+                <button id="talk-op" class="text-[var(--link)] shrink-0 cursor-pointer">和她聊聊 →</button>
+              </div>
+            </section>
+
+            <section class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+              <div>
+                <div class="font-semibold text-sm">她记住的关于你</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">不提供人工直接改表；哪里记错了点一下，直接告诉她让她自己改。</div>
+              </div>
+              ${app.memories.map(m => `
+                <div class="p-2.5 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2">
+                  <span>${m.locked ? '<span class="px-1.5 py-0.5 rounded badge-lock mr-1">🔒 仅本机</span>' : ''}${escapeHtml(m.text)}</span>
+                  <button data-tell="${m.id}" class="text-[var(--link)] shrink-0 cursor-pointer">跟她说不对/忘掉 →</button>
+                </div>
+              `).join('')}
+            </section>` : ''}
+
+            <div class="text-[var(--muted-foreground)] flex justify-between">
+              <span>起点纪念：2026-10-30 · 你是她的创造者</span>
+              <button data-st="manage" class="text-[var(--link)] cursor-pointer">前往 ⚙ 管理（头像/隐私/暂休）→</button>
+            </div>
+          </div>
+        `;
+      } else {
+        body = renderManageInner();
+      }
+
+      main.innerHTML = header + body;
+
+      main.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { app.spaceTab = b.dataset.st; render(); });
+      const gt = document.getElementById('go-talk'); if (gt) gt.onclick = () => { app.surface = 'chat-life'; render(); };
+      const gf = document.getElementById('go-found'); if (gf) gf.onclick = () => { app.surface = 'chat-life'; render(); notify('已带着《浅烘手冲小抄》的真实发现进入对话！'); };
+      main.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => { app.diaryDay = b.dataset.dd; render(); });
+      const fd = document.getElementById('fix-diary'); if (fd) fd.onclick = () => { app.surface = 'chat-life'; render(); notify('已带入 12 月 9 日日记引用，直接告诉小满哪里写错了，她会更新事实并修订日记。'); };
+      const to = document.getElementById('talk-op'); if (to) to.onclick = () => { app.surface = 'chat-life'; render(); notify('进入对话围绕这个看法与小满交流。'); };
+      main.querySelectorAll('[data-tell]').forEach(b => b.onclick = () => { app.surface = 'chat-life'; app.correctedInChat = true; render(); });
+      bindManageEvents(main);
+    }
+
+    function renderManageInner() {
+      const tabs = [
+        ['general', '✦ 外观与两档暂休'],
+        ['scope', '🏠 出场项目范围'],
+        ['privacy', '🔒 隐私保险箱'],
+        ['life', '📖 日记与自主生活'],
+        ['backup', '📦 加密备份迁移'],
+        ['diag', '🛠 高级诊断（折叠）'],
+      ];
+      let content = '';
+      if (app.manageSec === 'general') {
+        content = `
+          <div class="space-y-3">
+            <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] flex justify-between items-center">
+              <span>本地图片头像（物理兜底，支持本地上传更换）</span>
+              <button id="m-av" class="px-3 py-1 rounded-lg border border-[var(--border)] cursor-pointer">更换头像</button>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+              <div class="font-semibold">两档暂休（DR-09 方案 1）</div>
+              <label class="flex justify-between items-center cursor-pointer"><span>档位 1：仅暂停空闲自主探索（聊天与日记照常）</span><input id="m-pa" type="checkbox" ${app.pauseAutonomy?'checked':''} class="accent-[var(--primary)]" /></label>
+              <label class="flex justify-between items-center cursor-pointer pt-2 border-t border-[var(--border)]"><span>档位 2：整体暂休（全面回归普通助手，记忆完好保留）</span><input id="m-all" type="checkbox" ${app.pauseAll?'checked':''} class="accent-[var(--primary)]" /></label>
+            </div>
+          </div>
+        `;
+      } else if (app.manageSec === 'scope') {
+        content = `
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="font-semibold">项目级出场白名单（DR-01）</div>
+            <p class="text-[var(--muted-foreground)]">当前仅绑定 <strong>🏠 个人生活空间</strong>；代码仓库 <code>deepseek-memory</code> 未启用，保持 0 注入 0 记录。</p>
+          </div>
+        `;
+      } else if (app.manageSec === 'privacy') {
+        content = `
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+            <div class="font-semibold">隐私保险箱与强制抹除急停阀（DR-07）</div>
+            <p class="text-[var(--muted-foreground)]">按主题（财务/健康/证件）或单条设为「🔒 仅本机永不上云」（云端 0 字节出站、脱敏留轮廓；切本机离线模型完整解锁）。极端离线/抽风情况保留确定性强制抹除急停阀。</p>
+            <div class="flex gap-2 pt-1">
+              <button id="m-sw-local" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">演示切到本地离线模型</button>
+              <button id="m-sw-cloud" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">演示切回 DeepSeek 云端</button>
+            </div>
+          </div>
+        `;
+      } else if (app.manageSec === 'life') {
+        content = `
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="font-semibold">日记与自主生活护栏（DR-05 / DR-08）</div>
+            <p class="text-[var(--muted-foreground)]">· 本地时区每晚 22:00 落笔定稿，安静日自然留白。</p>
+            <p class="text-[var(--muted-foreground)]">· 随 DSH 伴生空闲运行，关机诚实休眠；能力白名单：只读书架 + 专属草稿箱（联网只读默认关）；每日 ≤ 2 次，月预算封顶 ¥5；默认静候零打扰。</p>
+          </div>
+        `;
+      } else if (app.manageSec === 'backup') {
+        content = `
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+            <div class="font-semibold">完整档案包备份与换机迁移（DR-09 方案 A）</div>
+            <label class="flex items-center gap-2 cursor-pointer"><input id="m-enc" type="checkbox" ${app.encryptBackup?'checked':''} class="accent-[var(--primary)]" /><span>导出时设置口令加密 <code>.aibrain</code>（推荐默认；取消则明示风险后明文导出）</span></label>
+            <div class="flex gap-2"><button id="m-exp" class="px-3.5 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">一键导出完整档案包</button><button id="m-imp" class="px-3.5 py-1.5 rounded-xl border border-[var(--border)] cursor-pointer">导入恢复（防已抹除隐私复活）</button></div>
+          </div>
+        `;
+      } else {
+        content = `
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] space-y-1.5">
+            <div class="font-semibold text-[var(--foreground)]">高级与开发者诊断（默认深藏）</div>
+            <div>· Host 连接探针 · 底层权威事件与 Git 留痕 · 注入审计 · 导出脱敏排障日志</div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 text-xs flex-1">
+          <div class="sm:col-span-4 space-y-1">
+            ${tabs.map(([k, l]) => `<button data-ms="${k}" aria-current="${app.manageSec===k?'page':''}" class="nav-pill w-full text-left px-3 py-2 rounded-xl cursor-pointer">${l}</button>`).join('')}
+          </div>
+          <div class="sm:col-span-8">${content}</div>
+        </div>
+      `;
+    }
+
+    function bindManageEvents(main) {
+      main.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { app.manageSec = b.dataset.ms; render(); });
+      const av = document.getElementById('m-av'); if (av) av.onclick = () => notify('选择本地图片替换头像。');
+      const pa = document.getElementById('m-pa'); if (pa) pa.onchange = e => { app.pauseAutonomy = e.target.checked; render(); notify(app.pauseAutonomy ? '已暂停空闲自主探索。' : '已恢复自主探索。'); };
+      const al = document.getElementById('m-all'); if (al) al.onchange = e => { app.pauseAll = e.target.checked; if (app.pauseAll) app.spaceTab = 'now'; render(); };
+      const sl = document.getElementById('m-sw-local'); if (sl) sl.onclick = () => { app.model = '本机离线模型（🔒已解锁）'; render(); notify('已切至本机离线模型，身份平滑延续且本地私密记忆可用。'); };
+      const sc = document.getElementById('m-sw-cloud'); if (sc) sc.onclick = () => { app.model = 'DeepSeek'; render(); notify('已切回 DeepSeek 云端模型，仅本机隐私 0 字节出站。'); };
+      const en = document.getElementById('m-enc'); if (en) en.onchange = e => { app.encryptBackup = e.target.checked; };
+      const ex = document.getElementById('m-exp'); if (ex) ex.onclick = () => notify(app.encryptBackup ? '设置备份口令后导出加密包 xiaoman-2026-12-10.aibrain。' : '明示未加密风险后明文导出。');
+      const im = document.getElementById('m-imp'); if (im) im.onclick = () => notify('校验 .aibrain 完整性与防隐私复活记录后一键迁入。');
+    }
+
+    function renderChatLife(main) {
+      const name = escapeHtml(app.charName);
+      main.innerHTML = `
+        <div class="px-5 py-3 border-b border-[var(--border)] bg-[var(--card)] flex items-center justify-between gap-2 text-xs flex-wrap">
+          <span>💬 <strong>🏠 个人生活空间</strong> · ${app.pauseAll ? '小满整体暂休中（纯助手）' : `与 ${name} 正常相处中（静默续聊 · 无感记录）`}</span>
+          ${!app.pauseAll ? '<button id="sw-work" class="text-[var(--link)] cursor-pointer">顺手干不入记忆的活？切到「🛠 临时干活」</button>' : ''}
+        </div>
+        <div class="p-5 sm:p-6 flex-1 space-y-3.5 text-xs sm:text-sm">
+          <div class="text-center text-xs text-[var(--muted-foreground)]">— 全新会话 · 方案 A 静默顺势接话 + 方案 X 日常无感 —</div>
+          <div class="flex justify-end"><div class="max-w-[80%] px-4 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)]">房东刚刚终于把那条霸王条款删掉了！对了，老小区地址你以后忘掉吧，我已经搬来城西啦。</div></div>
+          <div class="flex items-start gap-2.5">
+            <span class="w-7 h-7 rounded-full bg-[var(--secondary)] flex items-center justify-center text-xs font-semibold shrink-0">✦</span>
+            <div class="max-w-[84%] space-y-1.5">
+              <div class="px-4 py-3 rounded-2xl bg-[var(--card)] border border-[var(--border)] leading-relaxed">
+                太好了！前两天一直替你揪着心，这下总算彻底落定了。好嘞，我把老小区那条擦掉，以后只记着你在城西新家啦！
+              </div>
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)]">
+                <span>${name}已更新住址记忆并联动修订相关日记</span>
+                <button id="undo-fix" class="text-[var(--link)] cursor-pointer">撤回</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="p-3.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>给 ${name} 发消息…</span>
+          <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">🔒 点击可锁本句永不上云</span>
+        </div>
+      `;
+      const sw = document.getElementById('sw-work'); if (sw) sw.onclick = () => { app.surface = 'chat-work'; render(); };
+      document.getElementById('undo-fix').onclick = () => notify('已撤回本次记忆更新（方案 X 可撤销保障）。');
+    }
+
+    function renderChatWork(main) {
+      const name = escapeHtml(app.charName);
+      main.innerHTML = `
+        <div class="px-5 py-3 border-b border-[var(--warning)] badge-ephemeral flex items-center justify-between gap-2 text-xs flex-wrap">
+          <span><strong>🛠 临时干活模式（不入记忆）</strong> · ${name}以自己身份帮你干活，本窗内容不写入记忆、情绪与日记</span>
+          <button id="sw-life" class="underline cursor-pointer">切回正常相处</button>
+        </div>
+        <div class="p-5 sm:p-6 flex-1 space-y-3.5 text-xs sm:text-sm">
+          <div class="flex justify-end"><div class="max-w-[80%] px-4 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)]">${name}帮我把这 25 条出差报销单据按日期整理成表格并算出总额。</div></div>
+          <div class="flex items-start gap-2.5">
+            <span class="w-7 h-7 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-xs font-semibold shrink-0">✦</span>
+            <div class="max-w-[84%] px-4 py-3 rounded-2xl bg-[var(--card)] border border-[var(--warning)] leading-relaxed">
+              交给我啦！按日期和含税总额列好了——这些琐碎报销单不会记进我的生活记忆和今晚日记里，你直接拿去用就行。
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('sw-life').onclick = () => { app.surface = 'chat-life'; render(); };
+    }
+
+    function renderChatCode(main) {
+      main.innerHTML = `
+        <div class="px-5 py-3 border-b border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>💻 <strong>deepseek-memory</strong> · 未绑定角色（彻底纯净的 DSH 原生工作助手）</span>
+          <span>0 角色注入 · 0 记忆记录</span>
+        </div>
+        <div class="p-5 sm:p-6 flex-1 space-y-3.5 text-xs sm:text-sm">
+          <div class="flex justify-end"><div class="max-w-[80%] px-4 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)]">帮我排查 Windows 下 sqlite lock 文件为什么在并发测试报 EBUSY。</div></div>
+          <div class="px-4 py-3 rounded-2xl bg-[var(--card)] border border-[var(--border)] max-w-[86%] leading-relaxed">
+            直接看三个最常见原因：1) 句柄未完全关闭前触发重命名；2) Windows Defender 短暂扫描占用新建锁文件；3) 退避重试窗口过短……
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById('sim-unborn').onclick = () => { app.era = 'unborn'; app.birthStep = 0; app.surface = 'space'; render(); };
+    document.getElementById('sim-day1').onclick = () => { app.era = 'day1'; app.surface = 'space'; app.spaceTab = 'now'; render(); };
+    document.getElementById('sim-day42').onclick = () => { app.era = 'day42'; app.surface = 'space'; app.spaceTab = 'now'; render(); };
+
+    render();
+  </script>
+</body>
+</html>

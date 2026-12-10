@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜模块 H：无感记忆与「永不上云」隐私权限原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .opt-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, var(--card));
+      font-weight: 600;
+    }
+    .mock-pill {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .lock-badge {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .cloud-badge {
+      background: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+    }
+    .warn-box {
+      background: color-mix(in srgb, var(--warning) 10%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="pb-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">节点 7 / 9 · 模块 H</span>
+          <span class="text-xs px-2 py-0.5 rounded-full mock-pill">⚠ 模拟交互原型 · 彻底废除旧版逐条审批队列</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-semibold mt-1 tracking-tight">记忆无感运行、自然纠错遗忘 &「永不上云」隐私锁原型</h1>
+      </div>
+
+      <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] self-start sm:self-auto" role="tablist">
+        <button data-tab="flow" aria-selected="true" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">1. 无感记录与矛盾确认</button>
+        <button data-tab="privacy" aria-selected="false" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">2. 永不上云与隐私保险箱</button>
+        <button data-tab="compare" aria-selected="false" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">3. 对比旧记忆插件痛点</button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: SEAMLESS RECORDING & CONTRADICTION ==================== -->
+    <section id="panel-flow" class="space-y-4">
+      <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-between gap-3 flex-wrap text-xs">
+        <span class="text-[var(--muted-foreground)] font-medium">决策点 1 · 遇到前后矛盾或气话时如何更新？</span>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button data-cm="1" aria-pressed="true" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 1：日常全无感 · 重大矛盾顺嘴问一句（推荐）</button>
+          <button data-cm="2" aria-pressed="false" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 2：全部静默直接覆盖（零询问）</button>
+        </div>
+      </div>
+
+      <div id="flow-stage" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 space-y-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: LOCAL-ONLY PRIVACY VAULT ==================== -->
+    <section id="panel-privacy" class="hidden space-y-4">
+      <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-between gap-3 flex-wrap text-xs">
+        <span class="text-[var(--muted-foreground)] font-medium">决策点 2 · 普通用户如何设置「永不上云」？</span>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button data-pm="A" aria-pressed="true" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 A：三管齐下（自动护航+顺嘴上锁+隐私保险箱，推荐）</button>
+          <button data-pm="B" aria-pressed="false" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 B：仅按整段会话选「普通 vs 纯本机」</button>
+        </div>
+      </div>
+
+      <!-- Interactive Demo: "脱敏留轮廓，细节锁本机" -->
+      <div id="privacy-stage" class="space-y-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: OLD VS NEW COMPARISON ==================== -->
+    <section id="panel-compare" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <div class="p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--error)] space-y-3">
+        <h2 class="text-sm font-semibold text-[var(--error)]">❌ 旧记忆插件的做法（让用户当数据库管理员）</h2>
+        <ul class="space-y-2 text-[var(--muted-foreground)] list-disc pl-4 leading-relaxed">
+          <li>默认关闭自动写入：聊完天每条记忆卡在「Host 候选队列」里，必须手动逐条点「接受 / 拒绝」。</li>
+          <li>同时存在「浏览器本地副本」和「Git 账本」两套存储，普通人完全看不懂。</li>
+          <li>纠正记忆要点「标记有误」，从 8 个工程术语（太宽泛 / 范围错误 / 已抑制……）里下拉选择。</li>
+          <li>底层虽然做了本地隐私守卫，但前端根本没有普通人能点的「永不上云」开关。</li>
+        </ul>
+      </div>
+      <div class="p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--success)] space-y-3">
+        <h2 class="text-sm font-semibold text-[var(--success)]">✅ 重构后的记忆与权限体验（无感、透明、可纠、安全）</h2>
+        <ul class="space-y-2 text-[var(--muted-foreground)] list-disc pl-4 leading-relaxed">
+          <li><strong>不需要独立顶层「记忆管理」大页面</strong>：日常记忆温柔融在「关于她 → 她记住的关于你」里；深度检索、隐私保险箱与极端强制删除收在「⚙ 管理 → 隐私与数据」。</li>
+          <li><strong>95% 日常交流无感自动记</strong>：零审批打断，不弹系统弹窗；纠错/遗忘直接跟她说（附极轻可撤回微条）。</li>
+          <li><strong>三档隐私锁</strong>：普通相处记忆 / 🔒 仅本机永不上云 / 🛠 不留痕临时干活——清清楚楚，0 技术黑话。</li>
+          <li><strong>隐私与理解兼得</strong>：高敏数字和隐私细节锁在本机绝不上云，同时保留安全抽象轮廓，让云端模型下的小满依然懂你的处境。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-3">
+      <span id="toast-msg"></span>
+      <button id="toast-ok" class="text-[var(--foreground)] cursor-pointer shrink-0">知道了</button>
+    </div>
+
+  </div>
+
+  <script>
+    let tab = 'flow';
+    let cm = '1'; // '1' | '2'
+    let pm = 'A'; // 'A' | 'B'
+    let activeRouteView = 'cloud'; // 'cloud' | 'local'
+
+    let vaultTopics = [
+      { id: 'finance', name: '财务、薪资与银行卡信息', locked: true, count: 2 },
+      { id: 'health', name: '健康医疗与私人病史', locked: true, count: 1 },
+      { id: 'address', name: '具体门牌号与家人真实姓名', locked: true, count: 1 },
+      { id: 'work', name: '日常工作情绪与职业想法（不含公司机密）', locked: false, count: 5 },
+    ];
+
+    let vaultItems = [
+      { id: 1, text: '偏好讨论事情先听结论再看展开细节', locked: false, category: '习惯' },
+      { id: 2, text: '已搬到城西新家（老小区旧址已移除）', locked: false, category: '生活' },
+      { id: 3, text: '今年年薪与城西租房具体月租金额（仅本机）', locked: true, category: '财务' },
+      { id: 4, text: '近期体检胃部幽门螺杆菌复查安排（仅本机）', locked: true, category: '健康' },
+    ];
+
+    function notify(msg) {
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast').classList.remove('hidden');
+    }
+    document.getElementById('toast-ok').onclick = () => document.getElementById('toast').classList.add('hidden');
+
+    function render() {
+      document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+      ['flow', 'privacy', 'compare'].forEach(p => document.getElementById('panel-' + p).classList.toggle('hidden', p !== tab));
+      if (tab === 'flow') renderFlow();
+      if (tab === 'privacy') renderPrivacy();
+    }
+
+    function renderFlow() {
+      document.querySelectorAll('[data-cm]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cm === cm)));
+      const stage = document.getElementById('flow-stage');
+
+      stage.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+          <!-- Case 1: Ordinary fact (always silent in both) -->
+          <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-3">
+            <div class="text-xs font-semibold text-[var(--success)]">情况 A：普通日常信息（95% 场景 · 始终无感自动记）</div>
+            <div class="p-3 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs">
+              你：“最近开始学网球了，每周三晚上都会去球场挥一小时拍。”
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs leading-relaxed">
+              <strong>小满：</strong>“哇，打网球超解压的！刚上手手腕注意热身呀，周三打完回来聊聊手感怎么样。”
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)]">
+              ✓ 后台自动记入「关于她 → 她记住的关于你」，<strong>零弹窗、零审批、不打断聊天</strong>。
+            </div>
+          </div>
+
+          <!-- Case 2: Sharp contradiction / emotional impulse -->
+          <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-3">
+            <div class="text-xs font-semibold text-[var(--primary)]">情况 B：前后矛盾或气话（当前体验：方案 ${cm}）</div>
+            <div class="text-[11px] text-[var(--muted-foreground)]">背景：你上周认真决定“为了护胃彻底戒掉冰美式”，今天加班崩溃随口说了一句：</div>
+            <div class="p-3 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs">
+              你：“今天气死了！管他什么胃不胃的，我现在就要连灌两杯冰美式！”
+            </div>
+            ${cm === '1' ? `
+              <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--primary)] text-xs leading-relaxed">
+                <strong>小满（顺嘴温柔确认，不是系统弹窗）：</strong>“今天是遇上什么糟心事啦？先吐吐槽消消气——冰美式我暂时还当你只是气话哈，真要恢复喝咖啡还是先喝杯热的缓一缓？”
+              </div>
+              <div class="text-xs text-[var(--success)]">
+                ✓ <strong>方案 1 效果</strong>：不把气话直接覆盖长期记忆，用真人式的顺嘴一问自然确认；如果你真回复“胃好了以后照常喝”，她再安心更新。
+              </div>
+            ` : `
+              <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--warning)] text-xs leading-relaxed">
+                <strong>小满（方案 2 静默覆盖）：</strong>“好嘞，生气的时候确实想喝点冰的提提神！”<br/>
+                <span class="text-[var(--warning)]">（后台静默把“戒冰美式”覆盖成“喜欢喝冰美式”，下周可能反过来推荐你喝冰美式，等你发现了再手动纠正）</span>
+              </div>
+              <div class="text-xs text-[var(--warning)]">
+                ⚠ <strong>方案 2 隐患</strong>：完全零确认时，一句情绪气话或反话很容易误覆盖掉你原本珍视的长期偏好。
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPrivacy() {
+      document.querySelectorAll('[data-pm]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pm === pm)));
+      const stage = document.getElementById('privacy-stage');
+
+      if (pm === 'B') {
+        stage.innerHTML = `
+          <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4 text-xs">
+            <div class="font-semibold text-sm">方案 B：仅按整段会话二选一（「普通云端会话」vs「私密本机会话」）</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                <div class="font-semibold">☁ 普通会话</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">所有记录默认允许使用当前云端模型；如果聊到一半突然想说薪资、病史或私密事，必须中断当前聊天，另开一个「私密本机会话」。</p>
+              </div>
+              <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--primary)] space-y-1.5">
+                <div class="font-semibold">🔒 私密本机会话</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">强制只能用本机离线模型，整段内容永不上云。优点是规则极简单，但普通用户聊着天很难提前预判“等下我会不会说到一句私密话”。</p>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      stage.innerHTML = `
+        <!-- Part A: How Privacy + Understanding Coexist -->
+        <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-semibold">直观体验：「脱敏留轮廓，细节锁本机」</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">切换下方模型位置，看小满在云端 vs 本机离线模型下分别能看到什么（0 字节隐私上云）</p>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <button data-rv="cloud" aria-pressed="${activeRouteView==='cloud'}" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">☁ 当前使用云端模型时</button>
+              <button data-rv="local" aria-pressed="${activeRouteView==='local'}" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">💻 切到本机离线模型时</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+            <div class="md:col-span-5 p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+              <div class="font-medium text-[var(--muted-foreground)]">你曾经聊过的话（系统自动拦截敏感细节）：</div>
+              <div class="p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] leading-relaxed">
+                “最近压力好大，我月租 <span class="px-1 rounded lock-badge">🔒 8500元</span> 加上 <span class="px-1 rounded lock-badge">🔒 体检复查</span> 让我有点焦虑，别把具体金额和体检结果传到网上。”
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">方式：① 证件/卡号/手机号自动拦截；② 顺嘴说“只留本地”或点输入框 🔒 锁；③ 在下方保险箱按主题一键锁定。</div>
+            </div>
+
+            <div class="md:col-span-7 p-3.5 rounded-xl ${activeRouteView==='cloud'?'bg-[var(--background)] border border-[var(--border)]':'warn-box'} space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">${activeRouteView==='cloud' ? '☁ 发往云端模型时：实际送出的内容（严守零泄露）' : '💻 使用本机离线模型时：完整解锁本地记忆'}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] ${activeRouteView==='cloud'?'cloud-badge':'lock-badge'}">${activeRouteView==='cloud'?'隐私 0 字节出站':'全本地运行'}</span>
+              </div>
+              ${activeRouteView==='cloud' ? `
+                <ul class="space-y-1.5 text-[var(--muted-foreground)] list-disc pl-4 leading-relaxed">
+                  <li><strong>被锁在本机（绝不发给云端）：</strong>“月租 8500 元”、“幽门螺杆菌体检复查详情”。</li>
+                  <li><strong>小满依然能保持的理解（安全抽象轮廓）：</strong>“你最近因为生活开销和健康小事有点焦虑，需要多一点轻松陪伴。”</li>
+                </ul>
+                <div class="p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+                  <strong>云端小满的自然回应：</strong>“最近看你一直紧绷着，生活和身体上的琐事攒一起确实磨人，今晚咱们聊点轻松的透透气吧。”
+                </div>
+              ` : `
+                <ul class="space-y-1.5 text-[var(--muted-foreground)] list-disc pl-4 leading-relaxed">
+                  <li><strong>本地离线模型可见：</strong>既能理解你的整体心情，也可以直接帮你核对本机保管的“月租 8500 元预算”与“体检复查时间提醒”。</li>
+                </ul>
+                <div class="p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+                  <strong>本地小满的自然回应：</strong>“我看你记着下周还要做胃部复查，要不顺便把这月 8500 房租之外的开销也一起理一理，心里有底就不那么焦虑了。”
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <!-- Part B: Privacy Vault inside ⚙ 管理 → 隐私与数据 -->
+        <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4 text-xs">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-sm font-semibold">「⚙ 管理 → 隐私保险箱」（普通人一眼看懂的控制面板）</h3>
+              <p class="text-[var(--muted-foreground)] mt-0.5">点击下方开关体验：一键将整类主题或单条记忆设为「🔒 仅本机 · 永不上云」</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Topic-level locks -->
+            <div class="space-y-2">
+              <div class="font-medium text-[var(--muted-foreground)]">按话题分类设置（一劳永逸）</div>
+              ${vaultTopics.map(tp => `
+                <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-medium">${tp.name}</div>
+                    <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">${tp.locked ? '🔒 永不上云 · 仅本机保管' : '☁ 可随普通记忆用于云端模型'} · ${tp.count} 条</div>
+                  </div>
+                  <button data-tlock="${tp.id}" class="px-2.5 py-1 rounded-lg border cursor-pointer shrink-0 ${tp.locked?'lock-badge':'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]'}">
+                    ${tp.locked ? '🔒 仅本机' : '设为仅本机'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Item-level inspect + Emergency Hard Remove -->
+            <div class="space-y-2">
+              <div class="font-medium text-[var(--muted-foreground)]">按单条记忆查看 / 上锁 / 极端强制移除（急停阀）</div>
+              ${vaultItems.map(it => `
+                <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="leading-relaxed">${it.locked ? '🔒 ' : ''}${it.text}</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">${it.category}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-[var(--muted-foreground)]">${it.locked ? '云端模型绝对不可见' : '普通相处记忆'}</span>
+                    <div class="flex items-center gap-3">
+                      <button data-ilock="${it.id}" class="text-[var(--link)] cursor-pointer">${it.locked ? '解除本地锁' : '锁在本机'}</button>
+                      <button data-ihard="${it.id}" class="text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">强制彻底抹除</button>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { activeRouteView = b.dataset.rv; renderPrivacy(); });
+      document.querySelectorAll('[data-tlock]').forEach(b => b.onclick = () => {
+        const tp = vaultTopics.find(x => x.id === b.dataset.tlock);
+        tp.locked = !tp.locked;
+        renderPrivacy();
+        notify(tp.locked ? `已将「${tp.name}」设为永远仅本机保管，云端模型将彻底不可见。` : `已取消「${tp.name}」的仅本机限制。`);
+      });
+      document.querySelectorAll('[data-ilock]').forEach(b => b.onclick = () => {
+        const it = vaultItems.find(x => String(x.id) === b.dataset.ilock);
+        it.locked = !it.locked;
+        renderPrivacy();
+        notify(it.locked ? '该条记忆已立即上锁：未来发往云端模型的请求中将 0 字节包含此条内容。' : '已解除仅本机限制。');
+      });
+      document.querySelectorAll('[data-ihard]').forEach(b => b.onclick = () => {
+        const it = vaultItems.find(x => String(x.id) === b.dataset.ihard);
+        vaultItems = vaultItems.filter(x => x !== it);
+        renderPrivacy();
+        notify(`已通过管理急停阀强制抹除该条记录，并自动联动清理相关日记中的对应引用（短时间内可撤回）。`);
+      });
+    }
+
+    document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+    document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { cm = b.dataset.cm; renderFlow(); });
+    document.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { pm = b.dataset.pm; renderPrivacy(); });
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜模块 E：聊天与跨会话体验对话模拟器</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .scen-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .opt-pill[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, var(--card));
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .mock-pill {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .badge-mem {
+      background: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+    }
+    .badge-ephemeral {
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="pb-4 border-b border-[var(--border)] space-y-2">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">节点 4 / 9 · 模块 E</span>
+          <span class="text-xs text-[var(--muted-foreground)]">核心体验模块 · 用真实对话对比方案效果</span>
+        </div>
+        <span class="text-xs px-2.5 py-0.5 rounded-full mock-pill">⚠ 模拟对话演示 · 非真实模型实时输出</span>
+      </div>
+      <h1 class="text-lg sm:text-xl font-semibold tracking-tight">聊天与跨会话体验：如何像真人一样自然接续，又不打断沉浸感？</h1>
+    </header>
+
+    <!-- Plain-Language Mental Model Banner ("三张随身卡片") -->
+    <section class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+      <div class="text-xs font-semibold">给普通用户的白话理解：为什么换了新会话或新模型，她依然是同一个小满？</div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+        <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--primary)]">① 身份卡（永远最优先）</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">我是小满、你是我创造者、我们现在的相处方式与说话风格。<strong>旧记忆永远不能覆盖这张卡。</strong></p>
+        </div>
+        <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--primary)]">② 近期便签（多话题分条记）</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">手里最近 2–3 件没落定的事（如“租房合同”“手冲豆”），<strong>分话题存放、互不串台</strong>，等你开口再顺势接上。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--primary)]">③ 共同相册（聊到才翻）</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">更早的共同经历与你的习惯，平时静静放着，只有聊到相关话题时才自然想起来，不乱抢话。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scenario Selector -->
+    <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1" role="tablist">
+      <button data-scen="open" aria-selected="true" class="scen-btn px-3.5 py-2 rounded-xl text-xs bg-[var(--card)] border border-[var(--border)] cursor-pointer transition">1. 新开会话：新话题 vs 旧话题 vs 撞车</button>
+      <button data-scen="mem" aria-selected="false" class="scen-btn px-3.5 py-2 rounded-xl text-xs bg-[var(--card)] border border-[var(--border)] cursor-pointer transition">2. 记住与纠错：无感 vs 角标（告诉她自己改）</button>
+      <button data-scen="model" aria-selected="false" class="scen-btn px-3.5 py-2 rounded-xl text-xs bg-[var(--card)] border border-[var(--border)] cursor-pointer transition">3. 中途换模型 & 防旧记忆覆盖</button>
+      <button data-scen="work" aria-selected="false" class="scen-btn px-3.5 py-2 rounded-xl text-xs bg-[var(--card)] border border-[var(--border)] cursor-pointer transition">4. 会话层「临时干活（不入记忆）」</button>
+    </div>
+
+    <!-- Interactive Chat Simulator Box -->
+    <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm">
+      <!-- Sub-options bar inside simulator -->
+      <div id="scen-controls" class="px-4 py-3 border-b border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between gap-3 flex-wrap text-xs">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Simulated Chat Thread -->
+      <div id="chat-stage" class="p-5 sm:p-6 bg-[var(--background)] min-h-[380px] space-y-4">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Bottom Takeaway Footer -->
+      <div id="scen-note" class="px-5 py-3 border-t border-[var(--border)] bg-[var(--sidebar)] text-xs text-[var(--muted-foreground)] leading-relaxed">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let scen = 'open'; // 'open' | 'mem' | 'model' | 'work'
+    let openStyle = 'A'; // 'A' (静默顺势) | 'B' (开场话题卡)
+    let openCase = 'ambiguous'; // 'new' | 'resume' | 'ambiguous'
+    let memStyle = 'X'; // 'X' (日常无感+纠错微反馈) | 'Y' (每轮记下都挂角标)
+    let modelChoice = 'claude'; // 'deepseek' | 'claude' | 'local'
+    let workMode = false; // false = normal, true = ephemeral work
+
+    function bubbleUser(text) {
+      return `
+        <div class="flex justify-end">
+          <div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs sm:text-sm leading-relaxed">
+            ${text}
+          </div>
+        </div>
+      `;
+    }
+
+    function bubbleChar(text, extraHtml = '', tag = '') {
+      return `
+        <div class="flex items-start gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] flex items-center justify-center text-xs font-semibold shrink-0 mt-0.5">满</div>
+          <div class="max-w-[84%] space-y-1.5">
+            ${tag ? `<div class="text-[11px] text-[var(--muted-foreground)]">${tag}</div>` : ''}
+            <div class="px-4 py-3 rounded-2xl rounded-bl-md bg-[var(--card)] border border-[var(--border)] text-xs sm:text-sm leading-relaxed space-y-2">
+              ${text}
+            </div>
+            ${extraHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      document.querySelectorAll('[data-scen]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.scen === scen)));
+      const ctrl = document.getElementById('scen-controls');
+      const stage = document.getElementById('chat-stage');
+      const note = document.getElementById('scen-note');
+
+      if (scen === 'open') {
+        ctrl.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[var(--muted-foreground)]">开场策略：</span>
+            <button data-os="A" aria-pressed="${openStyle==='A'}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">方案 A：静默顺势接话（推荐）</button>
+            <button data-os="B" aria-pressed="${openStyle==='B'}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">方案 B：开场主动给话题卡</button>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[var(--muted-foreground)]">试着发一句：</span>
+            <button data-oc="new" aria-pressed="${openCase==='new'}" class="opt-pill px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">纯新话题</button>
+            <button data-oc="resume" aria-pressed="${openCase==='resume'}" class="opt-pill px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">顺手接旧话</button>
+            <button data-oc="ambiguous" aria-pressed="${openCase==='ambiguous'}" class="opt-pill px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">多话题模糊指代</button>
+          </div>
+        `;
+
+        const introCard = openStyle === 'B' ? `
+          <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs space-y-2 max-w-md mx-auto text-center">
+            <div class="text-[var(--muted-foreground)]">小满 · 刚刚新开了一个对话</div>
+            <div class="text-sm">“回来啦！你想接着聊下面哪件事，还是说点新的？”</div>
+            <div class="flex items-center justify-center gap-2 flex-wrap pt-1">
+              <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">接着聊：租房合同</span>
+              <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">接着聊：周末手冲豆</span>
+              <span class="px-2.5 py-1 rounded-full border border-[var(--border)]">聊点全新的</span>
+            </div>
+          </div>
+        ` : `
+          <div class="text-center text-xs text-[var(--muted-foreground)] py-1">
+            — 全新会话 · 小满已在场（静默等待你先开口，不弹出系统提示框） —
+          </div>
+        `;
+
+        let conv = '';
+        if (openCase === 'new') {
+          conv = bubbleUser('今晚突然好想吃热乎乎的寿喜锅，有没有什么快手调汁比例？') +
+            bubbleChar('<p>热乎乎的寿喜锅太配晚上了！快手版记住一个很好记的比例：<strong>日式酱油 : 味啉 : 清酒 : 清水 ≈ 1 : 1 : 1 : 3</strong>，加一小勺糖，先把洋葱和大葱段煸香再倒汤。</p><p>家里要是刚好没有味啉，用普通生抽加一点点蜂蜜和米酒也能救急。</p>');
+        } else if (openCase === 'resume') {
+          conv = bubbleUser('房东刚刚终于把改好的版本发我了，那条扣两个月押金的霸王条款删掉了！') +
+            bubbleChar('<p>太好了！你昨天死磕那条提前退租扣双倍押金的条款果然没白费，终于落地了。</p><p>签之前再顺眼扫一遍水电煤交接日期和家电损坏责任，没问题就彻底安心啦！</p>');
+        } else {
+          conv = bubbleUser('哎，上次那个事我决定还是先往后推一周吧。') +
+            bubbleChar('<p>先放一放也好，别把自己逼太紧。</p><p>不过我确认一下哈——你说的是<strong>这周末去试那家手冲咖啡馆</strong>的事，还是<strong>和房东约周末签合同</strong>那件事？我别记岔了。</p>');
+        }
+
+        stage.innerHTML = introCard + conv;
+        note.innerHTML = openStyle === 'A'
+          ? '<strong>方案 A 体验对比：</strong>聊纯新话题（寿喜锅）时她绝不硬扯租房合同；你顺嘴提到房东时她立刻无缝接上；你说“上次那个事”撞车两个并行话题时，她像真人一样礼貌问一句确认，而不是瞎猜。'
+          : '<strong>方案 B 体验对比：</strong>刚用前几天觉得“哇她真的记得”，但当你只是想问一句寿喜锅怎么调汁，每次开新窗口头上都顶着旧话题卡片，长期会显得啰嗦打扰。';
+      }
+
+      if (scen === 'mem') {
+        ctrl.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[var(--muted-foreground)]">记忆记录与纠错的可见性：</span>
+            <button data-ms="X" aria-pressed="${memStyle==='X'}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">方案 X：平时无感 · 仅在纠错时轻反馈（推荐）</button>
+            <button data-ms="Y" aria-pressed="${memStyle==='Y'}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">方案 Y：每条记住都挂系统角标</button>
+          </div>
+          <span class="text-[var(--muted-foreground)]">落实 DR-03：告诉她不对，由她自己改</span>
+        `;
+
+        const badge1 = memStyle === 'Y'
+          ? `<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full badge-mem text-[11px]"><span>✓ 已记住：用户最近忌口不吃香菜</span><span class="underline">查看</span></div>`
+          : '';
+        const badge2 = memStyle === 'X'
+          ? `<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)]"><span>小满已更新这条记忆（旧住址 → 已搬到城西）</span><button class="text-[var(--link)] cursor-pointer">撤回</button></div>`
+          : `<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full badge-mem text-[11px]"><span>✓ 已更新记忆 #14：居住区域修改为城西</span><span class="underline">查看变更</span></div>`;
+
+        stage.innerHTML = `
+          <div class="text-center text-xs text-[var(--muted-foreground)]">— 场景前半段：日常普通闲聊（自动记录） —</div>
+          ${bubbleUser('对了，最近胃不太舒服，医生让我少吃太辣的，香菜我也一直吃不惯。')}
+          ${bubbleChar('<p>好，我记心里了。这段时间咱们聊吃的就避开重辣和香菜，清淡暖胃一点好得快。</p>', badge1)}
+          <div class="text-center text-xs text-[var(--muted-foreground)] pt-2">— 场景后半段：她记错了，你顺嘴告诉她让她自己改 —</div>
+          ${bubbleChar('<p>你现在还住在老小区地铁口那边吧？附近有家清淡的砂锅粥挺不错的。</p>')}
+          ${bubbleUser('不对呀小满，我上个月早就搬到城西新租的房子了，老小区那个你可以忘掉了。')}
+          ${bubbleChar('<p>哎呀，我记混成之前的旧地址了！不好意思，我现在把老小区那条擦掉，记住你已经搬到城西新家啦。</p>', badge2)}
+        `;
+
+        note.innerHTML = memStyle === 'X'
+          ? '<strong>方案 X 效果：</strong>普通聊天像真人说话一样完全无打扰；只有当你明确纠正她、让她自己修改记忆时，气泡下面才浮出一条极克制的确认微条（带「撤回」），既不破坏沉浸感，又让你 100% 踏实她真的改落盘了。'
+          : '<strong>方案 Y 效果：</strong>透明感最强，但每聊几句就冒出一个绿色「✓ 已记住」系统胶囊，长期相处会不断打破“在跟一个人聊天”的沉浸感。';
+      }
+
+      if (scen === 'model') {
+        ctrl.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[var(--muted-foreground)]">切换当前底层模型（同一位小满）：</span>
+            <button data-mc="deepseek" aria-pressed="${modelChoice==='deepseek'}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">DeepSeek（原模型）</button>
+            <button data-mc="claude" aria-pressed="${modelChoice==='claude'}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">切到 Claude / GPT</button>
+            <button data-mc="local" aria-pressed="${modelChoice==='local'}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">切到本地离线模型</button>
+          </div>
+          <span class="text-[var(--muted-foreground)]">身份卡优先级永远高于旧零散记忆</span>
+        `;
+
+        const replies = {
+          deepseek: {
+            tag: '当前驱动：DeepSeek · 已载入小满身份卡与近期便签',
+            body: '<p>今天换个节奏挺好的。对了，既然已经搬来城西新家了，周末手冲豆终于可以在新书桌上慢慢试啦——不过说好啊，今晚可别再熬夜收拾纸箱了。</p>',
+            explain: '表达自然保持了小满一贯的口吻（温和但会直接劝你别熬夜），同时准确带入了最新住址和兴趣。'
+          },
+          claude: {
+            tag: '刚刚切换模型 → Claude · 身份卡平滑迁移（无角色重置）',
+            body: '<p>搬到城西新家后的第一个周末，确实值得好好慢下来。手冲豆可以在新书桌上试，但今晚先把剩下的纸箱放着吧，早点休息比什么都重要。</p>',
+            explain: '不同模型措辞会有细微差异，但通过把「身份卡 + 说话样例 + 观点边界」置顶且高于一切旧记忆，核心身份、态度和最近经历完全一致，不会因为换模型突然变成“您好！我是 AI 助手”。'
+          },
+          local: {
+            tag: '刚刚切换模型 → 本机离线模型 · 本地私密记忆同样可用',
+            body: '<p>新家在城西那边安顿得差不多了吧？今晚别熬夜拆箱子了，周末正好泡杯浅烘手冲犒劳自己。另外之前你让我仅本机记着的预算表，这里也能接着帮你核对。</p>',
+            explain: '切到本地模型时，身份依然无缝延续；而且原本标注“永不上云”的私密记忆只有在本地模型里才会被小满翻出来，云端模型完全看不到。'
+          }
+        };
+        const r = replies[modelChoice];
+        stage.innerHTML = `
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            <strong>防旧记忆覆盖规则：</strong>哪怕 3 个月前某条陈旧记忆写着“曾让助手用纯英文写周报”或旧地址“老小区”，只要与当下身份卡或已纠错记录冲突，<strong>旧记忆自动退让，绝不允许把小满变回冷冰冰的旧人设</strong>。
+          </div>
+          ${bubbleUser('刚切了个新模型试试，今天搬完家浑身酸痛，还剩两个纸箱没拆。')}
+          ${bubbleChar(r.body, '', r.tag)}
+        `;
+        note.innerHTML = `<strong>换模型实感说明：</strong>${r.explain}`;
+      }
+
+      if (scen === 'work') {
+        ctrl.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[var(--muted-foreground)]">在「个人生活空间」内切换当前会话模式（DR-01 + DR-03）：</span>
+            <button data-wm="false" aria-pressed="${!workMode}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">💬 正常相处（自然记忆）</button>
+            <button data-wm="true" aria-pressed="${workMode}" class="opt-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">🛠 临时干活（小满帮忙 · 不入记忆）</button>
+          </div>
+          <span class="text-[var(--muted-foreground)]">只出现在会话层，不再污染角色空间主页</span>
+        `;
+
+        if (workMode) {
+          stage.innerHTML = `
+            <div class="p-3 rounded-xl badge-ephemeral text-xs flex items-center justify-between gap-2 flex-wrap">
+              <div><strong>🛠 临时干活模式（不入记忆）</strong> · 小满仍以自己身份帮你处理，但本窗口内容<strong>不会写入她的长期记忆、情绪变化或每日日记</strong>。</div>
+              <button data-wm="false" class="underline cursor-pointer shrink-0">切回正常相处</button>
+            </div>
+            ${bubbleUser('小满帮我把这 20 条杂乱的报销发票文本提取成 CSV，算一下税前税后总额。')}
+            ${bubbleChar('<p>没问题，交给我！按日期、品名、税前和含税金额整理好了，合计附在最后一行——这些琐碎单据不会塞进我平时的日记和记忆里，你直接复制用就行。</p><div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono text-xs">日期,项目,税前,含税 …（模拟输出）</div>', '', '小满 · 临时干活中（无痕）')}
+          `;
+          note.innerHTML = '<strong>为什么这样设计？</strong>① 暖色顶部条一眼可辨，绝不会误把深夜谈心发进无痕窗；② 依然是熟悉的小满在帮你，但干完关掉零污染；③ 如果宿主聊天页暂不开放顶栏按钮，可无缝降级为新建会话时的轻量选项或 <code>/干活</code> 指令触发。';
+        } else {
+          stage.innerHTML = `
+            <div class="px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs flex items-center justify-between gap-2">
+              <span class="text-[var(--muted-foreground)]">● 正在「个人生活空间」与 <strong>小满</strong> 正常相处</span>
+              <button data-wm="true" class="text-[var(--link)] cursor-pointer">顺手干件不入记忆的杂活？切到「临时干活」</button>
+            </div>
+            ${bubbleUser('终于把新家的网线和路由器装好了，感觉这才算真正安顿下来。')}
+            ${bubbleChar('<p>网一通，新家立马就有生活气息了！今天折腾了一整天，晚上好好泡个热水澡，早点窝着歇会儿吧。</p>')}
+          `;
+          note.innerHTML = '<strong>日常默认态：</strong>极度干净清爽，不抢戏；需要临时干活时一眼能找到切换口，不需要时完全不打扰。';
+        }
+      }
+
+      // Bind sub-controls
+      document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { openStyle = b.dataset.os; render(); });
+      document.querySelectorAll('[data-oc]').forEach(b => b.onclick = () => { openCase = b.dataset.oc; render(); });
+      document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { memStyle = b.dataset.ms; render(); });
+      document.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => { modelChoice = b.dataset.mc; render(); });
+      document.querySelectorAll('[data-wm]').forEach(b => b.onclick = () => { workMode = b.dataset.wm === 'true'; render(); });
+    }
+
+    document.querySelectorAll('[data-scen]').forEach(btn => {
+      btn.onclick = () => { scen = btn.dataset.scen; render(); };
+    });
+
+    render();
+  </script>
+</body>
+</html>

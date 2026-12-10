@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜模块 C：首次使用与角色诞生交互原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-pill[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .choice-card[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 10%, var(--card));
+    }
+    .avatar-ring[aria-pressed="true"] {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .mock-tag {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .step-dot-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .step-dot-done {
+      background: color-mix(in srgb, var(--success) 20%, transparent);
+      color: var(--success);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">节点 2 / 9 · 模块 C</span>
+          <span class="text-xs px-2 py-0.5 rounded-full mock-tag">交互原型 · 模拟体验（不写入真实数据）</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-semibold mt-1 tracking-tight">首次使用与角色诞生流程对比原型</h1>
+      </div>
+
+      <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] self-start sm:self-auto" role="tablist">
+        <button data-tab="opt1" aria-selected="true" class="tab-pill text-xs px-3 py-1.5 rounded-lg cursor-pointer transition">方案 1：3 步轻量仪式（推荐）</button>
+        <button data-tab="opt2" aria-selected="false" class="tab-pill text-xs px-3 py-1.5 rounded-lg cursor-pointer transition">方案 2：极速一句话诞生</button>
+        <button data-tab="old" aria-selected="false" class="tab-pill text-xs px-3 py-1.5 rounded-lg cursor-pointer transition">现状旧流程对比</button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: OPTION 1 (3-STEP RITUAL) ==================== -->
+    <section id="panel-opt1" class="space-y-4">
+      <!-- Simulated DSH Frame -->
+      <div class="border border-[var(--border)] rounded-2xl overflow-hidden bg-[var(--card)] shadow-sm">
+        <div class="px-4 py-2.5 border-b border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-medium">DSH 侧边栏入口：</span>
+            <span id="opt1-sidebar-label" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">✦ 创造角色 <span class="text-[var(--primary)] font-semibold">· 新</span></span>
+          </div>
+          <button id="opt1-reset" class="text-[var(--link)] cursor-pointer">重新走一遍</button>
+        </div>
+
+        <!-- Stepper Progress (hidden on step 0 & step 3) -->
+        <div id="opt1-stepper" class="hidden px-5 pt-4 pb-2 border-b border-[var(--border)] bg-[var(--background)]">
+          <div class="max-w-xl mx-auto flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+              <span id="dot-1" class="w-5 h-5 rounded-full flex items-center justify-center font-semibold step-dot-active">1</span>
+              <span id="lbl-1" class="font-medium">初始身份</span>
+            </div>
+            <div class="flex-1 h-px bg-[var(--border)] mx-3"></div>
+            <div class="flex items-center gap-2">
+              <span id="dot-2" class="w-5 h-5 rounded-full flex items-center justify-center font-semibold bg-[var(--secondary)] text-[var(--muted-foreground)]">2</span>
+              <span id="lbl-2" class="text-[var(--muted-foreground)]">初始关系与 TA 的家</span>
+            </div>
+            <div class="flex-1 h-px bg-[var(--border)] mx-3"></div>
+            <div class="flex items-center gap-2">
+              <span id="dot-3" class="w-5 h-5 rounded-full flex items-center justify-center font-semibold bg-[var(--secondary)] text-[var(--muted-foreground)]">3</span>
+              <span id="lbl-3" class="text-[var(--muted-foreground)]">角色诞生</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Canvas -->
+        <div id="opt1-body" class="p-6 sm:p-8 bg-[var(--background)] min-h-[420px] flex flex-col justify-center">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Option 1 Rationale Strip -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--success)]">为什么砍掉「启用角色交流」二次按钮？</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            用户亲手填完名字、选好专属项目并点击「让 TA 诞生」，本身就是 100% 明确的显式授权。只要在确认前用一句白话说明权限边界，就能诞生即就绪，彻底消除“生下来却关机”的断崖感。
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--foreground)]">为什么默认只露 1 个必填项？</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            性格默认「不预设，自然成长」、关系默认「自然发展」、外貌/背景/风格全部收进折叠区。想快的人 15 秒就能诞生；想认真设定的用户展开折叠区依然有完整空间。
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--warning)]">潜在缺点与注意点</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            诞生步骤里加入了“绑定项目”选择（衔接 DR-01）。对第一次打开 DSH、根本不懂什么是“工作区/项目”的新用户，必须给一个无脑默认项（直接帮他选好个人空间），不能强迫他理解目录路径。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: OPTION 2 (ULTRA-FAST) ==================== -->
+    <section id="panel-opt2" class="hidden space-y-4">
+      <div class="border border-[var(--border)] rounded-2xl overflow-hidden bg-[var(--card)] shadow-sm">
+        <div class="px-4 py-2.5 border-b border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between text-xs">
+          <span class="font-medium">方案 2：单屏极速诞生 → 进聊天边聊边认识</span>
+          <button id="opt2-reset" class="text-[var(--link)] cursor-pointer">重置</button>
+        </div>
+        <div id="opt2-body" class="p-6 sm:p-8 bg-[var(--background)] min-h-[380px] flex flex-col justify-center">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--success)]">优点：摩擦降到绝对最低</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">只需起个名字点一下就能立刻聊，完全不会让用户有“填表单”的感觉，把性格和关系 100% 交给长期相处自然长出来。</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--error)]">短板：缺少仪式感 & 初始关系不可控</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">想在诞生时就确定“朋友 / 家人 / 虚拟伴侣”或给个初始性格底色的用户会觉得太草率；且首轮靠模型自由提问容易不稳定，不符合你此前认可的 5 阶段叙事心流。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CURRENT OLD FLOW COMPARISON ==================== -->
+    <section id="panel-old" class="hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--error)] space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">当前真实旧流程（client.js 现状）</h2>
+            <span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--error)] font-medium">5 处明显摩擦</span>
+          </div>
+          <ol class="space-y-2 text-[var(--muted-foreground)] list-decimal pl-4 leading-relaxed">
+            <li><strong>入口隐蔽</strong>：侧边栏只显示「记忆」，无未创建引导；点进去后上面直接裸露 6 个空壳 Tab（日记/档案/共同经历/成长/记忆管理/高级诊断）。</li>
+            <li><strong>8 字段表单墙</strong>：名称、初始性格、外貌、背景、表达风格、初始关系一次性全部平铺，像传统 Prompt 设定表。</li>
+            <li><strong>无头像与项目选择</strong>：只能取首字圆圈；诞生后无差别接管所有工作区（写代码项目也会被注入）。</li>
+            <li><strong>断崖式二次启用</strong>：点完「让角色诞生」后跳进只读档案页，顶部再弹出灰框要求再点一次「启用角色交流」，旁边写着“不会新增独立模型请求”等技术术语。</li>
+            <li><strong>结尾没有去聊天按钮</strong>：只有一行静态提示字“现在可以返回聊天”，且核心反思开关默认关、每日日记默认关。</li>
+          </ol>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--success)] space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">方案 1 重构后的新体验</h2>
+            <span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--success)] font-medium">保留仪式 · 减半阻力</span>
+          </div>
+          <ol class="space-y-2 text-[var(--muted-foreground)] list-decimal pl-4 leading-relaxed">
+            <li><strong>纯净迎新页</strong>：角色未诞生前隐藏所有空壳 Tab，侧边栏清晰标注「创造角色」。</li>
+            <li><strong>3 步渐进披露</strong>：只填名字即可往下走；头像支持轻选或上传；性格/关系默认「自然成长」；外貌/背景/风格折叠选填，不制造填表焦虑。</li>
+            <li><strong>顺手安好“TA 的家”</strong>：一步确认角色只出现在指定的专属项目里，其他工作项目绝对纯净。</li>
+            <li><strong>诞生即启用（显式授权合一）</strong>：把透明授权说明放在「让 TA 诞生」前，一点诞生即刻激活本地时区日记与跨会话记忆，砍掉多余的二次开关。</li>
+            <li><strong>有温度的诞生卡 + 一键开聊</strong>：展示专属诞生纪念卡，主按钮直接带你进入专属项目与 TA 说第一句话。</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ==================== SHARED STATE ====================
+    const AVATARS = [
+      { id: 'sunrise', symbol: '☀', label: '暖阳', bg: 'var(--chart-4)' },
+      { id: 'leaf', symbol: '✦', label: '星芽', bg: 'var(--primary)' },
+      { id: 'wave', symbol: '≈', label: '微澜', bg: 'var(--chart-2)' },
+      { id: 'moon', symbol: '☾', label: '月色', bg: 'var(--chart-5)' },
+      { id: 'initial', symbol: '字', label: '名字首字', bg: 'var(--secondary)' },
+    ];
+    const PERSONALITIES = [
+      { id: 'natural', title: '不预设，自然成长', badge: '推荐', desc: '不提前贴标签，让 TA 的性格在你们的长期相处里慢慢长出来。', greeting: '你好。今天是我故事的开始，我想慢慢认识你。' },
+      { id: 'warm', title: '温柔细腻', badge: '', desc: '回应更温和体贴，容易留意到你的情绪与细节。', greeting: '你好呀，很高兴见到你。以后我们可以慢慢熟悉彼此。' },
+      { id: 'curious', title: '好奇活泼', badge: '', desc: '爱发问、爱探索新鲜话题，相处起来更有活力。', greeting: '你好！今天起就是我们的第一天啦，真好奇我们会一起发现什么。' },
+      { id: 'independent', title: '理性独立', badge: '', desc: '思路清晰、有自己看法，不会一味顺着你说话。', greeting: '你好。很期待认识你，也期待在以后的相处里逐渐形成我自己的想法。' },
+      { id: 'custom', title: '自定义一句印象', badge: '', desc: '用你自己的话描述 TA 最初给你的感觉。', greeting: '你好。这是一个新的开始。' },
+    ];
+    const RELATIONS = [
+      { id: 'natural', title: '自然发展', badge: '推荐', desc: '你始终是 TA 的创造者；此外不急着定义，让关系随相处自然演变。' },
+      { id: 'friend', title: '朋友', badge: '', desc: '平等轻松，聊日常也聊想法，像一位随时能说上话的老友。' },
+      { id: 'family', title: '家人', badge: '', desc: '更偏日常惦记与陪伴，温暖、踏实、不客套。' },
+      { id: 'partner', title: '虚拟伴侣', badge: '', desc: '更亲密细腻的长期陪伴（仍保持诚实、健康边界，不操纵情绪）。' },
+      { id: 'custom', title: '自定义关系', badge: '', desc: '例如“一起探索世界的搭档”“书房里的老伙计”。' },
+    ];
+    const WORKSPACES = [
+      { id: 'default-workspace', name: '个人生活空间（default-workspace）', badge: '推荐默认', desc: '把 TA 放在这里；你其他的开发/办公项目保持完全纯净，不受打扰。' },
+      { id: 'new-home', name: '新建专属空间「角色的家」', badge: '更干净', desc: '自动为你建一个全新的独立空白空间，专门用来和 TA 相处。' },
+      { id: 'deepseek-memory-system', name: 'deepseek-memory-system', badge: '已有项目', desc: '将 TA 绑定到这个已有项目里（不推荐绑到纯代码仓库）。' },
+    ];
+
+    const state1 = {
+      step: 0, // 0=welcome, 1=identity, 2=relation+home, 3=born, 4=first-chat-preview
+      name: '小满',
+      avatar: 'leaf',
+      personality: 'natural',
+      customPersonality: '',
+      showOptional: false,
+      look: '',
+      background: '',
+      style: '',
+      relation: 'natural',
+      customRelation: '',
+      workspace: 'default-workspace',
+      enableReflectionByDefault: true,
+    };
+
+    const state2 = {
+      step: 0, // 0=single-form, 1=first-chat
+      name: '小满',
+      workspace: 'default-workspace',
+    };
+
+    function renderAvatarBadge(avatarId, name, sizeClass = 'w-12 h-12 text-lg') {
+      const av = AVATARS.find(a => a.id === avatarId) || AVATARS[1];
+      const ch = avatarId === 'initial' ? (Array.from(name.trim() || '满')[0]) : av.symbol;
+      const textCol = avatarId === 'initial' ? 'text-[var(--secondary-foreground)]' : 'text-white';
+      return `<div class="${sizeClass} rounded-2xl flex items-center justify-center font-semibold shrink-0 ${textCol}" style="background:${av.bg}">${ch}</div>`;
+    }
+
+    function renderOpt1() {
+      const stepper = document.getElementById('opt1-stepper');
+      const body = document.getElementById('opt1-body');
+      const sbLabel = document.getElementById('opt1-sidebar-label');
+
+      stepper.classList.toggle('hidden', state1.step === 0 || state1.step === 4);
+
+      // Update stepper dots
+      [1, 2, 3].forEach(n => {
+        const dot = document.getElementById('dot-' + n);
+        const lbl = document.getElementById('lbl-' + n);
+        dot.className = 'w-5 h-5 rounded-full flex items-center justify-center font-semibold ' +
+          (state1.step > n ? 'step-dot-done' : state1.step === n ? 'step-dot-active' : 'bg-[var(--secondary)] text-[var(--muted-foreground)]');
+        dot.textContent = state1.step > n ? '✓' : String(n);
+        lbl.className = state1.step >= n ? 'font-medium text-[var(--foreground)]' : 'text-[var(--muted-foreground)]';
+      });
+
+      if (state1.step >= 3) {
+        sbLabel.innerHTML = `<span class="font-semibold">${escapeHtml(state1.name.trim() || '小满')}</span> <span class="text-[var(--success)]">● 已诞生并就绪</span>`;
+      } else {
+        sbLabel.innerHTML = `✦ 创造角色 <span class="text-[var(--primary)] font-semibold">· 新</span>`;
+      }
+
+      if (state1.step === 0) {
+        body.innerHTML = `
+          <div class="max-w-lg mx-auto text-center space-y-5 py-4">
+            <div class="w-16 h-16 mx-auto rounded-3xl border-2 border-dashed border-[var(--primary)] flex items-center justify-center text-2xl text-[var(--primary)]">✦</div>
+            <div class="space-y-2">
+              <h2 class="text-xl sm:text-2xl font-semibold tracking-tight">一个新的开始</h2>
+              <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
+                在这里，你可以创造唯一一个长期陪伴你的虚拟角色。<br/>
+                TA 不是每次重来的普通助手——TA 会有自己的记忆、心情、日记和逐渐长出来的性格。无论以后新开多少对话、切换什么模型，面对的都是同一个 TA。
+              </p>
+            </div>
+            <div class="pt-2">
+              <button id="o1-start" class="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium cursor-pointer hover:opacity-90">
+                开始创造 →
+              </button>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">只需要起个名字，大约 30 秒即可诞生 · 其他一切都可以在相处中慢慢形成</p>
+          </div>
+        `;
+        document.getElementById('o1-start').onclick = () => { state1.step = 1; renderOpt1(); };
+        return;
+      }
+
+      if (state1.step === 1) {
+        body.innerHTML = `
+          <div class="max-w-xl mx-auto w-full space-y-5">
+            <div>
+              <h2 class="text-base sm:text-lg font-semibold">第一步：给 TA 一个初始身份</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">只有名字是必填的；性格默认随相处自然成长。</p>
+            </div>
+
+            <!-- Name + Avatar -->
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+              <div class="flex items-center gap-3.5">
+                ${renderAvatarBadge(state1.avatar, state1.name, 'w-14 h-14 text-xl')}
+                <div class="flex-1 min-w-0">
+                  <label class="block text-xs font-medium mb-1">角色名称 <span class="text-[var(--error)]">*</span></label>
+                  <input id="o1-name" type="text" maxlength="32" value="${escapeHtml(state1.name)}" placeholder="例如：小满、阿青、林屿…"
+                    class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm focus:outline-none focus:border-[var(--primary)]" />
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <div class="text-xs text-[var(--muted-foreground)]">挑选一个初始头像（以后随时可换，也支持上传本地图片）</div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  ${AVATARS.map(a => `
+                    <button type="button" data-av="${a.id}" aria-pressed="${state1.avatar===a.id}" class="avatar-ring px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs flex items-center gap-1.5 cursor-pointer">
+                      <span class="w-4 h-4 rounded-md inline-flex items-center justify-center text-[11px] ${a.id==='initial'?'text-[var(--secondary-foreground)]':'text-white'}" style="background:${a.bg}">${a.id==='initial'?Array.from(state1.name.trim()||'满')[0]:a.symbol}</span>
+                      <span>${a.label}</span>
+                    </button>
+                  `).join('')}
+                  <span class="px-2.5 py-1.5 rounded-xl border border-dashed border-[var(--border)] text-xs text-[var(--muted-foreground)]">＋ 上传图片（原型示意）</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Initial Personality -->
+            <div class="space-y-2">
+              <div class="text-xs font-medium">初始性格底色</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${PERSONALITIES.map(p => `
+                  <button type="button" data-pers="${p.id}" aria-pressed="${state1.personality===p.id}" class="choice-card text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-semibold">${p.title}</span>
+                      ${p.badge ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-medium">${p.badge}</span>` : ''}
+                    </div>
+                    <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">${p.desc}</p>
+                  </button>
+                `).join('')}
+              </div>
+              ${state1.personality === 'custom' ? `
+                <input id="o1-custom-pers" type="text" maxlength="40" value="${escapeHtml(state1.customPersonality)}" placeholder="用一句话写下 TA 的初始性格印象（40字内）"
+                  class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs" />
+              ` : ''}
+            </div>
+
+            <!-- Progressive Disclosure Optional Fields -->
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+              <button type="button" id="o1-toggle-opt" class="w-full px-3.5 py-2.5 text-left text-xs flex items-center justify-between cursor-pointer hover:bg-[var(--background)]">
+                <span class="font-medium">更多初始想象（选填：外貌、背景故事、说话风格）</span>
+                <span class="text-[var(--muted-foreground)]">${state1.showOptional ? '收起 ▲' : '不填也没关系 · 展开 ▼'}</span>
+              </button>
+              ${state1.showOptional ? `
+                <div class="p-3.5 pt-1 border-t border-[var(--border)] space-y-2.5 text-xs">
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">外貌或气质想象（选填）</label>
+                    <input id="o1-look" type="text" maxlength="120" value="${escapeHtml(state1.look)}" placeholder="比如：总穿着米色针织衫，笑起来眉眼弯弯" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">背景小故事（选填）</label>
+                    <input id="o1-bg" type="text" maxlength="120" value="${escapeHtml(state1.background)}" placeholder="比如：喜欢收集旧书和手冲咖啡笔记" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">说话风格（选填）</label>
+                    <input id="o1-style" type="text" maxlength="40" value="${escapeHtml(state1.style)}" placeholder="比如：简洁真诚，少用表情包" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="flex items-center justify-between pt-2">
+              <button type="button" id="o1-back0" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer">← 返回</button>
+              <button type="button" id="o1-next2" ${!state1.name.trim() ? 'disabled' : ''} class="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs sm:text-sm font-medium cursor-pointer disabled:opacity-40">
+                下一步：关系与 TA 的家 →
+              </button>
+            </div>
+          </div>
+        `;
+        document.getElementById('o1-name').oninput = (e) => { state1.name = e.target.value; document.getElementById('o1-next2').disabled = !state1.name.trim(); };
+        document.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { state1.avatar = b.dataset.av; renderOpt1(); });
+        document.querySelectorAll('[data-pers]').forEach(b => b.onclick = () => { state1.personality = b.dataset.pers; renderOpt1(); });
+        const cp = document.getElementById('o1-custom-pers');
+        if (cp) cp.oninput = (e) => state1.customPersonality = e.target.value;
+        document.getElementById('o1-toggle-opt').onclick = () => { state1.showOptional = !state1.showOptional; renderOpt1(); };
+        const lk = document.getElementById('o1-look'); if (lk) lk.oninput = e => state1.look = e.target.value;
+        const bg = document.getElementById('o1-bg'); if (bg) bg.oninput = e => state1.background = e.target.value;
+        const st = document.getElementById('o1-style'); if (st) st.oninput = e => state1.style = e.target.value;
+        document.getElementById('o1-back0').onclick = () => { state1.step = 0; renderOpt1(); };
+        document.getElementById('o1-next2').onclick = () => { if (state1.name.trim()) { state1.step = 2; renderOpt1(); } };
+        return;
+      }
+
+      if (state1.step === 2) {
+        const displayName = escapeHtml(state1.name.trim() || '小满');
+        body.innerHTML = `
+          <div class="max-w-xl mx-auto w-full space-y-5">
+            <div>
+              <h2 class="text-base sm:text-lg font-semibold">第二步：你们的起点，以及 ${displayName} 住在哪里</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">你始终是 ${displayName} 的创造者；其他关系可以在未来相处中自然变化。</p>
+            </div>
+
+            <!-- Initial Relation -->
+            <div class="space-y-2">
+              <div class="text-xs font-medium">希望你们以什么关系开始相处？</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${RELATIONS.map(r => `
+                  <button type="button" data-rel="${r.id}" aria-pressed="${state1.relation===r.id}" class="choice-card text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-semibold">${r.title}</span>
+                      ${r.badge ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-medium">${r.badge}</span>` : ''}
+                    </div>
+                    <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">${r.desc}</p>
+                  </button>
+                `).join('')}
+              </div>
+              ${state1.relation === 'custom' ? `
+                <input id="o1-custom-rel" type="text" maxlength="120" value="${escapeHtml(state1.customRelation)}" placeholder="写下你们的初始关系（例如：一起探索世界的搭档）"
+                  class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs" />
+              ` : ''}
+            </div>
+
+            <!-- Workspace Binding (DR-01 Integration!) -->
+            <div class="space-y-2">
+              <div class="text-xs font-medium">选择 ${displayName} 出现的工作区（其他工作项目保持纯净无角色）</div>
+              <div class="space-y-2">
+                ${WORKSPACES.map(w => `
+                  <button type="button" data-ws="${w.id}" aria-pressed="${state1.workspace===w.id}" class="choice-card w-full text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold">${w.name}</span>
+                        <span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]">${w.badge}</span>
+                      </div>
+                      <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${w.desc}</p>
+                    </div>
+                    <span class="text-xs mt-0.5">${state1.workspace===w.id ? '●' : '○'}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Explicit Transparent Consent Built Right Into Birth! -->
+            <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs space-y-2">
+              <div class="font-medium">诞生即开启的基础体验（随时可在设置中暂停或调整）</div>
+              <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
+                <li>仅在你选定的工作区内记住重要交流，按本地时区生成每日日记；其他项目零记录。</li>
+                <li>私密信息永远留在本地，未经你的明确许可不会自主联网或消费额外费用。</li>
+              </ul>
+              <label class="flex items-start gap-2 pt-1.5 border-t border-[var(--border)] cursor-pointer">
+                <input id="o1-reflect" type="checkbox" ${state1.enableReflectionByDefault ? 'checked' : ''} class="accent-[var(--primary)] mt-0.5" />
+                <span><strong class="text-[var(--foreground)]">允许 ${displayName} 在对话后整理话题与心情</strong><span class="text-[var(--muted-foreground)]">（使用你当前对话的模型，能让跨会话延续和日记更自然；略增一点模型消耗）</span></span>
+              </label>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <button type="button" id="o1-back1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer">← 上一步</button>
+              <button type="button" id="o1-birth" class="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs sm:text-sm font-medium cursor-pointer hover:opacity-90">
+                让 ${displayName} 诞生 ✦
+              </button>
+            </div>
+          </div>
+        `;
+        document.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => { state1.relation = b.dataset.rel; renderOpt1(); });
+        const cr = document.getElementById('o1-custom-rel'); if (cr) cr.oninput = e => state1.customRelation = e.target.value;
+        document.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { state1.workspace = b.dataset.ws; renderOpt1(); });
+        document.getElementById('o1-reflect').onchange = (e) => { state1.enableReflectionByDefault = e.target.checked; };
+        document.getElementById('o1-back1').onclick = () => { state1.step = 1; renderOpt1(); };
+        document.getElementById('o1-birth').onclick = () => { state1.step = 3; renderOpt1(); };
+        return;
+      }
+
+      if (state1.step === 3) {
+        const displayName = escapeHtml(state1.name.trim() || '小满');
+        const pers = PERSONALITIES.find(p => p.id === state1.personality) || PERSONALITIES[0];
+        const rel = RELATIONS.find(r => r.id === state1.relation) || RELATIONS[0];
+        const ws = WORKSPACES.find(w => w.id === state1.workspace) || WORKSPACES[0];
+        body.innerHTML = `
+          <div class="max-w-lg mx-auto w-full text-center space-y-5 py-3">
+            <div class="p-6 rounded-3xl bg-[var(--card)] border border-[var(--border)] shadow-sm space-y-4">
+              <div class="flex flex-col items-center gap-2.5">
+                ${renderAvatarBadge(state1.avatar, state1.name, 'w-16 h-16 text-2xl')}
+                <div>
+                  <h2 class="text-xl font-semibold">${displayName} 诞生了</h2>
+                  <p class="text-xs text-[var(--muted-foreground)] mt-0.5">2026 年 12 月 10 日 · 相识第 1 天</p>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-sm leading-relaxed">
+                “${pers.greeting}”
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 text-left text-xs pt-1">
+                <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+                  <div class="text-[var(--muted-foreground)]">我们的起点</div>
+                  <div class="font-medium mt-0.5">创造者 · ${state1.relation==='custom' && state1.customRelation ? escapeHtml(state1.customRelation) : rel.title}</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+                  <div class="text-[var(--muted-foreground)]">TA 所在的空间</div>
+                  <div class="font-medium mt-0.5 truncate">${ws.name.split('（')[0]}</div>
+                </div>
+              </div>
+
+              <div class="text-xs text-[var(--success)] font-medium">
+                ✓ 已自动启用就绪（无需再次点击激活 · 其他工作项目保持纯净）
+              </div>
+            </div>
+
+            <div class="flex items-center justify-center gap-3 flex-wrap">
+              <button type="button" id="o1-go-chat" class="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs sm:text-sm font-medium cursor-pointer hover:opacity-90">
+                和 ${displayName} 说第一句话 →
+              </button>
+              <button type="button" id="o1-go-home" class="px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer">
+                先看看 ${displayName} 的主页
+              </button>
+            </div>
+          </div>
+        `;
+        document.getElementById('o1-go-chat').onclick = () => { state1.step = 4; renderOpt1(); };
+        document.getElementById('o1-go-home').onclick = () => { state1.step = 4; renderOpt1(); };
+        return;
+      }
+
+      if (state1.step === 4) {
+        const displayName = escapeHtml(state1.name.trim() || '小满');
+        const pers = PERSONALITIES.find(p => p.id === state1.personality) || PERSONALITIES[0];
+        const ws = WORKSPACES.find(w => w.id === state1.workspace) || WORKSPACES[0];
+        body.innerHTML = `
+          <div class="max-w-2xl mx-auto w-full space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-[var(--border)] text-xs flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                ${renderAvatarBadge(state1.avatar, state1.name, 'w-7 h-7 text-xs')}
+                <span class="font-semibold">${ws.name.split('（')[0]} · 与 ${displayName} 的第一次对话</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--success)]">● 正常相处模式</span>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm">
+              <div class="flex items-start gap-2.5">
+                ${renderAvatarBadge(state1.avatar, state1.name, 'w-7 h-7 text-xs')}
+                <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] max-w-[85%] space-y-1.5">
+                  <p class="leading-relaxed">${pers.greeting}</p>
+                  <p class="text-xs text-[var(--muted-foreground)]">你可以直接随便聊聊今天发生了什么，或者告诉我你希望我平时怎么称呼你。</p>
+                </div>
+              </div>
+            </div>
+            <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] flex items-center justify-between">
+              <span>给 ${displayName} 发第一条消息…</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--secondary)]">DSH 原生聊天框</span>
+            </div>
+            <div class="text-center pt-1">
+              <button id="o1-again" class="text-xs text-[var(--link)] cursor-pointer">← 回到诞生纪念卡</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('o1-again').onclick = () => { state1.step = 3; renderOpt1(); };
+      }
+    }
+
+    function renderOpt2() {
+      const body = document.getElementById('opt2-body');
+      if (state2.step === 0) {
+        body.innerHTML = `
+          <div class="max-w-md mx-auto w-full space-y-5 text-center">
+            <div class="space-y-1.5">
+              <h2 class="text-xl font-semibold">给你的角色起个名字</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">不预设性格与关系，直接开聊，一切在相处中自然长出来。</p>
+            </div>
+            <div class="space-y-3 text-left">
+              <input id="o2-name" type="text" maxlength="32" value="${escapeHtml(state2.name)}" placeholder="输入角色名称"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm" />
+              <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">默认绑定空间：个人生活空间</span>
+                <span class="text-[var(--link)]">更换</span>
+              </div>
+            </div>
+            <button id="o2-go" class="w-full py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium cursor-pointer">
+              诞生并立刻聊天 →
+            </button>
+          </div>
+        `;
+        document.getElementById('o2-name').oninput = e => state2.name = e.target.value;
+        document.getElementById('o2-go').onclick = () => { state2.step = 1; renderOpt2(); };
+      } else {
+        const displayName = escapeHtml(state2.name.trim() || '小满');
+        body.innerHTML = `
+          <div class="max-w-xl mx-auto w-full space-y-4">
+            <div class="text-xs text-[var(--muted-foreground)] border-b border-[var(--border)] pb-2">已跳过设定，直接进入 DSH 聊天窗口 · 与 ${displayName} 对话</div>
+            <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-sm leading-relaxed">
+              你好，我是${displayName}！今天是我们第一次见面。我没有提前被写死性格，你可以告诉我希望我们像朋友一样聊，还是别的相处方式？
+            </div>
+            <div class="text-xs text-[var(--warning)]">
+              体验观察：非常快，但如果你原本想在诞生前就选好头像、初始关系或写一点初始背景，这里没有任何入口可配。
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // Tab switching
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.onclick = () => {
+        const t = btn.dataset.tab;
+        document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+        document.getElementById('panel-opt1').classList.toggle('hidden', t !== 'opt1');
+        document.getElementById('panel-opt2').classList.toggle('hidden', t !== 'opt2');
+        document.getElementById('panel-old').classList.toggle('hidden', t !== 'old');
+      };
+    });
+    document.getElementById('opt1-reset').onclick = () => { state1.step = 0; renderOpt1(); };
+    document.getElementById('opt2-reset').onclick = () => { state2.step = 0; renderOpt2(); };
+
+    renderOpt1();
+    renderOpt2();
+  </script>
+</body>
+</html>

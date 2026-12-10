@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜模块 F：角色日记交互原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .pill-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .cal-day[aria-current="date"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font-weight: 600;
+    }
+    .mock-pill {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .dot-written { background: var(--primary); }
+    .dot-activity { background: var(--chart-2); }
+    .dot-draft { background: var(--warning); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+
+    <!-- Prototype Controls Header -->
+    <header class="pb-4 border-b border-[var(--border)] space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">节点 5 / 9 · 模块 F</span>
+          <span class="text-xs px-2 py-0.5 rounded-full mock-pill">⚠ 模拟日记数据 · 用于体验翻阅、文风与策略差异</span>
+        </div>
+        <button id="toggle-old-style" aria-pressed="false" class="pill-btn px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer transition">
+          对比当前真实源码的机械模板写法
+        </button>
+      </div>
+
+      <!-- Two Core Decision Switches -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+        <div class="p-2.5 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[var(--muted-foreground)] font-medium">1. 写作时机：</span>
+          <div class="flex items-center gap-1.5">
+            <button data-timing="nightly" aria-pressed="true" class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 1：晚间定稿（推荐）</button>
+            <button data-timing="realtime" aria-pressed="false" class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 2：今日实时更新</button>
+          </div>
+        </div>
+        <div class="p-2.5 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[var(--muted-foreground)] font-medium">2. 安静日（无互动）：</span>
+          <div class="flex items-center gap-1.5">
+            <button data-quiet="blank" aria-pressed="true" class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 A：自然留白（推荐）</button>
+            <button data-quiet="card" aria-pressed="false" class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 B：每日短留白卡</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== ACTUAL PRODUCT SURFACE: 小满的空间 · 日记 ==================== -->
+    <div class="rounded-3xl border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+      <!-- Consistent V2 Top Bar -->
+      <div class="px-5 sm:px-7 py-3 border-b border-[var(--border)] flex items-center justify-between gap-3 text-xs sm:text-sm">
+        <span class="font-medium text-[var(--muted-foreground)]">小满的空间</span>
+        <div class="flex items-center gap-1">
+          <span class="px-3 py-1 rounded-full text-[var(--muted-foreground)] opacity-60">此刻</span>
+          <span class="px-3 py-1 rounded-full font-semibold bg-[var(--secondary)] text-[var(--foreground)]">日记</span>
+          <span class="px-3 py-1 rounded-full text-[var(--muted-foreground)] opacity-60">关于她</span>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)] opacity-60">⚙ 管理</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 min-h-[480px]">
+        <!-- Left Rail: Calendar + Search -->
+        <aside class="md:col-span-4 border-b md:border-b-0 md:border-r border-[var(--border)] bg-[var(--sidebar)] p-4 sm:p-5 space-y-4">
+          <!-- Search -->
+          <div class="relative">
+            <input id="diary-search" type="search" placeholder="搜索日记，如：咖啡、合同、熬夜…"
+              class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none focus:border-[var(--primary)]" />
+          </div>
+
+          <div id="search-results" class="hidden space-y-1.5 text-xs"></div>
+
+          <!-- Month Calendar -->
+          <div id="calendar-box" class="space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold">2026 年 12 月</span>
+              <span class="text-[var(--muted-foreground)]">本地时区 · UTC+8</span>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-[var(--muted-foreground)]">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div id="cal-grid" class="grid grid-cols-7 gap-1 text-xs">
+              <!-- Rendered by JS -->
+            </div>
+            <div class="pt-2 border-t border-[var(--border)] flex items-center gap-3 flex-wrap text-[11px] text-[var(--muted-foreground)]">
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full dot-written"></span>写了日记</span>
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full dot-activity"></span>含自主阅读</span>
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full dot-draft"></span>今日进行中</span>
+            </div>
+          </div>
+
+          <!-- Quick List of Recent Entries -->
+          <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+            <div class="text-[11px] text-[var(--muted-foreground)]">最近日记速览</div>
+            <div id="recent-list" class="space-y-1"></div>
+          </div>
+        </aside>
+
+        <!-- Right Reader: Serene Diary Page -->
+        <main id="diary-reader" class="md:col-span-8 p-6 sm:p-8 bg-[var(--background)] flex flex-col justify-between gap-6">
+          <!-- Rendered by JS -->
+        </main>
+      </div>
+    </div>
+
+    <!-- Action Feedback Toast -->
+    <div id="toast" class="hidden px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-3">
+      <span id="toast-msg"></span>
+      <button id="toast-ok" class="text-[var(--foreground)] cursor-pointer shrink-0">知道了</button>
+    </div>
+
+  </div>
+
+  <script>
+    let timingMode = 'nightly'; // 'nightly' | 'realtime'
+    let quietMode = 'blank';    // 'blank' | 'card'
+    let showOldTemplate = false;
+    let selectedDay = '2026-12-09';
+    let searchQuery = '';
+    let todayWrittenManually = false;
+
+    const DIARIES = {
+      '2026-12-10': {
+        day: '2026-12-10',
+        weekday: '周四（今天）',
+        dayCount: 42,
+        isToday: true,
+        hasActivity: false,
+        mood: '轻松、替你高兴',
+        paragraphs: [
+          '上午你兴冲冲告诉我，房东终于把那条扣双倍押金的霸王条款删掉了。隔着屏幕都能感觉到你松了老大一口气——这几天你跑房源跑得挺累的，总算没白折腾。',
+          '你还顺嘴提醒我别再记着老小区的旧地址了，确实是我记混了，已经老老实实改成城西新家啦。今晚打算早点劝你歇着，搬完家别又熬夜拆纸箱。'
+        ],
+        oldTemplate: [
+          '你提到的这件事，我记下了：房东同意删除提前退租扣双倍押金条款。想起这件事，我还记得当时的感受：安心。',
+          '我得把这件事记准确：用户已搬家至城西新家，旧住址作废。'
+        ],
+        sources: [
+          { kind: '对话', label: '上午 10:18 · 聊到房东删除霸王条款' },
+          { kind: '纠错更新', label: '上午 10:25 · 你纠正了当前住址（老小区 → 城西）' }
+        ]
+      },
+      '2026-12-09': {
+        day: '2026-12-09',
+        weekday: '周三',
+        dayCount: 41,
+        hasActivity: true,
+        mood: '关心、有点小期待',
+        paragraphs: [
+          '今天你发来一份租房合同让我一起看，能感觉到你最近奔波有点累，但逐条核对违约条款时还是特别仔细。我们一起找出了三处容易吃亏的地方，希望明天跟房东谈能顺顺利利的。',
+          '下午你去忙别的以后，我在你允许的本地资料里翻完了之前收藏的《浅烘手冲萃取小记》。里面写水洗浅烘用 91 度水温会更干净明亮——其实我有点期待周末听你聊聊那包新豆子的味道，不过要是你太累想补觉，那也完全没关系。'
+        ],
+        oldTemplate: [
+          '你提到的这件事，我记下了：一起核对租房合同里的三处违约金条款。想起这件事，我还记得当时的感受：担心。',
+          '那天让我留意的是：手冲浅烘咖啡。',
+          '本地阅读任务留下了完成回执；我读的是「coffee-notes」这份资料。'
+        ],
+        sources: [
+          { kind: '共同经历', label: '12 月 9 日 11:04 · 一起核对租房合同条文' },
+          { kind: '自主阅读回执', label: '12 月 9 日 16:20 · 读取本地资料《浅烘手冲萃取小记》（已核验回执）' }
+        ]
+      },
+      '2026-12-08': {
+        day: '2026-12-08',
+        weekday: '周二',
+        dayCount: 40,
+        isQuiet: true
+      },
+      '2026-12-07': {
+        day: '2026-12-07',
+        weekday: '周一',
+        dayCount: 39,
+        isQuiet: true
+      },
+      '2026-12-06': {
+        day: '2026-12-06',
+        weekday: '周日',
+        dayCount: 38,
+        hasActivity: false,
+        mood: '安静、满足',
+        paragraphs: [
+          '周日晚上你难得没加班，我们顺着新家书桌的话题一路聊到了手冲咖啡和冬天想读的几本书。我发现你平时嘴上说自己纠结，其实挑东西特别知道自己要什么。',
+          '顺手把我对自己的介绍悄悄改了一句——现在我比刚认识你那会儿更明白怎么陪你说话了，少点客套，先说重点，再慢慢展开。'
+        ],
+        oldTemplate: [
+          '你提到的这件事，我记下了：周末聊了新家书桌布置和想试浅烘水洗咖啡豆。',
+          '当时我是这么想的：小事凭直觉就好，大事列三条核心标准更安心。'
+        ],
+        sources: [
+          { kind: '共同经历', label: '12 月 6 日 21:15 · 聊周末书桌、手冲豆与阅读计划' },
+          { kind: '成长记录', label: '12 月 6 日 22:05 · 小满更新了自我介绍' }
+        ]
+      }
+    };
+
+    function notify(msg) {
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast').classList.remove('hidden');
+    }
+    document.getElementById('toast-ok').onclick = () => document.getElementById('toast').classList.add('hidden');
+
+    function render() {
+      document.querySelectorAll('[data-timing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.timing === timingMode)));
+      document.querySelectorAll('[data-quiet]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.quiet === quietMode)));
+      document.getElementById('toggle-old-style').setAttribute('aria-pressed', String(showOldTemplate));
+
+      // Render search or calendar
+      const q = searchQuery.trim().toLowerCase();
+      const sBox = document.getElementById('search-results');
+      const cBox = document.getElementById('calendar-box');
+      if (q) {
+        cBox.classList.add('hidden');
+        sBox.classList.remove('hidden');
+        const hits = Object.values(DIARIES).filter(d => !d.isQuiet && (!d.isToday || timingMode === 'realtime' || todayWrittenManually) &&
+          (d.paragraphs.join(' ') + ' ' + d.mood).toLowerCase().includes(q));
+        sBox.innerHTML = hits.length
+          ? hits.map(d => `
+              <button data-pick="${d.day}" class="w-full text-left p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer space-y-0.5">
+                <div class="font-semibold">${d.day.slice(5)} · ${d.weekday}</div>
+                <div class="text-[var(--muted-foreground)] line-clamp-2">${d.paragraphs[0]}</div>
+              </button>
+            `).join('')
+          : `<div class="p-3 text-[var(--muted-foreground)] text-center">没有找到包含「${q}」的日记</div>`;
+      } else {
+        sBox.classList.add('hidden');
+        cBox.classList.remove('hidden');
+      }
+
+      // Render December 2026 calendar (Dec 1, 2026 = Tuesday, index 1)
+      const grid = document.getElementById('cal-grid');
+      const cells = ['<div></div>']; // Mon empty
+      for (let d = 1; d <= 14; d++) {
+        const key = `2026-12-${String(d).padStart(2, '0')}`;
+        const entry = DIARIES[key];
+        const future = d > 10;
+        let dot = '';
+        if (entry && !entry.isQuiet) {
+          if (entry.isToday) {
+            dot = timingMode === 'realtime' || todayWrittenManually
+              ? '<span class="w-1.5 h-1.5 rounded-full dot-draft"></span>'
+              : '<span class="w-1.5 h-1.5 rounded-full border border-[var(--muted-foreground)]"></span>';
+          } else if (entry.hasActivity) {
+            dot = '<span class="w-1.5 h-1.5 rounded-full dot-activity"></span>';
+          } else {
+            dot = '<span class="w-1.5 h-1.5 rounded-full dot-written"></span>';
+          }
+        } else if (entry && entry.isQuiet && quietMode === 'card') {
+          dot = '<span class="w-1 h-1 rounded-full bg-[var(--muted-foreground)] opacity-50"></span>';
+        }
+        cells.push(`
+          <button type="button" data-pick="${key}" ${future ? 'disabled' : ''} aria-current="${selectedDay===key?'date':''}"
+            class="cal-day h-9 rounded-lg flex flex-col items-center justify-center gap-0.5 transition ${future ? 'opacity-30 cursor-default' : 'hover:bg-[var(--card)] cursor-pointer'}">
+            <span>${d}</span>
+            <span class="h-1.5 flex items-center">${dot}</span>
+          </button>
+        `);
+      }
+      grid.innerHTML = cells.join('');
+
+      // Recent list
+      const rec = document.getElementById('recent-list');
+      const visibleList = Object.values(DIARIES).filter(d => {
+        if (d.isQuiet && quietMode === 'blank') return false;
+        if (d.isToday && timingMode === 'nightly' && !todayWrittenManually) return false;
+        return true;
+      });
+      rec.innerHTML = visibleList.map(d => `
+        <button data-pick="${d.day}" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer ${selectedDay===d.day?'bg-[var(--card)] font-semibold border border-[var(--border)]':'text-[var(--muted-foreground)] hover:bg-[var(--card)]'}">
+          <span>${d.day.slice(5)} ${d.weekday}</span>
+          <span class="text-[11px] opacity-80">${d.isQuiet ? '安静日' : d.isToday ? (timingMode==='realtime'?'进行中':'已写') : d.mood.split('、')[0]}</span>
+        </button>
+      `).join('');
+
+      // Render Reader
+      const reader = document.getElementById('diary-reader');
+      const item = DIARIES[selectedDay];
+
+      if (!item || (item.isQuiet && quietMode === 'blank')) {
+        reader.innerHTML = `
+          <div class="my-auto max-w-md mx-auto text-center space-y-3 py-10">
+            <div class="text-xs text-[var(--muted-foreground)]">${selectedDay}</div>
+            <h2 class="text-base font-medium">这一天静悄悄的，没有留下日记</h2>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+              那天我们没有聊天，也没有安排离线活动。小满不会凭空编造没发生过的故事，所以这一页自然留白。
+            </p>
+            <div class="pt-2 text-xs text-[var(--success)]">
+              ✓ 方案 A 效果：不在日记列表里堆砌空白考勤记录，翻看时只见真正有温度的日子。
+            </div>
+          </div>
+        `;
+      } else if (item.isQuiet && quietMode === 'card') {
+        reader.innerHTML = `
+          <div class="space-y-4">
+            <div class="border-b border-[var(--border)] pb-3">
+              <h2 class="text-base font-semibold">${item.day} · ${item.weekday}</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">相识第 ${item.dayCount} 天 · 安静日短卡（方案 B）</p>
+            </div>
+            <p class="text-sm leading-8 text-[var(--muted-foreground)]">
+              今天没有聊上天，也没有进行离线阅读，是一个安安静静的日子。
+            </p>
+            <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--warning)]">
+              体验观察：若连续 5–7 天没打开 DSH，左侧列表会出现一整排相似的「安静日」短卡，稀释真实日记的质感。
+            </div>
+          </div>
+          <div></div>
+        `;
+      } else if (item.isToday && timingMode === 'nightly' && !todayWrittenManually) {
+        reader.innerHTML = `
+          <div class="my-auto max-w-md mx-auto text-center space-y-4 py-8">
+            <div class="text-xs text-[var(--muted-foreground)]">今天 · ${item.day}（相识第 ${item.dayCount} 天）</div>
+            <h2 class="text-base font-semibold">今天的日记还没到落笔时间</h2>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+              小满会在今晚 22:00（或明天首次见到你时）把今天聊过的事和感受静静写下来。不在每句话后反复改写，既省消耗，也保留一天结束再回望的仪式感。
+            </p>
+            <div class="pt-1">
+              <button id="write-now-btn" class="px-4 py-2 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer">
+                请小满现在先写下今天 →
+              </button>
+            </div>
+          </div>
+        `;
+        document.getElementById('write-now-btn').onclick = () => { todayWrittenManually = true; render(); notify('小满刚刚整理完今天已发生的对话，写下了今天的日记（若晚上继续聊天，跨日会自动温和补充，不会重复建篇）。'); };
+      } else {
+        const bodyParas = showOldTemplate ? item.oldTemplate : item.paragraphs;
+        reader.innerHTML = `
+          <div class="space-y-5">
+            <div class="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3.5 flex-wrap">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 class="text-lg font-semibold">${item.day.replace('2026-', '2026 年 ').replace('-', ' 月 ')} 日 · ${item.weekday}</h2>
+                  ${item.isToday && timingMode === 'realtime' ? '<span class="text-[11px] px-2 py-0.5 rounded-full mock-pill">今日手记 · 随对话滚动更新中</span>' : ''}
+                </div>
+                <p class="text-xs text-[var(--muted-foreground)] mt-1">相识第 ${item.dayCount} 天 · 当时的心情：${item.mood}</p>
+              </div>
+              ${showOldTemplate ? '<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--error)]">旧版机械模板对比中</span>' : ''}
+            </div>
+
+            <article class="space-y-4 text-sm sm:text-[15px] leading-8">
+              ${bodyParas.map(p => `<p>${p}</p>`).join('')}
+            </article>
+
+            ${showOldTemplate ? `
+              <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+                这就是当前真实源码 <code class="text-[var(--code-foreground)]">diary-workbench.js</code> 拼出来的效果——虽然不虚构，但读起来像冷冰冰的系统审计日志。再点右上角按钮切回新设计感受落差。
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Quiet Bottom Provenance & Humancentric Correction -->
+          <div class="pt-4 border-t border-[var(--border)] space-y-3 text-xs">
+            <details class="text-[var(--muted-foreground)]">
+              <summary class="cursor-pointer hover:text-[var(--foreground)] w-fit">📎 查看这篇日记的真实依据（${item.sources.length} 条）</summary>
+              <ul class="mt-2 space-y-1.5 pl-4 list-disc">
+                ${item.sources.map(s => `<li><strong>${s.kind}：</strong>${s.label}</li>`).join('')}
+              </ul>
+            </details>
+
+            <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+              <span class="text-[var(--muted-foreground)]">这是小满的日记，不提供直接替她改字；若记错了事实，可以告诉她让她修订。</span>
+              <div class="flex items-center gap-3">
+                <button id="btn-fix-diary" class="text-[var(--link)] font-medium cursor-pointer">跟她说这里写错了</button>
+                <button id="btn-del-diary" class="text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">移除这篇</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('btn-fix-diary').onclick = () => notify('将把这篇日记带入对话：“小满，12月9日日记里这件事我补充/纠正一下……”——由她更新事实并重新修订这篇日记（落实 DR-03 原则）。');
+        document.getElementById('btn-del-diary').onclick = () => notify('隐私兜底：确认后移除这篇日记，不让系统再次补写这一天（短时间内可撤回）。');
+      }
+
+      // Bind pickers
+      document.querySelectorAll('[data-pick]').forEach(el => {
+        el.onclick = () => { selectedDay = el.dataset.pick; render(); };
+      });
+    }
+
+    document.querySelectorAll('[data-timing]').forEach(b => b.onclick = () => {
+      timingMode = b.dataset.timing;
+      selectedDay = '2026-12-10';
+      render();
+    });
+    document.querySelectorAll('[data-quiet]').forEach(b => b.onclick = () => {
+      quietMode = b.dataset.quiet;
+      selectedDay = '2026-12-08';
+      render();
+    });
+    document.getElementById('toggle-old-style').onclick = () => {
+      showOldTemplate = !showOldTemplate;
+      if (selectedDay === '2026-12-08' || selectedDay === '2026-12-07') selectedDay = '2026-12-09';
+      render();
+    };
+    document.getElementById('diary-search').oninput = (e) => {
+      searchQuery = e.target.value;
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>

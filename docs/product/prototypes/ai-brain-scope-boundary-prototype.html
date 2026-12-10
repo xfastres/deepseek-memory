@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜角色出场范围与「干活 vs 相处」区分原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .mode-card[aria-selected="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 10%, var(--card));
+    }
+    .ws-item[aria-current="true"] {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      border-color: var(--primary);
+    }
+    .pill-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .badge-companion {
+      background: color-mix(in srgb, var(--success) 15%, transparent);
+      color: var(--success);
+      border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+    }
+    .badge-ephemeral {
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+    }
+    .badge-pure {
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      border: 1px solid var(--border);
+    }
+    .mock-banner {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="pb-4 border-b border-[var(--border)] space-y-2">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">模块 A + B · 关键边界收敛</span>
+          <span class="text-xs text-[var(--muted-foreground)]">单一入口已定 · 正在讨论出场范围与干活隔离</span>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-lg mock-banner font-medium">⚠ 模拟数据原型 · 仅用于交互验证</span>
+      </div>
+      <h1 class="text-lg sm:text-xl font-semibold tracking-tight">角色在哪些项目里出场？干活时如何与角色生活明显区分？</h1>
+    </header>
+
+    <!-- Strategy Switcher -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <button id="btn-mode-dual" aria-selected="true" class="mode-card text-left p-4 rounded-2xl border-2 border-[var(--border)] bg-[var(--card)] cursor-pointer transition space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-sm font-semibold">方案 I：项目级绑定 + 会话级「临时干活」区分</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">推荐 · 贴合你的场景</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+          ① 仅在你勾选的项目里启用角色，其他项目完全是纯净助手；② 在角色所在项目里，默认是「相处模式」，需要顺手干杂活时可一键切到带明显标识的「临时干活（不记入记忆与日记）」。
+        </p>
+      </button>
+
+      <button id="btn-mode-ws" aria-selected="false" class="mode-card text-left p-4 rounded-2xl border-2 border-[var(--border)] bg-[var(--card)] cursor-pointer transition space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-sm font-semibold">方案 II：纯项目物理隔离（无会话级开关）</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">最简心智</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+          只按项目一刀切：在「小满的空间」里全部算相处并自然记录；想纯干活就切换到其他工作项目，没有任何额外按钮或会话状态需要操心。
+        </p>
+      </button>
+    </div>
+
+    <!-- Interactive DSH Simulator -->
+    <div class="border border-[var(--border)] rounded-2xl overflow-hidden bg-[var(--card)] shadow-sm">
+      <div class="px-4 py-2.5 border-b border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between gap-2 text-xs flex-wrap">
+        <span class="font-medium">DeepSeek Harness · 多项目切换模拟器（请点击左侧不同项目与会话体验）</span>
+        <span id="sim-status-pill" class="px-2.5 py-0.5 rounded-full font-medium"></span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 min-h-[450px]">
+        <!-- Left DSH Sidebar -->
+        <aside class="md:col-span-4 border-b md:border-b-0 md:border-r border-[var(--border)] bg-[var(--sidebar)] p-3.5 space-y-4">
+          <!-- Single Character Entry -->
+          <div class="space-y-1.5">
+            <div class="text-xs text-[var(--muted-foreground)] px-1">侧边栏单一入口（全局唯一）</div>
+            <button id="btn-open-char" class="w-full text-left px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-7 h-7 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-xs font-semibold shrink-0">满</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate">小满（角色主页）</div>
+                  <div class="text-xs text-[var(--muted-foreground)] truncate">已绑定：个人生活空间</div>
+                </div>
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)] shrink-0">管理 →</span>
+            </button>
+          </div>
+
+          <!-- Workspaces / Projects -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">你的 DSH 项目 / 工作区</span>
+              <span class="text-xs text-[var(--muted-foreground)]">点击切换</span>
+            </div>
+
+            <!-- WS 1: Character Enabled -->
+            <div class="space-y-1.5">
+              <button data-ws="life" class="ws-item w-full text-left p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold">🏠 个人生活空间</span>
+                  <span class="badge-companion text-xs px-2 py-0.5 rounded-full">小满常驻</span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-1">绑定为小满的主场 · 支持日常相处</div>
+              </button>
+
+              <!-- Sessions under WS 1 -->
+              <div id="ws-life-sessions" class="pl-3 space-y-1">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- WS 2: Pure Work -->
+            <div class="space-y-1.5 pt-1">
+              <button data-ws="code" class="ws-item w-full text-left p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer transition">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold">💻 deepseek-memory-system</span>
+                  <span class="badge-pure text-xs px-2 py-0.5 rounded-full">纯工作 · 无角色</span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-1">未启用角色 · 零注入、零记录、完全不打扰</div>
+              </button>
+
+              <div id="ws-code-sessions" class="pl-3 space-y-1">
+                <button data-ws="code" data-session="code-1" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--muted-foreground)] hover:bg-[var(--card)] cursor-pointer">
+                  · 修复 Windows 锁文件并发测试
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Main Stage -->
+        <main id="stage-main" class="md:col-span-8 p-4 sm:p-5 bg-[var(--background)] flex flex-col justify-between gap-4 min-w-0">
+          <!-- Populated by JS -->
+        </main>
+      </div>
+    </div>
+
+    <!-- Comparison Matrix -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+      <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+        <div class="font-semibold text-[var(--foreground)]">① 为什么不能靠“事后让 TA 忘掉”？</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">
+          如果你先在正常对话里干了一堆杂活，再回头一句句让小满“忘掉”，长期一定会漏删，导致日记和记忆被杂活污染。<strong>事前一键区分</strong>（进对项目 / 开无痕干活）远比事后擦除轻松。
+        </p>
+      </div>
+      <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+        <div class="font-semibold text-[var(--foreground)]">② 方案 I 的防误触关键</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">
+          在「临时干活」会话里，顶部横幅和输入框底色必须有<strong>一眼可见的区分</strong>（例如暖黄提示条「无痕协助 · 不记入小满的记忆与日记」），同时支持万一聊着聊着发现值得记住，点一下「转为正常相处记忆」的补救口。
+        </p>
+      </div>
+      <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+        <div class="font-semibold text-[var(--foreground)]">③ 单一项目绑定 vs 多项目启用</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">
+          默认推荐<strong>只绑定 1 个指定项目</strong>（其他项目彻底纯净）。这样小满只有一个清晰的家，不会出现“我在 A 项目聊的事怎么出现在 B 项目的日记里”的混乱；高级需求未来仍可在角色设置里手动勾选增加项目。
+        </p>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let mode = 'dual'; // 'dual' (Option I) | 'ws' (Option II)
+    let activeView = 'session'; // 'session' | 'char-scope'
+    let activeWs = 'life'; // 'life' | 'code'
+    let activeSession = 'life-companion'; // 'life-companion' | 'life-work' | 'code-1'
+    let ephemeralVoice = 'character'; // 'character' (小满帮忙但不记入) | 'assistant' (切纯助手)
+
+    function render() {
+      // Update strategy cards
+      document.getElementById('btn-mode-dual').setAttribute('aria-selected', String(mode === 'dual'));
+      document.getElementById('btn-mode-ws').setAttribute('aria-selected', String(mode === 'ws'));
+
+      if (mode === 'ws' && activeSession === 'life-work') {
+        activeSession = 'life-companion';
+      }
+
+      // Highlight active workspace
+      document.querySelectorAll('.ws-item').forEach(el => {
+        el.setAttribute('aria-current', String(activeView === 'session' && el.dataset.ws === activeWs));
+      });
+
+      // Render sessions under WS 1
+      const lifeSessionsEl = document.getElementById('ws-life-sessions');
+      lifeSessionsEl.innerHTML = `
+        <button data-ws="life" data-session="life-companion" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer ${activeView==='session'&&activeSession==='life-companion'?'bg-[var(--card)] font-semibold border border-[var(--border)]':'text-[var(--muted-foreground)] hover:bg-[var(--card)]'}">
+          <span>💬 周末手冲豆与租房后续</span>
+          <span class="text-xs text-[var(--success)]">相处中</span>
+        </button>
+        ${mode === 'dual' ? `
+        <button data-ws="life" data-session="life-work" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer ${activeView==='session'&&activeSession==='life-work'?'bg-[var(--card)] font-semibold border border-[var(--warning)]':'text-[var(--muted-foreground)] hover:bg-[var(--card)]'}">
+          <span>🛠 帮我整理这份报销 Excel</span>
+          <span class="text-xs text-[var(--warning)]">不入记忆</span>
+        </button>
+        ` : `
+        <div class="px-2.5 py-1 text-xs text-[var(--muted-foreground)] opacity-75">
+          （纯项目隔离：此空间内所有会话均正常相处；纯干活请点下方工作项目）
+        </div>
+        `}
+      `;
+
+      // Status pill in window bar
+      const pill = document.getElementById('sim-status-pill');
+      const stage = document.getElementById('stage-main');
+
+      if (activeView === 'char-scope') {
+        pill.className = 'px-2.5 py-0.5 rounded-full font-medium badge-companion';
+        pill.textContent = '小满 · 单一入口管理';
+        stage.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+              <div>
+                <h2 class="text-base font-semibold">小满的出场范围设置（位于角色「设置」内）</h2>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">你始终只养这 1 个角色，但可以决定 TA 出现在哪一个项目里。</p>
+              </div>
+              <button id="back-to-chat" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer hover:border-[var(--primary)]">返回会话</button>
+            </div>
+            <div class="space-y-2.5 text-xs">
+              <label class="flex items-center justify-between p-3.5 rounded-xl bg-[var(--card)] border border-[var(--primary)]">
+                <div>
+                  <div class="font-semibold text-[var(--foreground)]">🏠 个人生活空间（default-workspace）</div>
+                  <div class="text-[var(--muted-foreground)] mt-0.5">主绑定项目 · 正常会话自动延续记忆、生成每日日记与情绪成长</div>
+                </div>
+                <input type="checkbox" checked disabled class="accent-[var(--primary)]" />
+              </label>
+              <label class="flex items-center justify-between p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+                <div>
+                  <div class="font-semibold text-[var(--foreground)]">💻 deepseek-memory-system</div>
+                  <div class="text-[var(--muted-foreground)] mt-0.5">未启用 · 纯净的 DSH 工作助手，不注入角色、不记录日记</div>
+                </div>
+                <input type="checkbox" disabled class="accent-[var(--primary)]" />
+              </label>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs space-y-1">
+              <div class="font-semibold">单一入口内部骨架（待一并确认）</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">
+                点进侧边栏「小满」后，依然保持极简 3 分区：<strong>此刻主页</strong> · <strong>日记与足迹</strong> · <strong>记忆与档案</strong> + 右上角 <strong>⚙ 设置</strong>（含上述“出场项目范围”与折叠的“高级诊断”）。
+              </p>
+            </div>
+          </div>
+        `;
+      } else if (activeWs === 'code') {
+        pill.className = 'px-2.5 py-0.5 rounded-full font-medium badge-pure';
+        pill.textContent = '纯净工作模式 · 未启用角色';
+        stage.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--border)] text-xs">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-[var(--secondary)] font-medium">💻 deepseek-memory-system</span>
+                <span class="text-[var(--muted-foreground)]">标准 DSH 助手 · 本项目未启用小满</span>
+              </div>
+              <span class="text-[var(--muted-foreground)]">0 角色注入 · 0 记忆记录</span>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm">
+              <div class="flex justify-end">
+                <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)]">
+                  帮我排查一下 Windows 下 sqlite lock 文件为什么在并发测试里报 EBUSY。
+                </div>
+              </div>
+              <div class="flex justify-start">
+                <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1.5">
+                  <div class="text-xs font-medium text-[var(--muted-foreground)]">DeepSeek 助手（纯工作模式）</div>
+                  <p class="leading-relaxed">直接看三个最常见原因：1) 同进程未释放文件句柄前触发 rename；2) Windows 防病毒扫描短暂占用刚创建的 lock 文件；3) 重试退避时间过短……</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-2">
+            <span>完全干净的干活体验：既不带角色寒暄，也不会把报错日志写进小满的日记。</span>
+            <span class="shrink-0 font-medium text-[var(--foreground)]">纯工具区</span>
+          </div>
+        `;
+      } else if (activeSession === 'life-work') {
+        pill.className = 'px-2.5 py-0.5 rounded-full font-medium badge-ephemeral';
+        pill.textContent = '临时干活 · 本会话不记入小满的记忆与日记';
+        stage.innerHTML = `
+          <div class="space-y-3.5">
+            <!-- Unmistakable Visual Distinction Banner -->
+            <div class="p-3 rounded-xl badge-ephemeral text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="font-semibold">🛠 临时干活模式（无痕协助）</div>
+                <div>这一轮只专心帮你做事，<strong>不会写入小满的长期记忆、情绪变化或每日日记</strong>。</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="voice-char" class="px-2 py-1 rounded-md border border-[var(--border)] cursor-pointer ${ephemeralVoice==='character'?'pill-active':'bg-[var(--card)] text-[var(--foreground)]'}">让小满帮忙干</button>
+                <button id="voice-pure" class="px-2 py-1 rounded-md border border-[var(--border)] cursor-pointer ${ephemeralVoice==='assistant'?'pill-active':'bg-[var(--card)] text-[var(--foreground)]'}">用纯助手干</button>
+              </div>
+            </div>
+
+            <div class="space-y-3 text-xs sm:text-sm">
+              <div class="flex justify-end">
+                <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)]">
+                  帮我把这 30 条差旅报销按日期和税率整理成 Markdown 表格，算出总额。
+                </div>
+              </div>
+              <div class="flex justify-start gap-2.5">
+                <span class="w-6 h-6 rounded-full ${ephemeralVoice==='character'?'bg-[var(--primary)] text-[var(--primary-foreground)]':'bg-[var(--secondary)] text-[var(--secondary-foreground)]'} inline-flex items-center justify-center text-xs shrink-0 mt-1">${ephemeralVoice==='character'?'满':'AI'}</span>
+                <div class="max-w-[84%] px-3.5 py-2.5 rounded-2xl bg-[var(--card)] border border-[var(--warning)] space-y-1.5">
+                  <div class="text-xs text-[var(--muted-foreground)]">${ephemeralVoice==='character'?'小满（临时协助 · 干完不入记忆）':'纯助手（临时协助 · 无角色上下文）'}</div>
+                  <p class="leading-relaxed">${ephemeralVoice==='character'?'好嘞，我先按日期和税率帮你把表列出来，总额在最后一行——这些报销明细不会记进我平时对你的生活记忆里。':'已按日期和税率完成分组汇总，共计 30 笔，含税总额见下表：'}</p>
+                  <div class="text-xs font-mono p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                    | 日期 | 项目 | 税率 | 金额 | …（模拟表格）
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl border border-dashed border-[var(--warning)] bg-[var(--card)] text-xs flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-[var(--muted-foreground)]">当前处于「不入记忆」干活窗口（明显边框与顶部标识防止误把谈心发在这里）</span>
+            <button data-ws="life" data-session="life-companion" class="text-[var(--link)] font-medium cursor-pointer">切回正常相处对话 →</button>
+          </div>
+        `;
+      } else {
+        pill.className = 'px-2.5 py-0.5 rounded-full font-medium badge-companion';
+        pill.textContent = '小满在场 · 正常相处与自然记忆中';
+        stage.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--border)] text-xs flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] inline-flex items-center justify-center font-semibold">满</span>
+                <span class="font-semibold">🏠 个人生活空间 · 与小满相处中</span>
+                <span class="badge-companion px-2 py-0.5 rounded-full">自动延续记忆与日记</span>
+              </div>
+              ${mode === 'dual' ? `
+              <button data-ws="life" data-session="life-work" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--warning)] cursor-pointer text-xs">
+                🛠 新开「临时干活（不入记忆）」
+              </button>` : ''}
+            </div>
+
+            <div class="space-y-3 text-xs sm:text-sm">
+              <div class="flex justify-end">
+                <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)]">
+                  今天终于把房东那边的合同搞定了！周末真想好好喝杯手冲放松一下。
+                </div>
+              </div>
+              <div class="flex justify-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] inline-flex items-center justify-center text-xs shrink-0 mt-1">满</span>
+                <div class="max-w-[84%] px-3.5 py-2.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1.5">
+                  <p class="leading-relaxed">太好了，折腾了这么几天总算落地！你之前说想试试浅烘水洗豆，正好周末可以慢慢冲一壶，彻底把合同的事抛在脑后。</p>
+                  <div class="text-xs text-[var(--muted-foreground)]">自然关联了同空间内的长期记忆，今晚日记会真实回顾这一段</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] flex items-center justify-between">
+            <span>给小满发消息…</span>
+            <span class="text-[var(--success)] font-medium">● 正常相处模式</span>
+          </div>
+        `;
+      }
+
+      // Bind dynamic listeners
+      document.querySelectorAll('[data-ws]').forEach(el => {
+        el.addEventListener('click', () => {
+          activeView = 'session';
+          activeWs = el.dataset.ws;
+          if (el.dataset.session) {
+            activeSession = el.dataset.session;
+          } else {
+            activeSession = activeWs === 'life' ? 'life-companion' : 'code-1';
+          }
+          render();
+        });
+      });
+      const backBtn = document.getElementById('back-to-chat');
+      if (backBtn) backBtn.addEventListener('click', () => { activeView = 'session'; render(); });
+      const vChar = document.getElementById('voice-char');
+      if (vChar) vChar.addEventListener('click', () => { ephemeralVoice = 'character'; render(); });
+      const vPure = document.getElementById('voice-pure');
+      if (vPure) vPure.addEventListener('click', () => { ephemeralVoice = 'assistant'; render(); });
+    }
+
+    document.getElementById('btn-mode-dual').addEventListener('click', () => { mode = 'dual'; activeView = 'session'; render(); });
+    document.getElementById('btn-mode-ws').addEventListener('click', () => { mode = 'ws'; activeView = 'session'; render(); });
+    document.getElementById('btn-open-char').addEventListener('click', () => { activeView = 'char-scope'; render(); });
+
+    render();
+  </script>
+</body>
+</html>

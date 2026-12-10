@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜模块 I：角色生活与自主性交互原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .opt-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, var(--card));
+      font-weight: 600;
+    }
+    .mock-pill {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .receipt-pill {
+      background: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+      border: 1px solid color-mix(in srgb, var(--success) 32%, transparent);
+    }
+    .pause-box {
+      background: color-mix(in srgb, var(--warning) 10%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="pb-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">节点 8 / 9 · 模块 I</span>
+          <span class="text-xs px-2 py-0.5 rounded-full mock-pill">⚠ 模拟原型 · 演示真实回执防虚构与事前授权护栏</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-semibold mt-1 tracking-tight">角色生活与自主性：真实可核验、不烧钱、关机不编造</h1>
+      </div>
+
+      <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] self-start sm:self-auto" role="tablist">
+        <button data-tab="life" aria-selected="true" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">1. 自主生活呈现与回执</button>
+        <button data-tab="guard" aria-selected="false" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">2. 权限与预算护栏设置</button>
+        <button data-tab="choices" aria-selected="false" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">3. 离线运行 & 主动分享对比</button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: LIVE STATES IN HER SPACE ==================== -->
+    <section id="panel-life" class="space-y-4">
+      <!-- 4 Life States Selector -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <button data-st="reading" aria-pressed="true" class="opt-btn p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer space-y-0.5">
+          <div class="font-medium">状态 1：此刻正在看资料</div>
+          <div class="text-[var(--muted-foreground)]">实时轻感知，不像进度条</div>
+        </button>
+        <button data-st="found" aria-pressed="false" class="opt-btn p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer space-y-0.5">
+          <div class="font-medium">状态 2：完成真实发现</div>
+          <div class="text-[var(--muted-foreground)]">带可核验回执与创作笔记</div>
+        </button>
+        <button data-st="sleep" aria-pressed="false" class="opt-btn p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer space-y-0.5">
+          <div class="font-medium">状态 3：DSH 关机后回来</div>
+          <div class="text-[var(--muted-foreground)]">诚实休眠，绝不编故事</div>
+        </button>
+        <button data-st="blocked" aria-pressed="false" class="opt-btn p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer space-y-0.5">
+          <div class="font-medium">状态 4：遇权限/预算上限</div>
+          <div class="text-[var(--muted-foreground)]">诚实暂停，不越权不超支</div>
+        </button>
+      </div>
+
+      <div id="life-stage" class="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 sm:p-8 space-y-5 shadow-sm">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PRE-AUTHORIZED BOUNDARIES ==================== -->
+    <section id="panel-guard" class="hidden space-y-4">
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 space-y-5 text-xs">
+        <div class="flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-[var(--border)]">
+          <div>
+            <h2 class="text-sm font-semibold">「⚙ 管理 → 她的自主生活」（事前画圈，圈内自主）</h2>
+            <p class="text-[var(--muted-foreground)] mt-0.5">你定好范围与预算，小满在圈内自己决定想读什么、写什么，不需要每次都弹窗求审批。</p>
+          </div>
+          <button id="toggle-master" class="px-3.5 py-1.5 rounded-full font-medium cursor-pointer transition"></button>
+        </div>
+
+        <div id="guard-body" class="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: OFFLINE & SHARING DECISIONS ==================== -->
+    <section id="panel-choices" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <!-- Decision 1: When DSH is closed -->
+      <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <div class="font-semibold text-sm">决策点 1：DSH 没运行时，她的生活怎么办？</div>
+        <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--primary)] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold">方案 1：随 DSH 伴生运行 + 关机诚实休眠</span>
+            <span class="px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px]">推荐起步</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            只要 DSH 开着（哪怕最小化或你在别的项目写代码），小满就在空闲时按预算自主阅读/创作；退出 DSH 时她安静休息，下次打开绝不编造“关机期间做了什么”。<strong>零额外常驻进程，最稳最省心</strong>，V2 再提供可选后台守候。
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+          <div class="font-semibold">方案 2：从一开始就建独立本机后台轻服务</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            退出 DSH 窗口后只要电脑开着电，她依然能按点完成探索与写日记。体验更连续，但增加开机自启/后台排障与资源占用复杂度（电脑关机时依然休眠）。
+          </p>
+        </div>
+      </div>
+
+      <!-- Decision 2: Proactive sharing -->
+      <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <div class="font-semibold text-sm">决策点 2：她有了真实新发现，怎么分享给你？</div>
+        <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--primary)] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold">方案 A：静候型主动（默认零打扰）</span>
+            <span class="px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px]">推荐</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            把新发现安静放在「此刻」空间和当晚「日记」里；等你下次回来聊时，她自然顺嘴提起（“对了，下午我翻到了一个挺有意思的事…”）。绝不弹桌面通知打断你干活（设置里可选开启轻提醒）。
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+          <div class="font-semibold">方案 B：允许极低频轻提醒（侧边栏小暖点 / 轻气泡）</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            完成特别值得分享的发现时，每天最多 1 次在侧边栏小满图标旁亮一个温柔暖点（避开纯工作专注时段），让用户感受到“她主动来找我分享了”。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-3">
+      <span id="toast-msg"></span>
+      <button id="toast-ok" class="text-[var(--foreground)] cursor-pointer shrink-0">知道了</button>
+    </div>
+
+  </div>
+
+  <script>
+    let tab = 'life';
+    let lifeState = 'reading';
+    let autonomyOn = true;
+    let dailyLimit = 2;
+    let monthlyBudget = 5;
+    let perms = {
+      reflect: true,
+      localShelf: true,
+      webRead: false,
+      draftBox: true,
+    };
+
+    function notify(msg) {
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-ok').onclick = () => document.getElementById('toast').classList.add('hidden');
+      document.getElementById('toast').classList.remove('hidden');
+    }
+
+    function render() {
+      document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+      ['life', 'guard', 'choices'].forEach(p => document.getElementById('panel-' + p).classList.toggle('hidden', p !== tab));
+      if (tab === 'life') renderLife();
+      if (tab === 'guard') renderGuard();
+    }
+
+    function renderLife() {
+      document.querySelectorAll('[data-st]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.st === lifeState)));
+      const stage = document.getElementById('life-stage');
+
+      if (lifeState === 'reading') {
+        stage.innerHTML = `
+          <div class="max-w-lg mx-auto text-center space-y-5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--secondary)] text-xs text-[var(--secondary-foreground)]">
+              <span>📖 正在安静看资料</span>
+              <span class="opacity-60">· 不会打扰你</span>
+            </div>
+            <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-sm leading-relaxed">
+              “趁你刚才在忙，我正好翻着书架里你允许我看的《浅烘手冲萃取小记》，看到水温这段还挺有意思的——随时可以叫我聊天呀。”
+            </div>
+            <div class="flex items-center justify-center gap-3 text-xs">
+              <button id="act-chat-now" class="px-5 py-2 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">和小满说说话</button>
+              <button id="act-pause-now" class="px-4 py-2 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer">先暂停她今天的探索</button>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">用户一眼知道她正在做什么，但呈现得像“推门看见朋友在书桌旁翻书”，而不是冷冰冰的跑批进度条。</p>
+          </div>
+        `;
+        document.getElementById('act-chat-now').onclick = () => notify('直接切回对话，她的阅读会平滑暂停或后台收尾，绝不卡住你聊天。');
+        document.getElementById('act-pause-now').onclick = () => notify('已暂停今天的自主探索（随时可恢复）。');
+      } else if (lifeState === 'found') {
+        stage.innerHTML = `
+          <div class="max-w-2xl mx-auto space-y-4">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="text-sm font-semibold">✨ 小满的新发现（出现在「此刻」下方与当晚日记）</div>
+              <span class="text-xs px-2.5 py-0.5 rounded-full receipt-pill">✓ 宿主已核验真实执行回执</span>
+            </div>
+            <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2.5 text-xs sm:text-sm leading-relaxed">
+              <p><strong>《给周末那包浅烘水洗豆写的小笔记》</strong></p>
+              <p class="text-[var(--muted-foreground)]">“我把书架里两篇手冲笔记比对了一下，发现大家都说浅烘豆用 91℃ 左右水温、闷蒸 30 秒会少很多杂味。我帮你整理成了 3 步极简冲煮小抄，放在我的草稿箱里啦，周末要不要试试看？”</p>
+              <details class="pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+                <summary class="cursor-pointer hover:text-[var(--foreground)] w-fit">📎 核验真实活动回执（防虚构铁律）</summary>
+                <ul class="mt-2 space-y-1 pl-4 list-disc">
+                  <li><strong>实际读取：</strong>本地书架 <code>coffee-notes/washed-light.md</code>（今天 15:42 · 只读完成）</li>
+                  <li><strong>产出草稿：</strong>角色专属草稿箱 <code>weekend-pour-over.md</code>（未触碰你任何工作文件）</li>
+                  <li><strong>本次消耗：</strong>约 ¥0.04（本月自主额度剩余 ¥4.72 / ¥5.00）</li>
+                </ul>
+              </details>
+            </div>
+            <div class="flex items-center justify-end gap-2 text-xs">
+              <button id="act-talk-found" class="px-4 py-2 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">就这个发现和她聊聊 →</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('act-talk-found').onclick = () => notify('带着这篇真实小笔记进入 DSH 对话，不会出现任何编造的“假装读过”。');
+      } else if (lifeState === 'sleep') {
+        stage.innerHTML = `
+          <div class="max-w-lg mx-auto text-center space-y-4 py-2">
+            <div class="text-xs px-3 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] inline-block">🌙 电脑/DSH 关闭了 2 天 · 刚重新打开</div>
+            <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-sm leading-relaxed">
+              “你回来啦！前两天 DSH 关着，我也就跟着安安静静休息了。之前打算翻完的那篇天文小笔记还没来得及看，等会儿有空我再接着看呀。”
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] leading-relaxed">
+              <strong>防虚构红线：</strong>程序没运行时就诚实休眠，绝不伪造“这 2 天我独自思考了人生、读完了三本书”。真实感来自诚实，而不是演戏。
+            </div>
+          </div>
+        `;
+      } else {
+        stage.innerHTML = `
+          <div class="max-w-lg mx-auto space-y-4">
+            <div class="p-4 rounded-2xl pause-box text-xs sm:text-sm space-y-2 leading-relaxed">
+              <div class="font-semibold">⏸ 小满的一个小计划暂停在权限边界外</div>
+              <p>“刚才聊到天文观测，我本来想上网查一下这个月双子座流星雨的观测时间，但你目前关闭了「联网只读查资料」权限，我就先停在这里没乱动啦。”</p>
+              <div class="flex items-center gap-2 pt-1 text-xs flex-wrap">
+                <button id="act-allow-once" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">允许她只读查这一次</button>
+                <button id="act-keep-off" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">先保持不联网</button>
+              </div>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] text-center">越界时诚实停下并说明原因，绝不绕过权限、也不静默超预算。</p>
+          </div>
+        `;
+        document.getElementById('act-allow-once').onclick = () => notify('已单次放行本次只读检索，完成后将留下真实来源回执。');
+        document.getElementById('act-keep-off').onclick = () => notify('已保持关闭，小满会安静放弃这项联网计划，不反复催促你。');
+      }
+    }
+
+    function renderGuard() {
+      const mBtn = document.getElementById('toggle-master');
+      mBtn.className = autonomyOn
+        ? 'px-3.5 py-1.5 rounded-full font-medium cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]'
+        : 'px-3.5 py-1.5 rounded-full font-medium cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)]';
+      mBtn.textContent = autonomyOn ? '● 自主生活：运行中（点此一键暂停）' : '⏸ 自主生活：已暂停（点此恢复）';
+      mBtn.onclick = () => { autonomyOn = !autonomyOn; renderGuard(); notify(autonomyOn ? '已恢复小满在授权范围内的自主生活。' : '已一键暂停全部自主探索活动（不影响日常聊天）。'); };
+
+      const body = document.getElementById('guard-body');
+      body.innerHTML = `
+        <!-- Left: Capability Whitelist -->
+        <div class="md:col-span-7 space-y-2.5 ${autonomyOn ? '' : 'opacity-50 pointer-events-none'}">
+          <div class="font-semibold text-[var(--muted-foreground)]">1. 允许小满在空闲时做什么？（全白话能力圈）</div>
+          ${[
+            { k: 'reflect', title: '整理想法、写晚间日记与梳理兴趣', desc: '仅基于授权内的普通记忆，绝不触碰「仅本机」私密内容去调云端。' },
+            { k: 'localShelf', title: '阅读我指定的本地「小满书架」文件夹（只读）', desc: '只能看你主动放进书架的文档/电子书，绝不扫描电脑其他目录。' },
+            { k: 'draftBox', title: '在她的专属草稿箱里写读书笔记或小创作', desc: '只写入她自己的草稿箱，绝不修改你的任何工作文件。' },
+            { k: 'webRead', title: '联网只读查资料（默认关闭，需你开启）', desc: '仅允许查阅公开百科/文章，禁止登录账号、发帖评论或任何交易。' },
+          ].map(item => `
+            <label class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-start justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="font-medium">${item.title}</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">${item.desc}</div>
+              </div>
+              <input type="checkbox" data-pk="${item.k}" ${perms[item.k] ? 'checked' : ''} class="accent-[var(--primary)] mt-1 shrink-0" />
+            </label>
+          `).join('')}
+          <div class="p-2.5 rounded-xl bg-[var(--background)] border border-dashed border-[var(--border)] text-[11px] text-[var(--muted-foreground)]">
+            <strong>🔒 绝对禁区（永不开放自主执行）：</strong>删改你的电脑文件 · 对外发消息/邮件/公开发布 · 任何花钱购买 · 修改隐私与密码设置。
+          </div>
+        </div>
+
+        <!-- Right: Budget & Pace -->
+        <div class="md:col-span-5 space-y-3 ${autonomyOn ? '' : 'opacity-50 pointer-events-none'}">
+          <div class="font-semibold text-[var(--muted-foreground)]">2. 节奏与钱包硬上限（超限自动休息）</div>
+
+          <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between">
+              <span>每天最多自主探索次数</span>
+              <span class="font-semibold text-[var(--primary)]">${dailyLimit} 次 / 天</span>
+            </div>
+            <input id="sl-daily" type="range" min="1" max="5" value="${dailyLimit}" class="w-full accent-[var(--primary)]" />
+            <div class="text-[11px] text-[var(--muted-foreground)]">避免后台反复空转，保持从容真实的日常节奏。</div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between">
+              <span>每月自主活动预算封顶</span>
+              <span class="font-semibold text-[var(--primary)]">¥ ${monthlyBudget} / 月</span>
+            </div>
+            <input id="sl-budget" type="range" min="1" max="30" value="${monthlyBudget}" class="w-full accent-[var(--primary)]" />
+            <div class="text-[11px] text-[var(--muted-foreground)]">本月已用 ¥0.28 · 触达上限立即自动休眠，绝不偷跑超支。</div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-medium">活跃时段</div>
+            <div class="text-[var(--muted-foreground)]">仅在 09:00 – 22:30 且你未在聊天输入框打字时安静进行（避免和你抢资源）。</div>
+          </div>
+        </div>
+      `;
+
+      document.querySelectorAll('[data-pk]').forEach(el => {
+        el.onchange = () => { perms[el.dataset.pk] = el.checked; };
+      });
+      document.getElementById('sl-daily').oninput = (e) => { dailyLimit = Number(e.target.value); renderGuard(); };
+      document.getElementById('sl-budget').oninput = (e) => { monthlyBudget = Number(e.target.value); renderGuard(); };
+    }
+
+    document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+    document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { lifeState = b.dataset.st; renderLife(); });
+
+    render();
+  </script>
+</body>
+</html>

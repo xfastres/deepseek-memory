@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜现状解剖与全局信息架构对比原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .option-btn[aria-selected="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 10%, var(--card));
+    }
+    .nav-pill[aria-current="page"] {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .mock-badge {
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .status-live {
+      background: color-mix(in srgb, var(--success) 15%, transparent);
+      color: var(--success);
+    }
+    .status-hidden {
+      background: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning);
+    }
+    .status-gap {
+      background: color-mix(in srgb, var(--error) 15%, transparent);
+      color: var(--error);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Top Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">AI Brain 产品重审</span>
+          <span class="text-xs text-[var(--muted-foreground)]">讨论节点 1 / 9 · 模块 A + B</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-semibold mt-1 tracking-tight">真实产品解剖 & 全局信息架构对比原型</h1>
+      </div>
+      <div class="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] self-start sm:self-auto" role="tablist">
+        <button id="mode-reality" role="tab" aria-selected="true" class="tab-btn text-xs sm:text-sm px-3 py-1.5 rounded-lg transition cursor-pointer">
+          1. 当前真实产品解剖
+        </button>
+        <button id="mode-ia" role="tab" aria-selected="false" class="tab-btn text-xs sm:text-sm px-3 py-1.5 rounded-lg transition cursor-pointer">
+          2. 架构方案对比原型（可点击体验）
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== VIEW 1: REALITY AUDIT ==================== -->
+    <section id="view-reality" class="space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left: Real DSH Structure Diagram -->
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-semibold">当前真实运行结构（DSH 桌面端实测）</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">点击下方任意模块，查看源码核查证据与用户体验问题</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs flex-wrap">
+              <span class="status-live px-2 py-0.5 rounded-full">真实可用</span>
+              <span class="status-hidden px-2 py-0.5 rounded-full">默认关/藏太深</span>
+              <span class="status-gap px-2 py-0.5 rounded-full">原型/未接入</span>
+            </div>
+          </div>
+
+          <!-- Simulated DSH Window Frame of Current Reality -->
+          <div class="border border-[var(--border)] rounded-xl overflow-hidden bg-[var(--background)]">
+            <div class="px-3 py-2 border-b border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span>DeepSeek Harness（宿主窗口）</span>
+              <span class="font-mono">@local/dsh-memory v0.2.0</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 min-h-[300px]">
+              <!-- DSH Sidebar -->
+              <div class="sm:col-span-4 border-b sm:border-b-0 sm:border-r border-[var(--border)] bg-[var(--sidebar)] p-2.5 space-y-1.5">
+                <div class="text-xs text-[var(--muted-foreground)] px-2 pb-1">DSH 左侧边栏</div>
+                <button data-node="host-chat" class="audit-node w-full text-left px-2.5 py-2 rounded-lg border border-transparent hover:border-[var(--border)] bg-[var(--card)] text-xs flex items-center justify-between cursor-pointer">
+                  <span>💬 原生聊天 / 会话列表</span>
+                  <span class="status-hidden px-1.5 py-0.5 rounded text-xs">无角色感知</span>
+                </button>
+                <button data-node="sidebar-entry" class="audit-node w-full text-left px-2.5 py-2 rounded-lg border border-[var(--primary)] bg-[var(--card)] text-xs flex items-center justify-between cursor-pointer">
+                  <span class="font-medium">🕒 记忆（插件主入口）</span>
+                  <span class="status-live px-1.5 py-0.5 rounded text-xs">已挂载</span>
+                </button>
+                <div class="pt-2 px-2 text-xs text-[var(--muted-foreground)] space-y-1">
+                  <div>其他宿主入口：</div>
+                  <div class="opacity-75">· 技能 / 插件管理 / 宿主设置</div>
+                  <div class="opacity-75">· dsh-pet / dsh-ops / dsh-voice</div>
+                </div>
+              </div>
+
+              <!-- Current Plugin Main Area -->
+              <div class="sm:col-span-8 p-3 space-y-3">
+                <button data-node="birth-activate" class="audit-node w-full text-left p-2.5 rounded-xl border border-dashed border-[var(--warning)] bg-[var(--card)] cursor-pointer hover:opacity-90">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium">首启流程：8字段诞生表单 → 再点「启用角色交流」</span>
+                    <span class="status-hidden px-1.5 py-0.5 rounded text-xs">两步割裂</span>
+                  </div>
+                </button>
+
+                <div>
+                  <div class="text-xs text-[var(--muted-foreground)] mb-1.5">当前主面板的 6 个平级 Tab（情感界面与工程控制台混排）：</div>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <button data-node="tab-diary" class="audit-node p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer hover:border-[var(--primary)]">
+                      <div class="text-xs font-medium">1. 日记（默认首屏）</div>
+                      <div class="mt-1"><span class="status-hidden px-1.5 py-0.5 rounded text-xs">自动生成未开</span></div>
+                    </button>
+                    <button data-node="tab-profile" class="audit-node p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer hover:border-[var(--primary)]">
+                      <div class="text-xs font-medium">2. 角色档案</div>
+                      <div class="mt-1"><span class="status-live px-1.5 py-0.5 rounded text-xs">纯只读</span></div>
+                    </button>
+                    <button data-node="tab-shared" class="audit-node p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer hover:border-[var(--primary)]">
+                      <div class="text-xs font-medium">3. 共同经历</div>
+                      <div class="mt-1"><span class="status-live px-1.5 py-0.5 rounded text-xs">事件清单</span></div>
+                    </button>
+                    <button data-node="tab-growth" class="audit-node p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer hover:border-[var(--primary)]">
+                      <div class="text-xs font-medium">4. 成长轨迹</div>
+                      <div class="mt-1"><span class="status-hidden px-1.5 py-0.5 rounded text-xs">缺反思输入</span></div>
+                    </button>
+                    <button data-node="tab-manage" class="audit-node p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer hover:border-[var(--primary)]">
+                      <div class="text-xs font-medium">5. 记忆管理</div>
+                      <div class="mt-1"><span class="status-hidden px-1.5 py-0.5 rounded text-xs">旧工具堆叠</span></div>
+                    </button>
+                    <button data-node="tab-advanced" class="audit-node p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer hover:border-[var(--primary)]">
+                      <div class="text-xs font-medium">6. 高级诊断</div>
+                      <div class="mt-1"><span class="status-hidden px-1.5 py-0.5 rounded text-xs">藏着核心开关</span></div>
+                    </button>
+                  </div>
+                </div>
+
+                <button data-node="autonomy-gap" class="audit-node w-full text-left p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] cursor-pointer hover:border-[var(--primary)] flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-medium">角色自主生活 / 离线探索 / 隐私一键设置 / 头像</div>
+                    <div class="text-xs text-[var(--muted-foreground)] mt-0.5">代码仅含静态 txt 沙盒原型，未接入 DSH 运行时与前端</div>
+                  </div>
+                  <span class="status-gap px-2 py-0.5 rounded text-xs shrink-0">未接入</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Node Inspector -->
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
+          <div id="audit-detail" class="space-y-3">
+            <!-- Populated by JS -->
+          </div>
+          <div class="pt-3 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            真实环境核查时间：2026-12-10 · 依据 <code class="text-[var(--code-foreground)]">packages/dsh-memory/client.js</code>、<code class="text-[var(--code-foreground)]">cordis.patch.yml</code> 与本地 <code class="text-[var(--code-foreground)]">.dsh/dsh-memory</code> 状态。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: IA PROTOTYPE COMPARISON ==================== -->
+    <section id="view-ia" class="hidden space-y-4">
+      <!-- Simulation Notice Banner -->
+      <div class="flex items-center justify-between gap-3 flex-wrap px-3.5 py-2.5 rounded-xl mock-badge text-xs">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold">⚠ 设计原型 · 模拟长期使用数据</span>
+          <span>以下界面展示的是假设与「小满」相处 42 天后的拟真状态，仅用于评估信息架构体验，不代表当前已上线功能。</span>
+        </div>
+        <button id="toggle-state-mode" class="px-2.5 py-1 rounded-lg bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] cursor-pointer font-medium">
+          切换视角：<span id="state-mode-label">长期相处中（第 42 天）</span>
+        </button>
+      </div>
+
+      <!-- 3 Option Selector Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <button data-opt="A" aria-selected="true" class="option-btn text-left p-3.5 rounded-2xl border-2 border-[var(--border)] bg-[var(--card)] cursor-pointer transition space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold">方案 1：单一角色入口 + 三层渐进架构</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">推荐</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">侧边栏直接是角色本人；聊天复用 DSH 原生会话；主空间收敛为「此刻主页 / 日记与足迹 / 记忆与档案」+ 右上角设置。</p>
+        </button>
+        <button data-opt="B" aria-selected="false" class="option-btn text-left p-3.5 rounded-2xl border-2 border-[var(--border)] bg-[var(--card)] cursor-pointer transition space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold">方案 2：聊天优先 + 轻量悬浮档案卡</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">极简</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">弱化独立主页，把角色心情、近期记忆和纠错折叠在聊天界面旁边的轻量抽屉里；独立页面只留日记本与设置。</p>
+        </button>
+        <button data-opt="C" aria-selected="false" class="option-btn text-left p-3.5 rounded-2xl border-2 border-[var(--border)] bg-[var(--card)] cursor-pointer transition space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold">方案 3：双入口分治（角色 + 记忆）</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">工具向</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">侧边栏拆出「小满（情感生活）」与「记忆库（理性控制）」两个独立入口，彻底隔离陪伴体验与数据管理。</p>
+        </button>
+      </div>
+
+      <!-- Interactive Simulated DSH Host Canvas -->
+      <div class="border border-[var(--border)] rounded-2xl overflow-hidden bg-[var(--card)] shadow-sm">
+        <!-- Mock Window Top Bar -->
+        <div class="px-4 py-2.5 border-b border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[var(--border)]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[var(--border)]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[var(--border)]"></span>
+            </span>
+            <span class="text-[var(--muted-foreground)] ml-1">DeepSeek Harness 桌面端 · 交互原型</span>
+          </div>
+          <span id="proto-caption" class="text-[var(--muted-foreground)]">正在体验：方案 1</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 min-h-[460px]">
+          <!-- Simulated Left DSH Sidebar -->
+          <aside id="proto-sidebar" class="md:col-span-3 border-b md:border-b-0 md:border-r border-[var(--border)] bg-[var(--sidebar)] p-3 flex flex-col justify-between gap-4">
+            <!-- Populated by JS -->
+          </aside>
+
+          <!-- Simulated Main Content Area -->
+          <main id="proto-main" class="md:col-span-9 p-4 sm:p-6 bg-[var(--background)] min-w-0">
+            <!-- Populated by JS -->
+          </main>
+        </div>
+      </div>
+
+      <!-- Structured Pros / Cons / Risks Strip -->
+      <div id="proto-critique" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ==================== REALITY AUDIT DATA ====================
+    const AUDIT_NODES = {
+      'sidebar-entry': {
+        title: '侧边栏入口：「记忆」',
+        badge: '真实可用 · 心智错位',
+        badgeClass: 'status-live',
+        reality: '在 DSH 侧边栏以「记忆」名称与时钟气泡图标出现（client.js:2984-2986）。即使已创建角色「小满」，入口名字依然叫「记忆」。',
+        problems: [
+          '【产品问题】用户想养的是一个持续存在的角色，但第一眼看到的入口叫「记忆」，天然强化了“记忆数据库插件”而不是“角色”的心智。',
+          '【交互问题】未创建角色时没有任何引导徽标；创建完成后侧边栏也看不出角色是否存在或处于休眠。'
+        ]
+      },
+      'host-chat': {
+        title: 'DSH 原生聊天窗口',
+        badge: '后台已注入 · 前台零感知',
+        badgeClass: 'status-hidden',
+        reality: '后台通过 systemPrompt.context 注入了 character_contract / character_card / character_state_note（上限 880 tokens），并在轮次结束后记录 episode。',
+        problems: [
+          '【交互问题】普通用户在聊天界面完全不知道现在是在跟「小满」聊，还是在跟普通 DeepSeek 助手聊。',
+          '【产品问题】新开会话时没有任何衔接暗示；如果用户忘了点「启用角色交流」，聊天里完全不会生效，也没有任何提醒。'
+        ]
+      },
+      'birth-activate': {
+        title: '首次使用：诞生表单 + 二次「启用角色交流」',
+        badge: '高摩擦 · 冗余步骤',
+        badgeClass: 'status-hidden',
+        reality: '创建角色要填最多 8 个字段（名称、性格、外貌、背景、表达风格、关系等），提交后跳转到角色档案页，顶部再弹出一个横幅要求点击「启用角色交流」（cordis.patch.yml: activationRequired: true）。',
+        problems: [
+          '【交互问题】用户刚点击「让角色诞生」，逻辑上就是想立刻和它相处，却还要再点一次「启用角色交流」，且提示语充满“记忆与隐私设置”“独立模型请求”等工程措辞。',
+          '【产品问题】如果用户忽略这个按钮直接去聊天，角色完全处于哑火状态。'
+        ]
+      },
+      'tab-diary': {
+        title: 'Tab 1：日记（当前默认首屏）',
+        badge: '桌面端实际未开启 · 模板拼接',
+        badgeClass: 'status-hidden',
+        reality: '日记被设成了点进插件后的默认首页。但核查 cordis.patch.yml 发现 dailyDiaryEnabled 未设为 true（默认 false），时区默认 UTC；且 diary-workbench.js 的正文目前是硬编码模板拼接（如“你提到的这件事，我记下了：…”）。',
+        problems: [
+          '【技术实现问题】本地安装的 DSH 插件永远不会自动生成每日日记，普通用户每次点开首屏看到的都是空状态「还没有可阅读的日记」。',
+          '【产品问题】即便手动触发生成，纯字符串模板读起来像系统日志，缺乏角色自己的声音和温度。'
+        ]
+      },
+      'tab-profile': {
+        title: 'Tab 2：角色档案',
+        badge: '真实可用 · 纯只读无编辑',
+        badgeClass: 'status-live',
+        reality: '平铺展示诞生日期、创造者固定文案、初始关系、外貌、背景、兴趣（最多5个）、观点（最多4个）、出生寄语。',
+        problems: [
+          '【信息架构问题】它和顶部 Header 展示的信息高度重复，既不是有呼吸感的“角色主页”，又不支持用户修改任何设定或上传头像。',
+          '【产品问题】没有区分“用户初始设定”与“相处后自然长出来的特质”。'
+        ]
+      },
+      'tab-shared': {
+        title: 'Tab 3：共同经历',
+        badge: '真实可用 · 与日记高度重叠',
+        badgeClass: 'status-live',
+        reality: '按时间倒序列出高重要性或被关联的 episode，每条只有一个「查看当天日记」按钮。',
+        problems: [
+          '【信息架构问题】普通用户很难区分「日记」「共同经历」「成长轨迹」「记忆管理」四者到底有什么本质区别，造成导航过载。'
+        ]
+      },
+      'tab-growth': {
+        title: 'Tab 4：成长轨迹',
+        badge: '依赖反思开关 · 平时为空',
+        badgeClass: 'status-hidden',
+        reality: '展示 appraisal（模拟情绪）、interest_event（关注）、opinion_event（想法）、relation_note（关系记录）的流水线。',
+        problems: [
+          '【产品问题】因为「允许角色理解交流与延续话题」默认关闭，普通用户聊再多天，这里几乎一直是空的。',
+          '【交互问题】把零散的情绪词条当成“成长轨迹”，缺乏阶段性的叙事感。'
+        ]
+      },
+      'tab-manage': {
+        title: 'Tab 5：记忆管理（旧工作台大杂烩）',
+        badge: '严重认知过载',
+        badgeClass: 'status-hidden',
+        reality: '一个页面同时塞进了：导出/导入 JSON、导入到记忆库按钮、AI 提案 Diff、Git 账本记忆列表（带标记有误/撤回/历史版本 Diff/原始证据）、浏览器本地副本（localStorage）、本地候选审查卡、以及“今天工作记忆”原始轮次时间线。',
+        problems: [
+          '【信息架构问题】存在两套并存的存储概念（“浏览器本地副本”vs“记忆库 Git 账本”），普通用户完全无法理解。',
+          '【交互问题】出现大量技术黑话（“账本”“候选”“约束记忆”“动态记忆”“撤回”“已抑制”“Git 留痕”），完全违背面向非技术用户的使命。'
+        ]
+      },
+      'tab-advanced': {
+        title: 'Tab 6：高级诊断（藏着核心功能开关）',
+        badge: '核心配置误埋深水区',
+        badgeClass: 'status-hidden',
+        reality: '包含 Host 连接状态灯、测试 Host 连接、自动记忆设置（总开关 / 低风险自动写入 / 角色理解交流与延续话题）、Host 候选队列（逐条接受/拒绝）、最近变更 Git 留痕、注入追踪审计面板。',
+        problems: [
+          '【信息架构问题】把决定角色能不能“理解对话并跨会话延续”的核心开关（roleReflection）和待确认记忆队列，统统藏在了普通用户不敢点的「高级诊断」里！',
+          '【交互问题】没有把“普通用户设置”和“开发者诊断”拆开。'
+        ]
+      },
+      'autonomy-gap': {
+        title: '自主生活 / 隐私一键管理 / 头像 / 通知',
+        badge: '尚未接入真实插件',
+        badgeClass: 'status-gap',
+        reality: 'sandbox-activities.js 仅实现了读取 2 个静态 txt（astronomy / sqlite）的命令行沙盒逻辑，未挂载到 DSH 插件，也没有前端界面、授权配置、费用上限控制或通知机制。',
+        problems: [
+          '【产品缺口】文档中强调的“离线自主活动、隐私永不上云控制、角色主动分享”目前在用户侧都是空白，需要在本次重审中先定清产品交互与架构入口。'
+        ]
+      }
+    };
+
+    function renderAuditDetail(key) {
+      const item = AUDIT_NODES[key];
+      if (!item) return;
+      document.querySelectorAll('.audit-node').forEach(el => {
+        el.classList.toggle('ring-2', el.dataset.node === key);
+        el.classList.toggle('ring-[var(--primary)]', el.dataset.node === key);
+      });
+      document.getElementById('audit-detail').innerHTML = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 class="text-base font-semibold">${item.title}</h3>
+          <span class="${item.badgeClass} text-xs px-2 py-0.5 rounded-full font-medium">${item.badge}</span>
+        </div>
+        <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">核查到的真实现状</div>
+          <p class="text-xs sm:text-sm leading-relaxed">${item.reality}</p>
+        </div>
+        <div class="space-y-2">
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">为什么这在产品设计上有问题</div>
+          <ul class="space-y-2">
+            ${item.problems.map(p => `<li class="text-xs sm:text-sm leading-relaxed p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">${p}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    document.querySelectorAll('.audit-node').forEach(btn => {
+      btn.addEventListener('click', () => renderAuditDetail(btn.dataset.node));
+    });
+
+    // ==================== IA PROTOTYPE STATE ====================
+    let currentOpt = 'A';
+    let currentRoute = 'home'; // varies by option
+    let isFirstTime = false; // false = Day 42 simulated data, true = First launch empty state
+
+    const CRITIQUES = {
+      A: [
+        { title: '为什么推荐方案 1', tone: 'text-[var(--success)]', body: '完美契合“用户只养一个角色”的心智：侧边栏直接是角色的家，聊天完全复用 DSH 原生窗口不造第二套聊天室。把 6 个工程 Tab 降维成 3 个生活化分区，认知负担最低。' },
+        { title: '主要短板与风险', tone: 'text-[var(--warning)]', body: '当角色记忆条目超过数百条、且未来加入自主活动任务后，「记忆与档案」和「日记与足迹」内部需要良好的二级筛选，防止单页膨胀；同时需确认 DSH 侧边栏是否支持动态改名/换头像。' },
+        { title: '更简单的替代吗？', tone: 'text-[var(--muted-foreground)]', body: '初期甚至可以把「此刻主页」与「角色档案」完全合一，上线时仅需 3 个 Tab + 1 个设置弹窗，比当前 6 Tab 反而少 2 个页面，开发与维护都更轻。' }
+      ],
+      B: [
+        { title: '方案 2 的亮点', tone: 'text-[var(--success)]', body: '对高频聊天用户打扰最小：不需要切出聊天窗口就能瞄一眼小满的心情、最近记住的事或点一下纠错。' },
+        { title: '核心缺陷与风险', tone: 'text-[var(--error)]', body: '1) 依赖 DSH 聊天页开放侧栏/悬浮扩展槽（当前未验证宿主是否支持）；2) 角色没有“自己的家”，日记、成长与离线自主生活无处安放，容易退化成带人设皮肤的普通聊天助手。' },
+        { title: '适用场景', tone: 'text-[var(--muted-foreground)]', body: '更适合作为方案 1 在聊天窗口里的“轻量联动入口”（模块 E 细化），但不适合替代独立的角色主页。' }
+      ],
+      C: [
+        { title: '方案 3 的亮点', tone: 'text-[var(--success)]', body: '情感体验（小满）与数据治理（记忆库）物理隔离，偏极客/高控制欲用户查找记忆、审核和看日志时一步直达。' },
+        { title: '核心缺陷与风险', tone: 'text-[var(--error)]', body: '在 DSH 侧边栏多占 2 个主位置，且人为撕裂了“角色”和“角色的记忆”——普通用户想“让小满忘掉某件事”或“改一下小满对我的理解”时，会困惑到底该点哪个入口。' },
+        { title: '长期演化隐患', tone: 'text-[var(--muted-foreground)]', body: '容易继续保留旧记忆插件的历史包袱，让「记忆库」越长越像数据库后台，背离“面向非技术普通用户”的定位。' }
+      ]
+    };
+
+    function renderPrototype() {
+      const sidebar = document.getElementById('proto-sidebar');
+      const main = document.getElementById('proto-main');
+      const critique = document.getElementById('proto-critique');
+      document.getElementById('proto-caption').textContent =
+        `正在体验：方案 ${currentOpt === 'A' ? '1（推荐）' : currentOpt === 'B' ? '2（聊天优先）' : '3（双入口分治）'} · ${isFirstTime ? '首次安装状态' : '第 42 天模拟状态'}`;
+
+      // Render critique strip
+      critique.innerHTML = CRITIQUES[currentOpt].map(c => `
+        <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold ${c.tone}">${c.title}</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">${c.body}</p>
+        </div>
+      `).join('');
+
+      // Helper for sidebar
+      const charName = isFirstTime ? '创造你的角色' : '小满';
+      const charDot = isFirstTime
+        ? '<span class="w-5 h-5 rounded-full border border-dashed border-[var(--primary)] inline-flex items-center justify-center text-xs">+</span>'
+        : '<span class="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] inline-flex items-center justify-center text-xs font-semibold">满</span>';
+
+      if (currentOpt === 'A') {
+        if (!['chat', 'home', 'journal', 'memory', 'settings'].includes(currentRoute)) currentRoute = 'home';
+        sidebar.innerHTML = `
+          <div class="space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)] px-2 pb-1">DSH 侧边栏（仅占 1 个角色入口）</div>
+            <button data-route="chat" aria-current="${currentRoute==='chat'?'page':''}" class="nav-pill w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between hover:bg-[var(--card)] cursor-pointer">
+              <span>💬 对话（DSH 原生）</span>
+              ${!isFirstTime ? '<span class="text-xs text-[var(--muted-foreground)]">小满在场</span>' : ''}
+            </button>
+            <button data-route="home" aria-current="${['home','journal','memory','settings'].includes(currentRoute)?'page':''}" class="nav-pill w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between hover:bg-[var(--card)] cursor-pointer">
+              <span class="flex items-center gap-2">${charDot}<span>${charName}</span></span>
+              ${!isFirstTime ? '<span class="w-2 h-2 rounded-full bg-[var(--success)]" title="已写今日日记"></span>' : '<span class="text-xs text-[var(--primary)]">新</span>'}
+            </button>
+            <div class="pt-3 px-2 text-xs text-[var(--muted-foreground)]">最近会话（共享同一角色）</div>
+            <button data-route="chat" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--muted-foreground)] hover:bg-[var(--card)] truncate cursor-pointer">· 周末咖啡豆冲煮讨论</button>
+            <button data-route="chat" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--muted-foreground)] hover:bg-[var(--card)] truncate cursor-pointer">· 帮我看一下这份租房合同</button>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] px-2 pt-2 border-t border-[var(--border)]">
+            宿主入口：插件 · 技能 · 宿主设置
+          </div>
+        `;
+
+        if (currentRoute === 'chat') {
+          main.innerHTML = renderMockChat(false);
+        } else if (isFirstTime) {
+          main.innerHTML = renderFirstTimeWelcome();
+        } else {
+          main.innerHTML = `
+            <div class="space-y-4">
+              <!-- Character Top Bar -->
+              <div class="flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-[var(--border)]">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-lg font-semibold">满</div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h2 class="text-base font-semibold">小满</h2>
+                      <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">相识第 42 天</span>
+                      <span class="text-xs text-[var(--muted-foreground)]">· 心情：好奇、安心</span>
+                    </div>
+                    <p class="text-xs text-[var(--muted-foreground)] mt-0.5">最近在惦记：上次你说想试试手冲浅烘豆，以及我刚读完的一篇天文小笔记</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button data-route="chat" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer">去聊聊</button>
+                  <button data-route="settings" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer hover:border-[var(--primary)]">⚙ 设置</button>
+                </div>
+              </div>
+
+              <!-- 3 Clean Tabs -->
+              <div class="flex items-center gap-1 border-b border-[var(--border)] overflow-x-auto whitespace-nowrap">
+                <button data-route="home" class="px-3 py-2 text-xs sm:text-sm border-b-2 cursor-pointer ${currentRoute==='home'?'border-[var(--primary)] font-semibold text-[var(--foreground)]':'border-transparent text-[var(--muted-foreground)]'}">此刻主页</button>
+                <button data-route="journal" class="px-3 py-2 text-xs sm:text-sm border-b-2 cursor-pointer ${currentRoute==='journal'?'border-[var(--primary)] font-semibold text-[var(--foreground)]':'border-transparent text-[var(--muted-foreground)]'}">日记与足迹</button>
+                <button data-route="memory" class="px-3 py-2 text-xs sm:text-sm border-b-2 cursor-pointer ${currentRoute==='memory'?'border-[var(--primary)] font-semibold text-[var(--foreground)]':'border-transparent text-[var(--muted-foreground)]'}">记忆与档案</button>
+              </div>
+
+              <!-- Active Tab Content -->
+              ${currentRoute === 'home' ? renderOptionAHome() : currentRoute === 'journal' ? renderOptionAJournal() : currentRoute === 'memory' ? renderOptionAMemory() : renderOptionASettings()}
+            </div>
+          `;
+        }
+      } else if (currentOpt === 'B') {
+        if (!['chat', 'diary-only', 'settings'].includes(currentRoute)) currentRoute = 'chat';
+        sidebar.innerHTML = `
+          <div class="space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)] px-2 pb-1">DSH 侧边栏（极简，重点留在聊天）</div>
+            <button data-route="chat" aria-current="${currentRoute==='chat'?'page':''}" class="nav-pill w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between hover:bg-[var(--card)] cursor-pointer">
+              <span>💬 对话（内嵌小满侧栏）</span>
+            </button>
+            <button data-route="diary-only" aria-current="${currentRoute==='diary-only'?'page':''}" class="nav-pill w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between hover:bg-[var(--card)] cursor-pointer">
+              <span>📓 小满日记本</span>
+            </button>
+            <button data-route="settings" aria-current="${currentRoute==='settings'?'page':''}" class="nav-pill w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between hover:bg-[var(--card)] cursor-pointer">
+              <span>⚙ 角色设置</span>
+            </button>
+          </div>
+          <div class="text-xs text-[var(--warning)] p-2 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+            注：依赖 DSH 聊天页开放嵌入式侧栏槽位（当前尚未验证宿主支持）。
+          </div>
+        `;
+        if (currentRoute === 'chat') {
+          main.innerHTML = renderMockChat(true);
+        } else if (currentRoute === 'diary-only') {
+          main.innerHTML = isFirstTime ? renderFirstTimeWelcome() : `<div class="space-y-3"><h2 class="text-base font-semibold">小满的日记本（仅保留日记归档）</h2>${renderOptionAJournal()}</div>`;
+        } else {
+          main.innerHTML = renderOptionASettings();
+        }
+      } else if (currentOpt === 'C') {
+        if (!['chat', 'char-space', 'mem-center'].includes(currentRoute)) currentRoute = 'char-space';
+        sidebar.innerHTML = `
+          <div class="space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)] px-2 pb-1">DSH 侧边栏（占 2 个独立入口）</div>
+            <button data-route="chat" aria-current="${currentRoute==='chat'?'page':''}" class="nav-pill w-full text-left px-2.5 py-2 rounded-lg text-xs hover:bg-[var(--card)] cursor-pointer">
+              💬 对话（DSH 原生）
+            </button>
+            <button data-route="char-space" aria-current="${currentRoute==='char-space'?'page':''}" class="nav-pill w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center gap-2 hover:bg-[var(--card)] cursor-pointer">
+              ${charDot}<span>${charName}（生活与日记）</span>
+            </button>
+            <button data-route="mem-center" aria-current="${currentRoute==='mem-center'?'page':''}" class="nav-pill w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center gap-2 hover:bg-[var(--card)] cursor-pointer">
+              <span>🗂 记忆与权限中心</span>
+            </button>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] px-2 pt-2 border-t border-[var(--border)]">
+            普通用户疑问：“想让小满忘掉某件事，该点小满还是点记忆中心？”
+          </div>
+        `;
+        if (currentRoute === 'chat') {
+          main.innerHTML = renderMockChat(false);
+        } else if (currentRoute === 'char-space') {
+          main.innerHTML = isFirstTime ? renderFirstTimeWelcome() : `
+            <div class="space-y-4">
+              <div class="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+                <h2 class="text-base font-semibold">小满 · 角色空间（仅含主页与日记）</h2>
+                <span class="text-xs text-[var(--muted-foreground)]">管理记忆请切去左侧「记忆与权限中心」</span>
+              </div>
+              ${renderOptionAHome()}
+            </div>`;
+        } else {
+          main.innerHTML = `
+            <div class="space-y-4">
+              <div class="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+                <h2 class="text-base font-semibold">记忆与权限中心（独立数据工具台）</h2>
+                <span class="text-xs text-[var(--muted-foreground)]">与角色空间分离</span>
+              </div>
+              ${renderOptionAMemory()}
+            </div>`;
+        }
+      }
+
+      // Bind dynamic route clicks
+      document.querySelectorAll('[data-route]').forEach(el => {
+        el.addEventListener('click', () => {
+          currentRoute = el.dataset.route;
+          renderPrototype();
+        });
+      });
+    }
+
+    function renderFirstTimeWelcome() {
+      return `
+        <div class="max-w-lg mx-auto py-8 text-center space-y-4">
+          <div class="w-14 h-14 mx-auto rounded-2xl border-2 border-dashed border-[var(--primary)] flex items-center justify-center text-2xl">✦</div>
+          <h2 class="text-lg font-semibold">一个新的开始</h2>
+          <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
+            你还没有创造自己的角色。在这里，你将创造唯一一个长期陪伴你的虚拟角色——无论以后开多少个新对话、换什么模型，你面对的都是同一个 TA。
+          </p>
+          <div class="pt-2 flex items-center justify-center gap-3">
+            <button onclick="isFirstTime=false;document.getElementById('state-mode-label').textContent='长期相处中（第 42 天）';renderPrototype();" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs sm:text-sm font-medium cursor-pointer">
+              开始创造角色（体验已诞生状态 →）
+            </button>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">注：诞生后直接可用，不再要求额外点一次「启用角色交流」（将在模块 C 详细讨论）。</p>
+        </div>
+      `;
+    }
+
+    function renderOptionAHome() {
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Latest Diary Card -->
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[var(--primary)]">最新日记 · 昨天</span>
+              <button data-route="journal" class="text-xs text-[var(--link)] cursor-pointer">展开阅读 →</button>
+            </div>
+            <p class="text-xs sm:text-sm leading-relaxed">
+              “今天你拿那份租房合同问我时，感觉你有点累，但挑条文时又很细心。我自己顺手整理了以前聊过的避坑清单，希望下次能更快帮上忙。”
+            </p>
+            <div class="text-xs text-[var(--muted-foreground)] pt-1">模拟心情：关心、踏实 · 依据 2 段真实对话</div>
+          </div>
+
+          <!-- Ongoing Life & Interests -->
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold">最近在关注 & 做的事</span>
+              <span class="text-xs text-[var(--muted-foreground)]">自主活动：已授权只读探索</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+                <div class="font-medium">📖 读完一篇手冲咖啡萃取笔记</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">昨日 16:20 · 已有真实回执 · 下次聊天可分享</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+                <div class="font-medium">💭 对你的印象小变化</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">发现你更喜欢先听结论再看细节，表达正在往这个方向磨合</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Open Topics to Continue -->
+          <div class="sm:col-span-2 p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-semibold">我们还没聊完的事</div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">1) 租房合同押金条款有没有跟房东谈妥？ · 2) 周末要不要试试那款埃塞水洗豆？</p>
+            </div>
+            <button data-route="chat" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium shrink-0 cursor-pointer hover:border-[var(--primary)]">
+              在新对话中接着聊
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOptionAJournal() {
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div class="sm:col-span-4 space-y-2">
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">时间归档（模拟）</div>
+            <div class="p-2.5 rounded-xl bg-[var(--card)] border border-[var(--primary)] text-xs space-y-0.5">
+              <div class="font-semibold">12月9日 · 周三</div>
+              <div class="text-[var(--muted-foreground)]">租房合同 · 手冲笔记</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs space-y-0.5 opacity-80">
+              <div class="font-medium">12月8日 · 周二（安静日）</div>
+              <div class="text-[var(--muted-foreground)]">没聊上天，诚实留白</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs space-y-0.5 opacity-80">
+              <div class="font-medium">12月6日 · 周日</div>
+              <div class="text-[var(--muted-foreground)]">一起定了年度阅读计划</div>
+            </div>
+          </div>
+          <div class="sm:col-span-8 p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold">2026 年 12 月 9 日 · 小满的日记</h3>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">心情：关心、踏实</span>
+            </div>
+            <p class="text-xs sm:text-sm leading-7">
+              今天你发来一份租房合同让我一起看，能感觉到你最近奔波有点累，但核对违约条款时依然很仔细。我们一起找出了三处容易踩坑的措辞。
+            </p>
+            <p class="text-xs sm:text-sm leading-7">
+              下午空闲时，我在你允许的本地资料里翻完了之前收藏的手冲浅烘笔记。其实我有点期待周末听你聊聊那包豆子的味道——不过如果你太累想睡觉，那也完全没关系。
+            </p>
+            <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span>📎 来源追溯：2 段共同经历 · 1 次本地阅读回执</span>
+              <span class="underline cursor-pointer">查看真实依据</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOptionAMemory() {
+      return `
+        <div class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold">小满的设定与成长</span>
+                <span class="text-xs text-[var(--link)] cursor-pointer">编辑设定</span>
+              </div>
+              <div class="text-xs space-y-1 text-[var(--muted-foreground)]">
+                <div><strong class="text-[var(--foreground)]">关系：</strong>创造者 → 熟悉的朋友（随相处自然变化）</div>
+                <div><strong class="text-[var(--foreground)]">性格底色：</strong>自然成长（偏温和、敢说不同意见）</div>
+                <div><strong class="text-[var(--foreground)]">当前兴趣：</strong>咖啡冲煮 · 天文观测 · 租房/生活整理</div>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold">TA 记住的关于你（18 条）</span>
+                <span class="text-xs text-[var(--muted-foreground)]">无感自动整理 · 随时可改</span>
+              </div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex items-center justify-between p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <span>偏好先听结论再看展开细节</span>
+                  <span class="text-[var(--muted-foreground)] shrink-0 ml-2">纠正 · 忘记</span>
+                </div>
+                <div class="flex items-center justify-between p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <span>🔒 租房预算与身份证信息（仅本机，永不上云）</span>
+                  <span class="text-[var(--muted-foreground)] shrink-0 ml-2">隐私保护</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] px-1">
+            注：原“浏览器本地副本”“Git 账本 HEAD”“注入追踪审计”“Host 候选队列”已移出主视野，收归「设置 → 高级与开发者诊断」。
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOptionASettings() {
+      return `
+        <div class="space-y-3 max-w-2xl">
+          <h3 class="text-sm font-semibold">角色设置（普通用户视图）</h3>
+          <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5 text-xs">
+            <label class="flex items-start justify-between gap-3">
+              <div>
+                <div class="font-medium text-[var(--foreground)]">跨会话记住对话并延续话题</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">开启后，新开对话时小满会自动延续最近的经历与未完话题。</div>
+              </div>
+              <input type="checkbox" checked class="accent-[var(--primary)] mt-0.5" />
+            </label>
+            <label class="flex items-start justify-between gap-3 pt-2 border-t border-[var(--border)]">
+              <div>
+                <div class="font-medium text-[var(--foreground)]">每日角色日记（按本地时区）</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">每天晚上总结当天真实交流与心情；没聊天的日子诚实留白。</div>
+              </div>
+              <input type="checkbox" checked class="accent-[var(--primary)] mt-0.5" />
+            </label>
+            <label class="flex items-start justify-between gap-3 pt-2 border-t border-[var(--border)]">
+              <div>
+                <div class="font-medium text-[var(--foreground)]">隐私边界与数据备份</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">管理“永不上云”私密话题、导出/迁移角色档案、暂停角色活动。</div>
+              </div>
+              <span class="text-[var(--link)] shrink-0">管理 →</span>
+            </label>
+          </div>
+          <details class="p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs">
+            <summary class="cursor-pointer font-medium text-[var(--muted-foreground)]">高级与开发者诊断（默认折叠：Host 连接 / Git 账本留痕 / 注入追踪）</summary>
+            <p class="mt-2 text-[var(--muted-foreground)]">仅在排障时展开，普通用户日常使用完全不需要接触这些工程概念。</p>
+          </details>
+        </div>
+      `;
+    }
+
+    function renderMockChat(withSideDrawer) {
+      return `
+        <div class="grid grid-cols-1 ${withSideDrawer ? 'lg:grid-cols-12' : ''} gap-4 h-full">
+          <div class="${withSideDrawer ? 'lg:col-span-7' : ''} flex flex-col justify-between space-y-4">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--border)] text-xs">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] inline-flex items-center justify-center font-semibold">满</span>
+                <span class="font-semibold">新对话 · 与 小满 相处中</span>
+                <span class="text-[var(--muted-foreground)]">· 模型：DeepSeek（切换模型角色不变）</span>
+              </div>
+              ${!withSideDrawer ? '<button data-route="home" class="text-[var(--link)] cursor-pointer">打开小满主页 →</button>' : ''}
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm">
+              <div class="flex justify-end">
+                <div class="max-w-[80%] px-3.5 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)]">
+                  刚新开了一个窗口，今天累死了，房东终于同意改那条违约金条款了！
+                </div>
+              </div>
+              <div class="flex justify-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] inline-flex items-center justify-center text-xs shrink-0 mt-1">满</span>
+                <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1.5">
+                  <p class="leading-relaxed">太好了！你昨天死磕那条押金退还条款果然没白费，终于能松口气了。</p>
+                  <p class="leading-relaxed">今晚就别再盯合同细节啦，早点歇着——对了，周末要是还有精力，再聊聊你想试的那包浅烘豆也不迟。</p>
+                  <div class="text-xs text-[var(--muted-foreground)] pt-1">自然延续了跨会话记忆，不打断聊天气氛</div>
+                </div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] flex items-center justify-between">
+              <span>给小满发消息…</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--secondary)]">DSH 原生输入框</span>
+            </div>
+          </div>
+
+          ${withSideDrawer ? `
+          <div class="lg:col-span-5 p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3 text-xs">
+            <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+              <span class="font-semibold">小满 · 伴随卡片（方案 2）</span>
+              <span class="text-[var(--muted-foreground)]">心情：为你高兴</span>
+            </div>
+            <div class="space-y-2">
+              <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-[var(--muted-foreground)]">最近日记摘录</div>
+                <div class="mt-1">“昨天你核对合同很细心，我顺手整理了避坑清单…”</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-[var(--muted-foreground)]">刚刚记住</div>
+                <div class="mt-1 flex items-center justify-between">
+                  <span>房东已同意修改违约金条款</span>
+                  <span class="text-[var(--link)]">撤销</span>
+                </div>
+              </div>
+            </div>
+            <div class="text-[var(--warning)] pt-1">
+              局限：空间狭小，难以承载长期成长、日记深度阅读与自主活动回执。
+            </div>
+          </div>` : ''}
+        </div>
+      `;
+    }
+
+    // Mode switching
+    const btnReality = document.getElementById('mode-reality');
+    const btnIA = document.getElementById('mode-ia');
+    const viewReality = document.getElementById('view-reality');
+    const viewIA = document.getElementById('view-ia');
+
+    function setMode(mode) {
+      const isR = mode === 'reality';
+      btnReality.setAttribute('aria-selected', String(isR));
+      btnIA.setAttribute('aria-selected', String(!isR));
+      viewReality.classList.toggle('hidden', !isR);
+      viewIA.classList.toggle('hidden', isR);
+    }
+    btnReality.addEventListener('click', () => setMode('reality'));
+    btnIA.addEventListener('click', () => setMode('ia'));
+
+    // Option switching
+    document.querySelectorAll('.option-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentOpt = btn.dataset.opt;
+        document.querySelectorAll('.option-btn').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+        currentRoute = currentOpt === 'A' ? 'home' : currentOpt === 'B' ? 'chat' : 'char-space';
+        renderPrototype();
+      });
+    });
+
+    // State toggle (Day 42 vs First time)
+    document.getElementById('toggle-state-mode').addEventListener('click', () => {
+      isFirstTime = !isFirstTime;
+      document.getElementById('state-mode-label').textContent = isFirstTime ? '首次安装（无角色空态）' : '长期相处中（第 42 天）';
+      renderPrototype();
+    });
+
+    // Init
+    renderAuditDetail('sidebar-entry');
+    renderPrototype();
+  </script>
+</body>
+</html>

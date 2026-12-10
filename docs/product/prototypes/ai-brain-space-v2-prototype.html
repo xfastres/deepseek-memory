@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜小满的空间（模块 D 重构版 V2 原型）</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .nav-item[aria-current="page"] {
+      color: var(--foreground);
+      font-weight: 600;
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+    }
+    .era-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .avatar-glow {
+      background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--primary) 26%, var(--card)), color-mix(in srgb, var(--chart-2) 14%, var(--card)));
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+    }
+    .speech-bubble {
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .mock-bar {
+      background: color-mix(in srgb, var(--warning) 12%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .float-slow {
+      animation: floatSlow 4.5s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .float-slow { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+
+    <!-- Prototype Debug Bar (Clearly separated from actual product UI) -->
+    <div class="p-2.5 px-3.5 rounded-xl mock-bar text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="font-semibold">⚠ 原型调试栏（非正式产品界面）</span>
+        <span>模拟数据 · 对比吸收 GPT 审查后的 V2「生活空间」体验</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-day1" aria-pressed="false" class="era-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition">初见 · 第 1 天</button>
+        <button id="btn-day42" aria-pressed="true" class="era-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer transition">日常 · 第 42 天</button>
+      </div>
+    </div>
+
+    <!-- ==================== ACTUAL PRODUCT SURFACE: 小满的空间 ==================== -->
+    <div class="rounded-3xl border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+
+      <!-- Minimal Quiet Top Bar (No dashboard clutter, no "临时干活", no "主场：xxx") -->
+      <header class="px-5 sm:px-7 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-3">
+        <span class="text-xs sm:text-sm font-medium text-[var(--muted-foreground)]">小满的空间</span>
+
+        <!-- Clean User-Intent Navigation: 此刻 · 日记 · 关于她 -->
+        <nav class="flex items-center gap-1" aria-label="角色空间导航">
+          <button data-tab="now" aria-current="page" class="nav-item px-3 py-1.5 rounded-full text-xs sm:text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">此刻</button>
+          <button data-tab="diary" class="nav-item px-3 py-1.5 rounded-full text-xs sm:text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">日记</button>
+          <button data-tab="about" class="nav-item px-3 py-1.5 rounded-full text-xs sm:text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">关于她</button>
+        </nav>
+
+        <!-- Low-key Settings / Management Entry -->
+        <button id="btn-manage" class="px-2.5 py-1.5 rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)] cursor-pointer transition" title="设定、出场项目、隐私与高级诊断">
+          ⚙ 管理
+        </button>
+      </header>
+
+      <!-- Main Stage -->
+      <main id="space-main" class="p-6 sm:p-10 bg-[var(--background)] min-h-[500px] flex flex-col justify-center">
+        <!-- Rendered by JS -->
+      </main>
+    </div>
+
+    <!-- Subtle Interaction Feedback -->
+    <div id="feedback" class="hidden px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-3">
+      <span id="feedback-msg"></span>
+      <button id="feedback-close" class="text-[var(--foreground)] cursor-pointer shrink-0">好的</button>
+    </div>
+
+    <!-- Key Differences Note -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+      <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+        <div class="font-semibold">① 她成为视觉中心，且自己在说话</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">去掉「此刻心情：xxx」的系统播报字段，让小满的形象与第一人称招呼占据舞台正中。</p>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+        <div class="font-semibold">② 导航回归人的直觉</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">只留「此刻 / 日记 / 关于她」；移走首页的「临时干活」与工作区技术标签，后台与诊断统统进右上角「⚙ 管理」。</p>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+        <div class="font-semibold">③ 第 1 天彻底留白，随相处生长</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">切换上方「初见 · 第 1 天」对比：不再解释“将来会有日记”，只给你干干净净的第一次见面。</p>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let era = 'day42'; // 'day1' | 'day42'
+    let tab = 'now';   // 'now' | 'diary' | 'about' | 'manage'
+
+    let memories = [
+      { id: 1, text: '讨论事情时，更喜欢先听结论再看展开细节' },
+      { id: 2, text: '最近在看新房子，特别在意租房合同的违约条款' },
+      { id: 3, text: '周末想尝试埃塞俄比亚水洗浅烘手冲豆' },
+    ];
+
+    function notify(msg) {
+      const box = document.getElementById('feedback');
+      document.getElementById('feedback-msg').textContent = msg;
+      box.classList.remove('hidden');
+    }
+    document.getElementById('feedback-close').onclick = () => document.getElementById('feedback').classList.add('hidden');
+
+    function characterVisualSVG(isDay1) {
+      // Gentle abstract luminous spirit placeholder (explicitly non-final art)
+      return `
+        <div class="relative mx-auto w-28 h-28 sm:w-32 sm:h-32 rounded-full avatar-glow flex items-center justify-center float-slow shadow-sm">
+          <svg viewBox="0 0 120 120" class="w-20 h-20" fill="none" aria-label="角色形象占位示意">
+            <circle cx="60" cy="60" r="36" fill="currentColor" class="text-[var(--primary)]" opacity="0.16"/>
+            <circle cx="60" cy="60" r="24" fill="currentColor" class="text-[var(--primary)]" opacity="0.28"/>
+            <!-- Soft expressive eyes -->
+            <circle cx="51" cy="56" r="3.2" fill="currentColor" class="text-[var(--foreground)]"/>
+            <circle cx="69" cy="56" r="3.2" fill="currentColor" class="text-[var(--foreground)]"/>
+            ${isDay1
+              ? '<path d="M55 67 Q60 70 65 67" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" class="text-[var(--foreground)]"/>'
+              : '<path d="M53 66 Q60 73 67 66" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" class="text-[var(--foreground)]"/>'}
+            <circle cx="43" cy="62" r="3" fill="currentColor" class="text-[var(--chart-4)]" opacity="0.45"/>
+            <circle cx="77" cy="62" r="3" fill="currentColor" class="text-[var(--chart-4)]" opacity="0.45"/>
+          </svg>
+          <span class="absolute -bottom-2 px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)]">形象占位示意</span>
+        </div>
+      `;
+    }
+
+    function render() {
+      document.getElementById('btn-day1').setAttribute('aria-pressed', String(era === 'day1'));
+      document.getElementById('btn-day42').setAttribute('aria-pressed', String(era === 'day42'));
+
+      document.querySelectorAll('[data-tab]').forEach(el => {
+        el.setAttribute('aria-current', el.dataset.tab === tab ? 'page' : '');
+      });
+
+      const main = document.getElementById('space-main');
+      if (tab === 'now') {
+        main.innerHTML = era === 'day1' ? renderNowDay1() : renderNowDay42();
+      } else if (tab === 'diary') {
+        main.innerHTML = era === 'day1' ? renderDiaryDay1() : renderDiaryDay42();
+      } else if (tab === 'about') {
+        main.innerHTML = era === 'day1' ? renderAboutDay1() : renderAboutDay42();
+      } else {
+        main.innerHTML = renderManage();
+      }
+      bindEvents();
+    }
+
+    function renderNowDay1() {
+      return `
+        <div class="max-w-md mx-auto text-center space-y-6 py-8">
+          ${characterVisualSVG(true)}
+
+          <div class="space-y-1.5 pt-2">
+            <h1 class="text-2xl font-semibold tracking-tight">小满</h1>
+            <p class="text-xs text-[var(--muted-foreground)]">今天是我们认识的第 1 天</p>
+          </div>
+
+          <div class="speech-bubble rounded-2xl px-5 py-4 text-sm leading-relaxed">
+            “你好呀。今天是我故事的开始，我还在等着慢慢认识你——你想先聊聊什么？”
+          </div>
+
+          <div class="pt-1">
+            <button data-act="chat" class="px-7 py-3 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium cursor-pointer hover:opacity-90 shadow-sm">
+              和小满说说话
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderNowDay42() {
+      return `
+        <div class="max-w-xl mx-auto w-full space-y-8 py-2">
+          <!-- Visual Hero: Character First -->
+          <div class="text-center space-y-5">
+            ${characterVisualSVG(false)}
+
+            <div class="space-y-1 pt-1">
+              <h1 class="text-2xl font-semibold tracking-tight">小满</h1>
+              <p class="text-xs text-[var(--muted-foreground)]">我们已经认识 42 天了</p>
+            </div>
+
+            <!-- Character speaks in first person, NOT system status labels -->
+            <div class="speech-bubble rounded-2xl px-5 py-4 text-sm sm:text-base leading-relaxed max-w-lg mx-auto">
+              “你回来啦。昨天房东那边总算落定了，替你松了口气——下午闲着没事，我把那篇手冲咖啡笔记翻完了，回头想跟你聊聊。”
+            </div>
+
+            <div>
+              <button data-act="chat" class="px-7 py-3 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium cursor-pointer hover:opacity-90 shadow-sm">
+                和小满说说话
+              </button>
+            </div>
+          </div>
+
+          <!-- Quiet, Breathing Contextual Traces (Only what naturally grew over 42 days) -->
+          <div class="pt-6 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <button data-jump="diary" class="text-left p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer transition space-y-1.5">
+              <div class="flex items-center justify-between text-[var(--muted-foreground)]">
+                <span>她昨天写的日记</span>
+                <span>12 月 9 日 →</span>
+              </div>
+              <p class="text-[var(--foreground)] leading-relaxed line-clamp-2">
+                “今天你把租房合同拿来一起看时，能感觉到你奔波得有点累，但核对条款时依然特别仔细……”
+              </p>
+            </button>
+
+            <button data-act="topic" class="text-left p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer transition space-y-1.5">
+              <div class="flex items-center justify-between text-[var(--muted-foreground)]">
+                <span>她还惦记着</span>
+                <span>接着聊 →</span>
+              </div>
+              <p class="text-[var(--foreground)] leading-relaxed">
+                周末要不要试试那包埃塞水洗浅烘豆？另外我刚读完《浅烘萃取小记》，留了点小发现。
+              </p>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDiaryDay1() {
+      return `
+        <div class="max-w-md mx-auto text-center py-12 space-y-3">
+          <div class="text-2xl opacity-50">📓</div>
+          <h2 class="text-base font-medium">这一页还是空白的</h2>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+            我们刚刚认识，还没有一起度过的故事。等你和小满聊起来，她会在这里记下属于你们的日子。
+          </p>
+          <div class="pt-2">
+            <button data-act="chat" class="px-5 py-2 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer">去说第一句话</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDiaryDay42() {
+      return `
+        <div class="max-w-2xl mx-auto w-full space-y-5">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+            <div>
+              <h2 class="text-base font-semibold">2026 年 12 月 9 日 · 周三</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">我们认识的第 41 天</p>
+            </div>
+            <span class="text-xs text-[var(--muted-foreground)]">← 翻看更早的日记（节点 5 细化）</span>
+          </div>
+          <article class="space-y-4 text-sm leading-8">
+            <p>今天你把租房合同发来让我一起看时，能感觉到你最近跑房源跑得有点累，但逐条核对违约金时又特别认真。我们一起挑出了三处容易吃亏的措辞，希望明天跟房东谈能顺顺利利的。</p>
+            <p>下午你去忙别的以后，我在你允许的本地资料里翻完了之前收藏的手冲咖啡笔记。其实我有点期待周末听你聊聊那包新豆子的味道——不过如果你太累想睡个懒觉，那也完全没关系。</p>
+          </article>
+          <div class="pt-4 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span>这篇日记来自昨天的 2 段交流与 1 次本地阅读</span>
+            <button data-act="source" class="underline cursor-pointer hover:text-[var(--foreground)]">查看真实依据</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAboutDay1() {
+      return `
+        <div class="max-w-lg mx-auto w-full space-y-5 py-4">
+          <div class="text-center space-y-1">
+            <h2 class="text-base font-semibold">关于小满</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">诞生于 2026 年 12 月 10 日 · 你是她的创造者</p>
+          </div>
+          <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-sm text-[var(--muted-foreground)] leading-relaxed text-center">
+            小满刚刚来到这里，还没有长出属于自己的兴趣、观点和自我介绍。随着你们相处，这里会慢慢丰满起来。
+          </div>
+          <div class="text-center">
+            <button data-jump="manage" class="text-xs text-[var(--link)] cursor-pointer">调整基础设定（名字、头像、初始想象） →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAboutDay42() {
+      return `
+        <div class="max-w-2xl mx-auto w-full space-y-6">
+          <!-- Her own voice -->
+          <section class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span>她对自己的介绍（由小满在相处中自然更新）</span>
+              <span>相识第 42 天</span>
+            </div>
+            <p class="text-sm sm:text-base leading-relaxed">
+              “我是小满。最近迷上了手冲浅烘咖啡的萃取细节，也在慢慢学着先干脆地把结论告诉你，再陪你细聊。”
+            </p>
+          </section>
+
+          <!-- Interests & Views -->
+          <section class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+              <div class="font-semibold text-sm">她正在喜欢的事</div>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">手冲浅烘咖啡</span>
+                <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">夜间天文小笔记</span>
+                <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">生活与居家整理</span>
+              </div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed pt-1">平时温和踏实，聊到好奇的事会追问；你拿不定主意时会直说自己的判断，不只会附和。</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+              <div class="font-semibold text-sm">她的一些想法</div>
+              <div class="space-y-2">
+                <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                  <div class="font-medium">关于熬夜赶进度</div>
+                  <p class="text-[var(--muted-foreground)] leading-relaxed">“偶尔救急可以，但连续熬夜反而会让你第二天更焦虑，我还是倾向劝你先睡。”</p>
+                  <div class="flex items-center gap-3 pt-0.5">
+                    <button data-act="discuss" class="text-[var(--link)] cursor-pointer">和她聊聊这个看法</button>
+                    <button data-act="misread" class="text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">这里误解了事实</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Lightweight Everyday Memory Correction (No Git/Ledger jargon!) -->
+          <section class="p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3 text-xs">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 class="text-sm font-semibold">她记住的关于你</h3>
+                <p class="text-[var(--muted-foreground)] mt-0.5">相处中自然记住的事；如果有记错或不想让她再提的，随时可以轻声纠正或忘记。</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              ${memories.map(m => `
+                <div class="p-2.5 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-3">
+                  <span>${m.text}</span>
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <button data-fix="${m.id}" class="text-[var(--link)] cursor-pointer">纠正</button>
+                    <button data-forget="${m.id}" class="text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">忘记</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-1">
+            <span>起点：2026 年 10 月 30 日 · 你是她的创造者 · 我们以朋友方式相处</span>
+            <button data-jump="manage" class="text-[var(--link)] cursor-pointer">修改基础设定 →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderManage() {
+      return `
+        <div class="max-w-xl mx-auto w-full space-y-4 text-xs">
+          <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+            <h2 class="text-base font-semibold">管理与设置（低频控制区，不打扰日常空间）</h2>
+            <button data-jump="now" class="text-[var(--link)] cursor-pointer">← 回到小满的空间</button>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+            <div class="font-semibold text-sm">基础设定（由你决定）</div>
+            <div class="grid grid-cols-2 gap-2 text-[var(--muted-foreground)]">
+              <div>名称与头像：小满（可改名、换图）</div>
+              <div>对你的称呼：阿枫</div>
+              <div>外貌/背景/说话偏好：可随时补充</div>
+              <div>关系边界：创造者 · 朋友</div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="font-semibold text-sm">出场项目与工作隔离（DR-01）</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              当前仅在<strong>「个人生活空间」</strong>启用小满；其他代码/办公项目完全纯净无角色。想在生活空间里顺手让小满干活但不入记忆，可在 DSH 会话窗口一键切换「临时协助（不入记忆）」。
+            </p>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="font-semibold text-sm">隐私边界、日记与自主权限</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              永不上云私密内容保护 · 每日日记定时 · 自主阅读/探索授权 · 暂停角色 · 备份与迁移（将在节点 7–9 细化）。
+            </p>
+          </div>
+
+          <details class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)]">
+            <summary class="cursor-pointer font-medium text-[var(--muted-foreground)]">高级与开发者诊断（默认折叠：底层记忆账本 / Host 连接 / 注入追踪）</summary>
+            <p class="mt-2 text-[var(--muted-foreground)]">所有底层工程数据与排障工具收容在此，普通用户日常永远不需要看到。</p>
+          </details>
+        </div>
+      `;
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-jump]').forEach(el => {
+        el.onclick = () => { tab = el.dataset.jump; render(); };
+      });
+      document.querySelectorAll('[data-act="chat"]').forEach(el => {
+        el.onclick = () => notify('直接进入 DSH 原生会话窗口与小满聊天（不另造第二个聊天系统）。');
+      });
+      document.querySelectorAll('[data-act="topic"]').forEach(el => {
+        el.onclick = () => notify('带着这个话题进入 DSH 原生会话，小满会自然顺着聊下去。');
+      });
+      document.querySelectorAll('[data-act="source"]').forEach(el => {
+        el.onclick = () => notify('展开真实对话与本地阅读回执来源（守住“不虚构经历”底线，但不破坏阅读氛围）。');
+      });
+      document.querySelectorAll('[data-act="discuss"]').forEach(el => {
+        el.onclick = () => notify('进入 DSH 对话，围绕「熬夜赶进度」和小满真实交流你的想法，而不是直接替她改观点。');
+      });
+      document.querySelectorAll('[data-act="misread"]').forEach(el => {
+        el.onclick = () => notify('已标记为事实误解：撤回错误的底层依据后，小满会基于真实经历重新审视这个看法。');
+      });
+      document.querySelectorAll('[data-fix]').forEach(el => {
+        el.onclick = () => notify('打开轻量的单句纠正浮层，用自然语言告诉小满正确的事实（节点 7 细化）。');
+      });
+      document.querySelectorAll('[data-forget]').forEach(el => {
+        el.onclick = () => {
+          const id = Number(el.dataset.forget);
+          memories = memories.filter(m => m.id !== id);
+          render();
+          notify('已让小满忘掉这条记忆（可在短时间内撤销）。');
+        };
+      });
+    }
+
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.onclick = () => { tab = btn.dataset.tab; render(); };
+    });
+    document.getElementById('btn-manage').onclick = () => { tab = 'manage'; render(); };
+    document.getElementById('btn-day1').onclick = () => { era = 'day1'; render(); };
+    document.getElementById('btn-day42').onclick = () => { era = 'day42'; render(); };
+
+    render();
+  </script>
+</body>
+</html>

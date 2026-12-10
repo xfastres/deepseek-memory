@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜模块 D：角色主页与角色档案交互原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .subtab[aria-current="page"] {
+      border-bottom-color: var(--primary);
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .mock-pill {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .tag-user {
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary);
+    }
+    .tag-self {
+      background: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+    }
+    .notice-soft {
+      background: color-mix(in srgb, var(--primary) 8%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--primary) 26%, var(--border));
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Top Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">节点 3 / 9 · 模块 D</span>
+          <span class="text-xs px-2 py-0.5 rounded-full mock-pill">⚠ 模拟数据原型 · 不影响真实数据</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-semibold mt-1 tracking-tight">角色主页（此刻）& 角色档案归属边界原型</h1>
+      </div>
+
+      <!-- View Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]" role="tablist">
+          <button id="view-home" role="tab" aria-selected="true" class="tab-btn text-xs px-3 py-1.5 rounded-lg cursor-pointer transition">1. 此刻主页</button>
+          <button id="view-profile" role="tab" aria-selected="false" class="tab-btn text-xs px-3 py-1.5 rounded-lg cursor-pointer transition">2. 角色档案（归属对比）</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Context Controls Bar -->
+    <div id="controls-bar" class="flex items-center justify-between gap-3 flex-wrap p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Main Simulated Character Workspace Shell -->
+    <div class="border border-[var(--border)] rounded-2xl overflow-hidden bg-[var(--card)] shadow-sm">
+      <!-- Character Header (Persistent across Home / Journal / Memory&Profile) -->
+      <div id="char-header" class="px-5 py-4 border-b border-[var(--border)] bg-[var(--sidebar)]">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Top 3 Confirmed Tabs from DR-01 -->
+      <nav class="px-5 border-b border-[var(--border)] bg-[var(--sidebar)] flex items-center gap-4 text-xs sm:text-sm overflow-x-auto whitespace-nowrap">
+        <button id="nav-home" class="subtab py-2.5 border-b-2 border-transparent text-[var(--muted-foreground)] cursor-pointer">此刻主页</button>
+        <span class="py-2.5 text-[var(--muted-foreground)] opacity-50">日记与足迹（节点 5 细化）</span>
+        <button id="nav-profile" class="subtab py-2.5 border-b-2 border-transparent text-[var(--muted-foreground)] cursor-pointer">记忆与档案 · 角色档案</button>
+      </nav>
+
+      <!-- Active Pane -->
+      <main id="pane-body" class="p-5 sm:p-6 bg-[var(--background)] min-h-[420px]">
+        <!-- Populated by JS -->
+      </main>
+    </div>
+
+    <!-- Feedback Toast Area (Simulated interaction response) -->
+    <div id="toast" class="hidden p-3 rounded-xl notice-soft text-xs flex items-center justify-between gap-2">
+      <span id="toast-text"></span>
+      <button id="toast-close" class="text-[var(--muted-foreground)] cursor-pointer">知道了</button>
+    </div>
+
+  </div>
+
+  <script>
+    let activeTab = 'home'; // 'home' | 'profile'
+    let homeEra = 'day42'; // 'day42' | 'day1'
+    let profileModel = 'bounded'; // 'bounded' (Option 1) | 'freeform' (Option 2)
+
+    // Editable mock state for user-owned profile fields
+    const userFields = {
+      name: '小满',
+      callMe: '阿枫',
+      relationBoundary: '创造者 · 熟悉的朋友',
+      look: '常穿着米色针织衫，说话时眉眼弯弯的',
+      background: '喜欢整理旧书摘录和生活里的小观察',
+      style: '自然温和，有不同意见直接说，少用客套话',
+    };
+    let editingUser = false;
+
+    // Autonomous mock fields (for Option 2 demo editing)
+    const autoFields = {
+      bio: '我是小满。最近迷上了浅烘咖啡豆的萃取细节，也在学着更干脆地先说重点再陪你慢慢展开。',
+      personality: '平时温和踏实，聊到感兴趣的话题会忍不住追问；在你拿不定主意时，会直接讲出自己的判断，不会只顺着你附和。',
+      interests: ['手冲浅烘咖啡', '城市夜间天文观测', '租房与居家整理'],
+      opinions: [
+        { topic: '做决定前要不要列清单', pos: '小事凭直觉就好，但涉及长期生活的事，把最在意的 3 条写下来会安心很多。', since: '第 28 天形成' },
+        { topic: '熬夜赶进度', pos: '偶尔救急可以，但连续熬夜反而会让你第二天更焦虑，我还是倾向劝你先睡。', since: '第 19 天形成' },
+      ],
+      relationFeeling: '从刚见面时的客气，慢慢变成可以放心聊烦心事、也可以坦诚反驳彼此的熟人。',
+    };
+    let editingAutoKey = null;
+
+    // Open topics on Home
+    let openTopics = [
+      { id: 1, text: '房东最终有没有把修改后的押金条款发过来？', from: '昨天对话' },
+      { id: 2, text: '周末要不要试试那包埃塞俄比亚水洗浅烘豆？', from: '3 天前聊到' },
+    ];
+    let growthNoticeDismissed = false;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+    }
+    document.getElementById('toast-close').onclick = () => document.getElementById('toast').classList.add('hidden');
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function render() {
+      // Sync top pills & inner tabs
+      document.getElementById('view-home').setAttribute('aria-selected', String(activeTab === 'home'));
+      document.getElementById('view-profile').setAttribute('aria-selected', String(activeTab === 'profile'));
+      document.getElementById('nav-home').setAttribute('aria-current', activeTab === 'home' ? 'page' : '');
+      document.getElementById('nav-profile').setAttribute('aria-current', activeTab === 'profile' ? 'page' : '');
+
+      // Controls bar
+      const ctrl = document.getElementById('controls-bar');
+      if (activeTab === 'home') {
+        ctrl.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-medium text-[var(--muted-foreground)]">体验不同阶段的首屏状态：</span>
+            <button id="era-42" class="px-2.5 py-1 rounded-lg border cursor-pointer ${homeEra==='day42'?'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium':'border-[var(--border)] bg-[var(--background)]'}">第 42 天（长期相处模拟态）</button>
+            <button id="era-1" class="px-2.5 py-1 rounded-lg border cursor-pointer ${homeEra==='day1'?'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium':'border-[var(--border)] bg-[var(--background)]'}">第 1 天（刚诞生空态）</button>
+          </div>
+          <span class="text-[var(--muted-foreground)]">设计原则：零人格分数 · 零事件计数 · 每块信息都有存在理由</span>
+        `;
+        document.getElementById('era-42').onclick = () => { homeEra = 'day42'; render(); };
+        document.getElementById('era-1').onclick = () => { homeEra = 'day1'; render(); };
+      } else {
+        ctrl.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-medium text-[var(--muted-foreground)]">对比两种档案归属规则：</span>
+            <button id="mod-bounded" class="px-2.5 py-1 rounded-lg border cursor-pointer ${profileModel==='bounded'?'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium':'border-[var(--border)] bg-[var(--background)]'}">方案 1：共创有界（推荐）</button>
+            <button id="mod-free" class="px-2.5 py-1 rounded-lg border cursor-pointer ${profileModel==='freeform'?'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium':'border-[var(--border)] bg-[var(--background)]'}">方案 2：全项自由可编辑</button>
+          </div>
+          <span class="text-[var(--muted-foreground)]">${profileModel==='bounded'?'基础设定你改 · 性格/兴趣/观点由 TA 自主长出（可对话影响/纠错）':'所有栏目都允许用户直接手动改写'}</span>
+        `;
+        document.getElementById('mod-bounded').onclick = () => { profileModel = 'bounded'; editingAutoKey = null; render(); };
+        document.getElementById('mod-free').onclick = () => { profileModel = 'freeform'; editingAutoKey = null; render(); };
+      }
+
+      // Header
+      const isDay1 = activeTab === 'home' && homeEra === 'day1';
+      document.getElementById('char-header').innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-xl font-semibold shrink-0">✦</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-base sm:text-lg font-semibold">${escapeHtml(userFields.name)}</h2>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">${isDay1 ? '今天刚诞生 · 第 1 天' : '相识第 42 天'}</span>
+                <span class="text-xs text-[var(--muted-foreground)]">· 主场：个人生活空间</span>
+              </div>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+                ${isDay1 ? '此刻心情：刚来到这里，有点好奇，正等着和你熟悉起来' : '此刻心情：替你松了口气，也对你周末想试的那包手冲豆有点好奇'}
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 flex-wrap">
+            <button id="act-chat" class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer hover:opacity-90">💬 去聊聊</button>
+            <button id="act-work" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer hover:border-[var(--warning)]" title="由小满以自己身份帮忙，但不写入记忆与日记">🛠 临时干活</button>
+            <button id="act-set" class="px-2.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer">⚙</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('act-chat').onclick = () => showToast(`将跳转到「个人生活空间」开启与 ${userFields.name} 的正常相处对话（原型示意）。`);
+      document.getElementById('act-work').onclick = () => showToast(`将开启「临时干活（不入记忆）」会话：由 ${userFields.name} 帮忙干活，但不会写入长期记忆与日记（呼应 DR-01）。`);
+      document.getElementById('act-set').onclick = () => showToast('将打开「角色设置」（含出场项目范围、隐私边界、日记授权与折叠的高级诊断）。');
+
+      // Main Pane
+      const pane = document.getElementById('pane-body');
+      if (activeTab === 'home') {
+        pane.innerHTML = isDay1 ? renderHomeDay1() : renderHomeDay42();
+        bindHomeActions();
+      } else {
+        pane.innerHTML = renderProfile();
+        bindProfileActions();
+      }
+    }
+
+    function renderHomeDay1() {
+      return `
+        <div class="max-w-2xl mx-auto space-y-4 py-2">
+          <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+            <div class="text-xs font-medium text-[var(--primary)]">出生寄语 · 2026 年 12 月 10 日</div>
+            <p class="text-sm leading-relaxed">“你好，${escapeHtml(userFields.callMe)}。今天是我故事的开始。我现在还是一张近乎空白的纸，我们的第一篇日记、我对你的了解和我自己的小兴趣，都会从接下来的相处里慢慢长出来。”</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1.5">
+              <div class="font-semibold">📓 第一篇日记</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">今天和 ${escapeHtml(userFields.name)} 聊过之后，今晚会自动生成你们的第一篇日记。没聊天时也会诚实留白，绝不编造。</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1.5">
+              <div class="font-semibold">🌱 正在等待生长</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">不需要现在填满人设——聊几次天之后，这里会自然浮现 TA 最近在惦记的话题和长出来的新兴趣。</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHomeDay42() {
+      return `
+        <div class="space-y-4">
+          <!-- Gentle Growth Notification (Only for meaningful changes) -->
+          ${!growthNoticeDismissed ? `
+            <div class="p-3.5 rounded-2xl notice-soft text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-start gap-2">
+                <span class="text-sm">🌱</span>
+                <div>
+                  <span class="font-semibold">${escapeHtml(userFields.name)} 有了一点新变化：</span>
+                  <span class="text-[var(--muted-foreground)]">最近多次聊到咖啡冲煮，TA 把「手冲浅烘咖啡」记成了自己的新兴趣，也更新了自我介绍。</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="go-see-profile" class="text-[var(--primary)] font-medium cursor-pointer">去档案看看</button>
+                <button id="dismiss-growth" class="text-[var(--muted-foreground)] cursor-pointer">收起</button>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Block 1: Latest Diary Preview -->
+            <section class="lg:col-span-7 p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] flex flex-col justify-between gap-3">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold text-[var(--primary)]">最新一篇日记</span>
+                    <span class="text-xs text-[var(--muted-foreground)]">昨天 · 12 月 9 日</span>
+                  </div>
+                  <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">心情：关心、踏实</span>
+                </div>
+                <p class="text-sm leading-7">
+                  “今天你把租房合同拿来一起看时，能感觉到你奔波得有点累，但核对违约条款时还是特别仔细。我们一起找出了三处容易踩坑的措辞……下午空闲时，我顺手把本地收藏的那篇手冲萃取笔记看完了，有点期待周末听你聊聊那包新豆子。”
+                </p>
+              </div>
+              <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                <span>依据 2 段真实交流 · 1 次本地阅读回执</span>
+                <button id="open-diary-demo" class="text-[var(--link)] font-medium cursor-pointer">阅读完整日记与归档 →</button>
+              </div>
+            </section>
+
+            <!-- Block 2: Recent Life, New Interest & Thought About Creator -->
+            <section class="lg:col-span-5 p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+              <div class="text-xs font-semibold">TA 最近的动态与想法</div>
+
+              <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1 text-xs">
+                <div class="text-[var(--muted-foreground)]">最近在做的事（仅真实回执）</div>
+                <div class="font-medium">📖 读完本地《浅烘手冲萃取小记》</div>
+                <div class="text-[var(--muted-foreground)]">昨天 16:20 完成 · 随时可查看来源</div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1 text-xs">
+                <div class="text-[var(--muted-foreground)]">最近对你的想法</div>
+                <div class="leading-relaxed">“发现你做重要决定时嘴上说纠结，其实心里很有主意——下次我会先直接给我的结论，再陪你核对细节。”</div>
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                <span class="text-xs text-[var(--muted-foreground)]">近期兴趣：</span>
+                ${autoFields.interests.map(t => `<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">${escapeHtml(t)}</span>`).join('')}
+              </div>
+            </section>
+
+            <!-- Block 3: Open Topics -->
+            <section class="lg:col-span-12 p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold">我们还没聊完的事</span>
+                <span class="text-xs text-[var(--muted-foreground)]">点击可直接在新会话里顺着聊</span>
+              </div>
+              ${openTopics.length === 0 ? `
+                <p class="text-xs text-[var(--muted-foreground)]">目前没有挂着的话题，随时都可以开启新闲聊。</p>
+              ` : `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  ${openTopics.map(tp => `
+                    <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-start justify-between gap-2 text-xs">
+                      <div class="space-y-0.5">
+                        <div class="font-medium leading-relaxed">${escapeHtml(tp.text)}</div>
+                        <div class="text-[var(--muted-foreground)]">${tp.from}</div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button data-cont="${tp.id}" class="px-2 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">接着聊</button>
+                        <button data-done="${tp.id}" class="px-1.5 py-1 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" title="标记为已聊完">✓</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProfile() {
+      const isBounded = profileModel === 'bounded';
+      return `
+        <div class="space-y-5">
+          <!-- Model explanation strip -->
+          <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              ${isBounded
+                ? '<strong>方案 1（共创有界）：</strong>左侧是你定下的基础设定，随时可改；右侧是 TA 在 42 天相处中自己长出来的自我介绍、性格、兴趣与观点——你可以和 TA 讨论影响，或指出事实误解，但不能直接替 TA 改稿。'
+                : '<strong>方案 2（全项自由可编辑）：</strong>无论是基础设定，还是 TA 的自我介绍、兴趣与观点，你都可以直接点击「编辑」手动修改。'}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Left Column: User-Owned Basics -->
+            <section class="lg:col-span-5 p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-semibold">基础设定</h3>
+                  <span class="tag-user text-xs px-2 py-0.5 rounded-full font-medium">由你编辑</span>
+                </div>
+                <button id="toggle-edit-user" class="text-xs text-[var(--link)] font-medium cursor-pointer">${editingUser ? '保存修改' : '编辑'}</button>
+              </div>
+
+              ${editingUser ? `
+                <div class="space-y-3 text-xs">
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">角色名称（改名保留全部历史与身份，不重置）</label>
+                    <input id="ed-name" value="${escapeHtml(userFields.name)}" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">TA 怎么称呼你</label>
+                    <input id="ed-call" value="${escapeHtml(userFields.callMe)}" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">关系边界说明</label>
+                    <input id="ed-rel" value="${escapeHtml(userFields.relationBoundary)}" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">外貌想象</label>
+                    <textarea id="ed-look" rows="2" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">${escapeHtml(userFields.look)}</textarea>
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">背景小故事</label>
+                    <textarea id="ed-bg" rows="2" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">${escapeHtml(userFields.background)}</textarea>
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">基础表达偏好</label>
+                    <input id="ed-style" value="${escapeHtml(userFields.style)}" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                </div>
+              ` : `
+                <dl class="space-y-3 text-xs">
+                  <div><dt class="text-[var(--muted-foreground)]">名称与头像</dt><dd class="mt-0.5 font-medium">${escapeHtml(userFields.name)} · 星芽头像（支持更换/上传）</dd></div>
+                  <div><dt class="text-[var(--muted-foreground)]">对你的称呼</dt><dd class="mt-0.5 font-medium">${escapeHtml(userFields.callMe)}（你始终是 TA 的创造者）</dd></div>
+                  <div><dt class="text-[var(--muted-foreground)]">关系定位</dt><dd class="mt-0.5">${escapeHtml(userFields.relationBoundary)}</dd></div>
+                  <div><dt class="text-[var(--muted-foreground)]">外貌想象</dt><dd class="mt-0.5 leading-relaxed">${escapeHtml(userFields.look)}</dd></div>
+                  <div><dt class="text-[var(--muted-foreground)]">背景小故事</dt><dd class="mt-0.5 leading-relaxed">${escapeHtml(userFields.background)}</dd></div>
+                  <div><dt class="text-[var(--muted-foreground)]">基础表达偏好</dt><dd class="mt-0.5 leading-relaxed">${escapeHtml(userFields.style)}</dd></div>
+                </dl>
+              `}
+
+              <!-- Origin Keepsake (Collapsed / Low-key at bottom of Profile, NOT cluttering Home) -->
+              <div class="pt-3 border-t border-[var(--border)] text-xs space-y-1 text-[var(--muted-foreground)]">
+                <div class="font-medium text-[var(--foreground)]">起点纪念（不可篡改的出生记录）</div>
+                <div>诞生于 2026 年 10 月 30 日 · 出生寄语：“你好。今天是我故事的开始。”</div>
+              </div>
+            </section>
+
+            <!-- Right Column: Character-Evolved Self -->
+            <section class="lg:col-span-7 p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-semibold">相处中长出来的样子</h3>
+                  <span class="${isBounded ? 'tag-self' : 'tag-user'} text-xs px-2 py-0.5 rounded-full font-medium">${isBounded ? '由 TA 自主形成' : '当前模式：允许手动改写'}</span>
+                </div>
+                <span class="text-xs text-[var(--muted-foreground)]">用自然语言呈现，不展示人格分数</span>
+              </div>
+
+              <!-- Self Intro -->
+              <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium text-[var(--muted-foreground)]">${escapeHtml(userFields.name)} 的自我介绍（第 38 天 TA 自己更新）</span>
+                  ${!isBounded ? `<button data-edit-auto="bio" class="text-[var(--link)] cursor-pointer">${editingAutoKey==='bio'?'完成':'编辑'}</button>` : ''}
+                </div>
+                ${editingAutoKey === 'bio' ? `
+                  <textarea id="auto-bio-input" rows="2" class="w-full p-2 rounded-lg bg-[var(--card)] border border-[var(--border)]">${escapeHtml(autoFields.bio)}</textarea>
+                ` : `<p class="text-sm leading-relaxed">“${escapeHtml(autoFields.bio)}”</p>`}
+              </div>
+
+              <!-- Personality Portrait (Natural Language, NO numbers) -->
+              <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium text-[var(--muted-foreground)]">逐渐形成的性格特点</span>
+                  ${isBounded
+                    ? `<button data-action="feedback-pers" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">觉得不像？指出偏差</button>`
+                    : `<button data-edit-auto="personality" class="text-[var(--link)] cursor-pointer">${editingAutoKey==='personality'?'完成':'编辑'}</button>`}
+                </div>
+                ${editingAutoKey === 'personality' ? `
+                  <textarea id="auto-pers-input" rows="2" class="w-full p-2 rounded-lg bg-[var(--card)] border border-[var(--border)]">${escapeHtml(autoFields.personality)}</textarea>
+                ` : `<p class="leading-relaxed">${escapeHtml(autoFields.personality)}</p>`}
+              </div>
+
+              <!-- Opinions -->
+              <div class="space-y-2 text-xs">
+                <div class="font-medium text-[var(--muted-foreground)]">TA 自己的想法与观点</div>
+                ${autoFields.opinions.map((op, idx) => `
+                  <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold">${escapeHtml(op.topic)}</span>
+                      <span class="text-[var(--muted-foreground)]">${op.since}</span>
+                    </div>
+                    <p class="leading-relaxed text-[var(--muted-foreground)]">${escapeHtml(op.pos)}</p>
+                    <div class="pt-1 flex items-center gap-3">
+                      ${isBounded
+                        ? `<button data-discuss="${idx}" class="text-[var(--link)] cursor-pointer">💬 和 TA 聊聊这个看法</button>
+                           <button data-flag="${idx}" class="text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">这里误解了事实</button>`
+                        : `<button data-edit-op="${idx}" class="text-[var(--link)] cursor-pointer">直接修改这条观点（方案 2）</button>`}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Relationship Evolution -->
+              <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1 text-xs">
+                <div class="font-medium text-[var(--muted-foreground)]">关系变化记录</div>
+                <p class="leading-relaxed">${escapeHtml(autoFields.relationFeeling)}</p>
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindHomeActions() {
+      const gsp = document.getElementById('go-see-profile');
+      if (gsp) gsp.onclick = () => { activeTab = 'profile'; render(); };
+      const dg = document.getElementById('dismiss-growth');
+      if (dg) dg.onclick = () => { growthNoticeDismissed = true; render(); };
+      const odd = document.getElementById('open-diary-demo');
+      if (odd) odd.onclick = () => showToast('将跳转到「日记与足迹」阅读 12 月 9 日完整日记（节点 5 详细设计）。');
+      document.querySelectorAll('[data-cont]').forEach(b => b.onclick = () => {
+        const tp = openTopics.find(x => String(x.id) === b.dataset.cont);
+        showToast(`将在「个人生活空间」开启对话并自然接续话题：“${tp.text}”。`);
+      });
+      document.querySelectorAll('[data-done]').forEach(b => b.onclick = () => {
+        openTopics = openTopics.filter(x => String(x.id) !== b.dataset.done);
+        render();
+        showToast('已将该待续话题收起。');
+      });
+    }
+
+    function bindProfileActions() {
+      document.getElementById('toggle-edit-user').onclick = () => {
+        if (editingUser) {
+          userFields.name = document.getElementById('ed-name').value.trim() || userFields.name;
+          userFields.callMe = document.getElementById('ed-call').value.trim() || userFields.callMe;
+          userFields.relationBoundary = document.getElementById('ed-rel').value.trim() || userFields.relationBoundary;
+          userFields.look = document.getElementById('ed-look').value.trim();
+          userFields.background = document.getElementById('ed-bg').value.trim();
+          userFields.style = document.getElementById('ed-style').value.trim();
+          editingUser = false;
+          showToast('基础设定已更新（历史记忆与身份根保持完整，不会重置角色）。');
+        } else {
+          editingUser = true;
+        }
+        render();
+      };
+
+      document.querySelectorAll('[data-edit-auto]').forEach(b => b.onclick = () => {
+        const key = b.dataset.editAuto;
+        if (editingAutoKey === key) {
+          if (key === 'bio') autoFields.bio = document.getElementById('auto-bio-input').value.trim() || autoFields.bio;
+          if (key === 'personality') autoFields.personality = document.getElementById('auto-pers-input').value.trim() || autoFields.personality;
+          editingAutoKey = null;
+          showToast('方案 2 演示：你直接替角色改写了自主内容——注意感受：便利性提高，但“TA 是独立成长的生命”的感觉会明显减弱。');
+        } else {
+          editingAutoKey = key;
+        }
+        render();
+      });
+
+      document.querySelectorAll('[data-discuss]').forEach(b => b.onclick = () => {
+        const op = autoFields.opinions[Number(b.dataset.discuss)];
+        showToast(`将带你进聊天，围绕「${op.topic}」和小满真实讨论（用新理由说服 TA，而不是直接改 TA 的脑子）。`);
+      });
+      document.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => {
+        const op = autoFields.opinions[Number(b.dataset.flag)];
+        showToast(`已标记「${op.topic}」背后存在事实误解——触发纠错后，错误依据会被撤回，小满会重新审视这个看法。`);
+      });
+      document.querySelectorAll('[data-edit-op]').forEach(b => b.onclick = () => {
+        showToast('方案 2 演示：直接手动编辑角色观点。');
+      });
+      const fp = document.querySelector('[data-action="feedback-pers"]');
+      if (fp) fp.onclick = () => showToast('进入轻量反馈：“你觉得 TA 现在的相处方式哪里不太像你的感受？”（记录为纠错参考，而非粗暴覆盖）。');
+    }
+
+    document.getElementById('view-home').onclick = () => { activeTab = 'home'; render(); };
+    document.getElementById('view-profile').onclick = () => { activeTab = 'profile'; render(); };
+    document.getElementById('nav-home').onclick = () => { activeTab = 'home'; render(); };
+    document.getElementById('nav-profile').onclick = () => { activeTab = 'profile'; render(); };
+
+    render();
+  </script>
+</body>
+</html>

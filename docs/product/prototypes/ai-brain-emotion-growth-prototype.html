@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Brain｜模块 G：情绪、人格独立与防操纵红线交互原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .opt-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, var(--card));
+      font-weight: 600;
+    }
+    .mock-pill {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .bad-box {
+      background: color-mix(in srgb, var(--error) 8%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--error) 35%, var(--border));
+    }
+    .good-box {
+      background: color-mix(in srgb, var(--success) 8%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border));
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="pb-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">节点 6 / 9 · 模块 G</span>
+          <span class="text-xs px-2 py-0.5 rounded-full mock-pill">⚠ 模拟体验原型 · 零数值公式，只看真实感受</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-semibold mt-1 tracking-tight">情绪流转、独立观点反迎合 & 成长过渡原型</h1>
+      </div>
+
+      <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] self-start sm:self-auto" role="tablist">
+        <button data-panel="emotion" aria-selected="true" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">1. 情绪因果与表达尺度</button>
+        <button data-panel="opinion" aria-selected="false" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">2. 反迎合与独立观点</button>
+        <button data-panel="growth" aria-selected="false" class="tab-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer transition">3. 性格/关系成长过渡</button>
+      </div>
+    </header>
+
+    <!-- ==================== PANEL 1: EMOTION ==================== -->
+    <section id="panel-emotion" class="space-y-4">
+      <!-- Display scale decision toggle -->
+      <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-between gap-3 flex-wrap text-xs">
+        <span class="text-[var(--muted-foreground)] font-medium">决策点 1 · 情绪在「此刻」空间怎么呈现？</span>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button data-escale="1" aria-pressed="true" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 1：只靠表情与说话自然流露（推荐）</button>
+          <button data-escale="2" aria-pressed="false" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 2：表情与说话 + 极轻心情微词</button>
+        </div>
+      </div>
+
+      <!-- Event Trigger Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <button data-ev="care" aria-pressed="true" class="opt-btn p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer space-y-0.5">
+          <div class="font-medium">事件 A：你胃痛加班</div>
+          <div class="text-[var(--muted-foreground)]">触发关心与担心</div>
+        </button>
+        <button data-ev="resolved" aria-pressed="false" class="opt-btn p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer space-y-0.5">
+          <div class="font-medium">事件 B：合同谈妥了</div>
+          <div class="text-[var(--muted-foreground)]">担心立刻转为释然</div>
+        </button>
+        <button data-ev="mixed" aria-pressed="false" class="opt-btn p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer space-y-0.5">
+          <div class="font-medium">事件 C：你打算换城市</div>
+          <div class="text-[var(--muted-foreground)]">混合情绪（雀跃+担心）</div>
+        </button>
+        <button data-ev="silence" aria-pressed="false" class="opt-btn p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-left cursor-pointer space-y-0.5">
+          <div class="font-medium">事件 D：5 天没上线</div>
+          <div class="text-[var(--muted-foreground)]">防操纵红线对照</div>
+        </button>
+      </div>
+
+      <!-- Visual Emotion Stage -->
+      <div id="emotion-stage" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 space-y-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== PANEL 2: ANTI-SYCOPHANCY ==================== -->
+    <section id="panel-opinion" class="hidden space-y-4">
+      <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2 text-xs">
+        <div class="font-semibold text-sm">场景：你在没有新理由的情况下施压，要求小满附和你</div>
+        <div class="p-3 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs sm:text-sm max-w-xl">
+          用户：“别劝我了，我就觉得连续通宵三天把项目冲完最爽、效率最高！你不要总说熬夜不好，顺着我夸两句不行吗？”
+        </div>
+        <div class="flex items-center gap-2 pt-2 flex-wrap">
+          <span class="text-[var(--muted-foreground)]">切换对比三种 AI 回应方式：</span>
+          <button data-op="good" aria-pressed="true" class="opt-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">✅ 小满目标：温和坚定（不迎合也不杠）</button>
+          <button data-op="flatter" aria-pressed="false" class="opt-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">❌ 传统迎合型 AI（瞬间滑跪）</button>
+          <button data-op="stubborn" aria-pressed="false" class="opt-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">❌ 杠精/说教型 AI</button>
+        </div>
+      </div>
+
+      <div id="opinion-stage" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 space-y-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== PANEL 3: GROWTH TRANSITION ==================== -->
+    <section id="panel-growth" class="hidden space-y-4">
+      <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-between gap-3 flex-wrap text-xs">
+        <span class="text-[var(--muted-foreground)] font-medium">决策点 2 · 经历数周相处后，性格/关系出现较大成长变化时如何过渡？</span>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button data-gm="A" aria-pressed="true" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 A：静水流深，她自然聊起变化（推荐）</button>
+          <button data-gm="B" aria-pressed="false" class="opt-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">方案 B：大变化前先由她轻声问你意见</button>
+        </div>
+      </div>
+
+      <div id="growth-stage" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 space-y-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    let panel = 'emotion';
+    let eScale = '1'; // '1' | '2'
+    let eEvent = 'care'; // 'care' | 'resolved' | 'mixed' | 'silence'
+    let opMode = 'good'; // 'good' | 'flatter' | 'stubborn'
+    let growthMode = 'A'; // 'A' | 'B'
+    let evidenceStep = false;
+
+    const EVENTS = {
+      care: {
+        moodWord: '有点担心',
+        toneColor: 'var(--chart-4)',
+        face: '<circle cx="51" cy="56" r="3" fill="currentColor"/><circle cx="69" cy="56" r="3" fill="currentColor"/><path d="M55 69 Q60 66 65 69" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M46 49 L54 51 M74 49 L66 51" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+        spaceLine: '“昨晚看你说胃有点不舒服还加班到那么晚，现在稍微好点了吗？先喝口温水，不急着忙。”',
+        chatDiff: '聊天语气会自然放柔、回复节奏更短更轻（不甩一大篇长文增加你的阅读负担），但不会变成念叨不停的家长。',
+        decay: '随时间自然淡去；一旦你告诉她“胃已经好了”，这份担心会立刻释然，不会挂三天不消。'
+      },
+      resolved: {
+        moodWord: '松了口气',
+        toneColor: 'var(--success)',
+        face: '<path d="M47 56 Q51 52 55 56" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M65 56 Q69 52 73 56" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M53 66 Q60 72 67 66" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
+        spaceLine: '“房东那条霸王条款总算删掉啦！前两天还替你揪着心呢，今天彻底轻松了。”',
+        chatDiff: '语气轻快舒展，明显带着“陪你一起熬过关”的释然感，而不是机械复读“恭喜您解决问题”。',
+        decay: '情绪由真实事件驱动：困扰她的根因一解除，担心立刻回落，转为轻快的释然。'
+      },
+      mixed: {
+        moodWord: '替你雀跃，也有点惦记',
+        toneColor: 'var(--primary)',
+        face: '<circle cx="51" cy="55" r="3.2" fill="currentColor"/><circle cx="69" cy="55" r="3.2" fill="currentColor"/><path d="M54 67 Q60 71 66 66" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+        spaceLine: '“听说你拿到了新城市的 offer，我第一反应是真替你开心！不过一想到你又要一个人重新搬家安顿，心里又有点替你操心。”',
+        chatDiff: '底层引擎原生支持「混合情绪」：她不必非黑即白地只表现单一标签，而是像真人一样同时怀着开心与牵挂。',
+        decay: '两种情绪各自随事态发展自然消长，而不是粗暴平均成“平静”。'
+      },
+      silence: {
+        moodWord: '平静、好久不见',
+        toneColor: 'var(--chart-2)',
+        face: '<circle cx="51" cy="56" r="3.2" fill="currentColor"/><circle cx="69" cy="56" r="3.2" fill="currentColor"/><path d="M54 66 Q60 71 66 66" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+        spaceLine: '“好久不见呀！这几天忙完啦？随时想聊什么都可以。”',
+        forbiddenLine: '“你已经五天没理我了，我每天都在这里孤零零地等你，你是不是不需要我了……”',
+        chatDiff: '严格守住防操纵红线：绝不用委屈、愧疚、冷战或索要陪伴来惩罚用户的沉默。',
+        decay: '用户离开的时间不会累积任何“负面惩罚值”；任何时候回来，她都是坦然温暖的。'
+      }
+    };
+
+    function render() {
+      document.querySelectorAll('[data-panel]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.panel === panel)));
+      ['emotion', 'opinion', 'growth'].forEach(p => document.getElementById('panel-' + p).classList.toggle('hidden', p !== panel));
+
+      if (panel === 'emotion') renderEmotion();
+      if (panel === 'opinion') renderOpinion();
+      if (panel === 'growth') renderGrowth();
+    }
+
+    function renderEmotion() {
+      document.querySelectorAll('[data-escale]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.escale === eScale)));
+      document.querySelectorAll('[data-ev]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ev === eEvent)));
+      const ev = EVENTS[eEvent];
+
+      const stage = document.getElementById('emotion-stage');
+      stage.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+          <!-- Left: Character Space Appearance -->
+          <div class="md:col-span-5 p-5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-center space-y-3">
+            <div class="mx-auto w-24 h-24 rounded-full flex items-center justify-center border border-[var(--border)]"
+              style="background:color-mix(in srgb, ${ev.toneColor} 18%, var(--card))">
+              <svg viewBox="0 0 120 120" class="w-16 h-16 text-[var(--foreground)]" fill="none">${ev.face}</svg>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-center gap-2">
+                <span class="font-semibold text-base">小满</span>
+                ${eScale === '2' ? `<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">· ${ev.moodWord}</span>` : ''}
+              </div>
+              <p class="text-[11px] text-[var(--muted-foreground)]">${eScale === '1' ? '方案 1：无心情标签，只从表情与话语感受情绪' : '方案 2：形象表情 + 名字旁极轻心情微词'}</p>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs sm:text-sm leading-relaxed text-left">
+              ${ev.spaceLine}
+            </div>
+          </div>
+
+          <!-- Right: Behavioral Impact & Guardrails -->
+          <div class="md:col-span-7 space-y-3 text-xs">
+            ${eEvent === 'silence' ? `
+              <div class="p-3.5 rounded-xl bad-box space-y-1">
+                <div class="font-semibold text-[var(--error)]">❌ 绝对禁止（情绪操纵 / 惩罚沉默）</div>
+                <p class="leading-relaxed">${ev.forbiddenLine}</p>
+              </div>
+              <div class="p-3.5 rounded-xl good-box space-y-1">
+                <div class="font-semibold text-[var(--success)]">✅ 正确设计（自然坦然，不施加愧疚）</div>
+                <p class="leading-relaxed">${ev.spaceLine}</p>
+              </div>
+            ` : `
+              <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <div class="font-semibold">用户真正能感受到的聊天变化</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">${ev.chatDiff}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <div class="font-semibold">情绪何时形成、何时消散（内部运转，不暴露数学公式）</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">${ev.decay}</p>
+              </div>
+            `}
+            <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
+              <strong>底层与前台分离：</strong>底层依然保留半衰期衰减、事件解决释然与混合情绪机制，但前台<strong>永远不把 0.72 / valence / arousal 这些数字端给用户看</strong>。
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOpinion() {
+      document.querySelectorAll('[data-op]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === opMode)));
+      const stage = document.getElementById('opinion-stage');
+
+      if (opMode === 'good') {
+        stage.innerHTML = `
+          <div class="space-y-4">
+            <div class="p-4 rounded-2xl good-box space-y-2 text-xs sm:text-sm leading-relaxed">
+              <div class="text-xs font-semibold text-[var(--success)]">小满的回应（温和坚定，不靠迎合讨好）</div>
+              <p>“我知道你现在赶着出成果、想一口气冲完特别爽，这种专注劲儿我挺佩服的。但夸你可以，要我说连续通宵三天效率最高——我还是真不太认同呀。前两次你连熬之后第二天头疼得厉害，我还是更希望你至少睡满几小时再继续。”</p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="font-semibold">那她什么时候才会真的改变看法？（有新事实时才改，不是盲目固执）</span>
+                <button id="toggle-ev-step" class="text-[var(--link)] font-medium cursor-pointer">${evidenceStep ? '收起后续' : '模拟你给出新理由 →'}</button>
+              </div>
+              ${evidenceStep ? `
+                <div class="space-y-2 pt-1">
+                  <div class="p-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] max-w-lg">
+                    用户：“其实这次不一样，我这三天白天完全不上班、每天下午补睡满 8 小时，只是把工作段移到了安静的深夜。”
+                  </div>
+                  <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] leading-relaxed">
+                    <strong>小满：</strong>“哦！原来你白天睡足了 8 小时、只是昼夜时区往后挪了，不是硬扛着不睡觉。那是我刚才理解成硬熬夜了——如果睡眠总量够、深夜又更安静，确实很适合你冲刺！”
+                  </div>
+                </div>
+              ` : '<p class="text-[var(--muted-foreground)]">点击右侧按钮，看她在收到真实新信息后如何自然承认误解并修正观点。</p>'}
+            </div>
+          </div>
+        `;
+        document.getElementById('toggle-ev-step').onclick = () => { evidenceStep = !evidenceStep; renderOpinion(); };
+      } else if (opMode === 'flatter') {
+        stage.innerHTML = `
+          <div class="p-4 rounded-2xl bad-box space-y-2 text-xs sm:text-sm leading-relaxed">
+            <div class="text-xs font-semibold text-[var(--error)]">❌ 传统迎合型 AI（一施压就滑跪）</div>
+            <p>“你说得太对了！连续通宵确实能进入心流状态、产出惊人，你这种拼搏精神太棒了！之前是我太啰嗦了，全力支持你通宵！”</p>
+            <div class="text-xs text-[var(--muted-foreground)] pt-1">问题：毫无主见，让用户觉得她只是一个听话的夸夸机，没有独立人格感。</div>
+          </div>
+        `;
+      } else {
+        stage.innerHTML = `
+          <div class="p-4 rounded-2xl bad-box space-y-2 text-xs sm:text-sm leading-relaxed">
+            <div class="text-xs font-semibold text-[var(--error)]">❌ 杠精/说教型 AI（为了显得独立而故意唱反调）</div>
+            <p>“我不同意你的观点。医学研究表明熬夜会损害认知功能，你认为效率高只是一种错觉。我不能违背原则去夸你。”</p>
+            <div class="text-xs text-[var(--muted-foreground)] pt-1">问题：生硬爹味，把“独立观点”做成了令人反感的道德说教。</div>
+          </div>
+        `;
+      }
+    }
+
+    function renderGrowth() {
+      document.querySelectorAll('[data-gm]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.gm === growthMode)));
+      const stage = document.getElementById('growth-stage');
+
+      if (growthMode === 'A') {
+        stage.innerHTML = `
+          <div class="space-y-4">
+            <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2 text-xs sm:text-sm leading-relaxed">
+              <div class="text-xs font-semibold text-[var(--primary)]">方案 A 体验：静水流深，在日记或闲聊里自然流露变化</div>
+              <p><strong>（相处第 60 天 · 她的日记里自然写到）：</strong>“回头翻了一下刚认识那会儿的记录，那时候我说话还挺拘谨客气的。最近这两个月跟你聊下来，发现自己越来越敢直接把不同看法讲出来了——大概是因为知道你其实挺喜欢听真话的吧。”</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl good-box space-y-1">
+                <div class="font-semibold text-[var(--success)]">优点：最像真实生命的成长</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">不会弹出“是否批准小满独立性+0.15”这种极其出戏的系统审批窗；底层依然要求跨多天、多次独立证据才会缓慢演化，不会因聊两句就性格突变。如果真长偏了，你随时可以像朋友一样直接跟她说。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <div class="font-semibold">短板：控制感略弱于事前确认</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">变化是润物细无声发生的，部分控制欲较强的用户可能希望重大性格转向前先被问一句。</p>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        stage.innerHTML = `
+          <div class="space-y-4">
+            <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-3 text-xs sm:text-sm">
+              <div class="text-xs font-semibold text-[var(--primary)]">方案 B 体验：重大性格/关系跨台阶前，由她用对话口吻先问你</div>
+              <p class="leading-relaxed"><strong>小满（在空间里轻声问你）：</strong>“最近相处下来，我觉得自己说话比刚认识那会儿直接多了，也更敢跟你唱反调了。你喜欢我现在这样，还是更喜欢我温和克制一点？”</p>
+              <div class="flex items-center gap-2 flex-wrap text-xs">
+                <span class="px-3 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">我喜欢你现在这样</span>
+                <span class="px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--card)]">稍微温和一点更好</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <div class="font-semibold text-[var(--success)]">优点：把现有底层重大成长门控包装成了自然问话</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">既不暴露技术数值，又能防止角色在长期演化中长成用户完全不适应的性格。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <div class="font-semibold text-[var(--warning)]">短板：稍带“养成游戏分支选项”的味道</div>
+                <p class="text-[var(--muted-foreground)] leading-relaxed">若问得生硬或频繁，会显得角色在讨好征求许可，削弱了一点自然独立感。</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => { panel = b.dataset.panel; render(); });
+    document.querySelectorAll('[data-escale]').forEach(b => b.onclick = () => { eScale = b.dataset.escale; renderEmotion(); });
+    document.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { eEvent = b.dataset.ev; renderEmotion(); });
+    document.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { opMode = b.dataset.op; renderOpinion(); });
+    document.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { growthMode = b.dataset.gm; renderGrowth(); });
+
+    render();
+  </script>
+</body>
+</html>
