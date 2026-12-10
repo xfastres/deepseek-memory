@@ -107,6 +107,34 @@ const reflection = row => {
   }
 };
 
+// The diary is a short reading, not the event ledger. An explicit correction or a
+// deliberately marked moment should not disappear behind three later minor events.
+const priority = row => row.type === 'correction_episode' || row.source_kind === 'user_corrected' ? 3 :
+  row.payload.significance_basis === 'user_marked' ? 2 :
+  row.payload.milestone || row.payload.significance_basis === 'milestone' ? 1 : 0;
+const storyOrder = (a,b) => priority(b)-priority(a) ||
+  b.payload.significance_tier-a.payload.significance_tier || newest(a,b);
+
+function accountOf(row) {
+  const title=boundedText(titleOf(row), 280);
+  const summary=boundedText(row.payload.summary, 280);
+  // The host may set both fields to prefixes of a chat turn. Do not expand such
+  // a title into a raw conversation excerpt. Use a distinct admitted summary
+  // when available; do not fetch raw evidence or frame a summary as a quotation.
+  if (title && summary.length > title.length && summary.startsWith(title)) return title + '…';
+  return summary || title;
+}
+function asSentence(text) {
+  return /[。！？.!?…]$/u.test(text) ? text : text + '。';
+}
+function episodeLine(row) {
+  const prefix=row.type==='correction_episode' || row.source_kind==='user_corrected' ? '我得把这件事记准确：' :
+    row.source_kind==='user_stated' ? '你提到的这件事，我记下了：' :
+    row.source_kind==='observed' ? '我记得这件事：' :
+    row.source_kind==='inferred' ? '这只是我当时的猜想：' : '这是我当时的印象：';
+  return prefix + asSentence(accountOf(row));
+}
+
 function renderDay(marker, rows, episodes, visibleTasks) {
   const {day,zone=utc} = marker.payload;
   const onDay = row => calendarDay(row.occurred_at,zone)===day;
@@ -115,21 +143,32 @@ function renderDay(marker, rows, episodes, visibleTasks) {
   const remember = (row,title,kind) => {
     const ref=source(row,title,kind); used.set(ref.id,ref); return ref.title;
   };
-  for (const row of episodes.filter(onDay).slice(0,3)) {
-    const title=remember(row,titleOf(row));
-    if (row.type==='correction_episode' || row.source_kind==='user_corrected') paragraphs.push('我把原来的理解改成了：「'+title+'」。');
-    else if (row.source_kind==='user_stated') paragraphs.push('我记下了你说的「'+title+'」。');
-    else if (row.source_kind==='observed') paragraphs.push('我留下的一条经历是：「'+title+'」。');
-    else paragraphs.push('我当时的'+(row.source_kind==='inferred'?'推测':'印象')+'是：「'+title+'」。');
+  const moments=episodes.filter(onDay).sort(storyOrder).slice(0,3);
+  const reflections=rows.filter(onDay);
+  let reflectionCount=0;
+  for (const moment of moments) {
+    remember(moment,titleOf(moment));
+    let line=episodeLine(moment);
+    // Same day is not a causal link. Only attach the newest recorded appraisal
+    // of this exact experience; unrelated reflections keep their own paragraph.
+    const feeling=reflections.find(row=>row.type==='appraisal' &&
+      row.payload.episode_id===moment.event_id && row.payload.emotions.length);
+    if (feeling) {
+      const label=remember(feeling,reflection(feeling).text,'feeling');
+      line+=' 想起这件事，我还记得当时的感受：'+asSentence(label);
+      reflectionCount++;
+    }
+    paragraphs.push(line);
   }
-  const reflections=rows.filter(row=>reflection(row) && onDay(row)).slice(0,3);
   for(const row of reflections) {
+    if (reflectionCount===3) break;
+    if (used.has(row.event_id)) continue;
     const r=reflection(row);
+    if (!r?.text) continue;
     const value=remember(row,r.text,r.kind);
-    if (!value) continue;
-    paragraphs.push(({feeling:'回看当时的感受，我会用「', interest:'我的注意力落在了「',
-      opinion:'那时我的看法是：「', relationship:'关于我们，我当时记下了「'})[r.kind] + value +
-      (r.kind==='feeling'?'」来形容。':'」。'));
+    paragraphs.push(({feeling:'回看那天，我记得自己感到', interest:'那天让我留意的是：',
+      opinion:'当时我是这么想的：', relationship:'关于我们，我当时记下的是：'})[r.kind] + asSentence(value));
+    reflectionCount++;
   }
   for (const {plan,receipt,origin} of visibleTasks) {
     if (!receipt || !onDay(receipt) || used.size>=9) continue;
