@@ -89,7 +89,10 @@ flowchart LR
 2. 把 `@local/dsh-memory` 加进该 Profile 的 `dsh.profile.bundles` 列表，只加一次，保留其他 Bundle。
 3. 在 **Profile 目录**运行 `pnpm install`。在**仓库根目录**运行 `node scripts/check-dsh-profile.mjs "<Profile 目录>"`。看到 `Profile link OK` 后重启 DSH。此命令只读安装配置与文件，不导入插件、不读取角色，也不证明桌面已加载。
 4. 侧边栏应出现「角色空间」。首次打开时点「开始创造」，填写名称和可选设定，再点击「让角色诞生」。
-5. 在「此刻」确认记忆与隐私提示，点「启用角色交流」。尚不支持自动打开已验证的角色会话；请回到你已确认的角色专属项目。日记和「关于她」保留独立入口；共同经历及成长记录可从「关于她」查看。已有角色无需重新创建。
+5. 在「此刻」可以先打开「日记」和「关于她」，无需发消息或启用角色交流；没有可见经历的日期会留白。只想看界面时，可在这里结束，不要改动模型或隐私设置。已有角色无需重新创建。
+6. 想试角色交流时，先读「此刻」的隐私提示，再主动点「启用角色交流」。目前不支持一键打开角色会话，也没有将角色可靠绑定到 DSH 原生项目；手动选一个项目不等于隔离。初次试聊请用独立测试 Profile 和合成内容，不要使用真实私密聊天；只是预览时无需配置模型。
+
+实际安装验证：[普通 Linux Web Profile 安装和撤销](https://github.com/xfastres/deepseek-memory/actions/runs/48587511862)；[实装 Chromium 点击及 360px 窄屏](https://github.com/xfastres/deepseek-memory/actions/runs/48591264160)。这两项均没有调用真实模型，也不等于 Windows Desktop 已验收。
 
 升级前如果曾手动插入 `dsh-character-host`，请移除重复插入（不要删除角色数据），改用 Bundle 内同一 id；如需自定义配置，覆盖已有 id 而不是插入第二个。当前尚未复验原生 Windows Desktop 的标准安装路径。
 
