@@ -107,3 +107,4 @@
 - 同一代码提交：[实装 Chromium](https://github.com/xfastres/deepseek-memory/actions/runs/48615781039) 复验创建、显式启用、键盘进日记、360px 无横向溢出、关于与暂停；五张截图使用合成角色，浏览器未提交聊天或模型请求。[实装安装与独立回环](https://github.com/xfastres/deepseek-memory/actions/runs/48615781059) 通过，回环的模型响应是预设夹具。[S0](https://github.com/xfastres/deepseek-memory/actions/runs/48615781033) Linux / Windows 均通过，不代表原生 Windows Desktop 或真实模型已验收。
 - 原生项目绑定仍未开放。实装探针确认 Cordis 每次访问原生注册表可生成不同的 JS 引用，不能把引用差异误判为项目变更，也不能降级为仅比较 UUID。任何会话接入仍需验证可靠的宿主注册表生命周期、发布实体、会话归属与临时模式。
 - [隔离开发分支实装探针 48638898442](https://github.com/xfastres/deepseek-memory/actions/runs/48638898442) 通过 13 项宿主检查：公开生命周期中稳定读取、发布 UUID、可信顶层会话、同目录但未附属仍拒绝、归档仍有属籍但拒绝、移走目录拒绝、删除后同路径的新项目不替代旧 UUID、生命周期撤销、缺少服务时安全降级。记录仅含断言名，不使用模型和真实数据；适配器只在临时探针中，无持久绑定、正式入口或跨服务原子租约。
+- [隔离开发分支复验 48661313482](https://github.com/xfastres/deepseek-memory/actions/runs/48661313482)：实装 DSH Web 共通过 15 项。新增两项验证路径解析期间会话被归档，或测试授权版本发生变化时，当前检查返回拒绝。未调用模型；实验代码未合入主分支，也不代表正式隔离或一键开聊已接入。
