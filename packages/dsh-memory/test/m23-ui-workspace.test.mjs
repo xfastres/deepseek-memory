@@ -5,8 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { apply as applyMemory, getHostSecurityContext } from '../index.js';
-import { apply as applyCharacterHost } from '../character-host.js';
+import { createMemoryApp, WRITE_TOKEN_HEADER } from '../host/http-app.js';
 import { loadSettings, writeSettings } from '../host/settings.js';
 import { add, control, repository } from '../../character-core/fixtures/synthetic.js';
 
@@ -294,33 +293,43 @@ test('management reaches the same automatic memory panel without opening diagnos
 test('paused recovery reaches the real settings handler over loopback and preserves other permissions', {timeout:10000}, async t=>{
   const dataDir=await mkdtemp(join(tmpdir(),'role-settings-http-'));
   t.after(()=>rm(dataDir,{recursive:true,force:true}));
-  const {path:characterDir}=await repository(t,{bornName:'小满'});
   const before={enabled:false,inferencePolicy:'local-only',roleReflection:true,autoAccept:true};
   await writeSettings(dataDir,before);
-  const registrations=new Map(),memoryEffects=[],characterEffects=[],requests=[];
-  const now=()=>new Date('2026-12-20T12:00:00Z');
-  const memoryCtx={effect:start=>memoryEffects.push(start()),on:()=>()=>{},
-    webServer:{register(route){registrations.set(route.path,route.handler);return ()=>registrations.delete(route.path);}}};
-  applyMemory(memoryCtx,{dataDir,now});
-  const charCtx={fiber:{runtime:{name:'dsh-character-host'}},dshMemorySecurity:getHostSecurityContext(memoryCtx),
-    effect:start=>characterEffects.push(start()),on:()=>()=>{}};
-  assert.ok(applyCharacterHost(charCtx,{dataDir,characterDir,workspaceEnabled:true,now}));
+  const requests=[];
+  // Test the live socket, real token gate/settings writer and a fresh role
+  // projection, not cold Git/L1/S3 initialization on this browser deadline.
+  // Actual S3 pause/activation is exercised in character-host-adapter.test.
+  const readRole=()=>({
+    character:{name:'小满'},archive:{days:[],nextBefore:null},diary:null,experiences:[],growth:[],
+    conversationState:app.settings().enabled?'active':'paused',
+  });
+  const app=createMemoryApp({dataDir,getCharacterWorkspaceReader:()=>readRole});
+  let ledgerReads=0;
+  app.service.state=async()=>{ledgerReads++;return {head:null,memories:[]};};
   const server=createServer((req,res)=>{
     const path=new URL(req.url,'http://localhost').pathname;
-    requests.push(req.method+' '+path);
-    const route=registrations.get(path);
+    requests.push({method:req.method,path,authorized:req.headers[WRITE_TOKEN_HEADER]===app.writeToken});
+    const route=app.routes[path];
     if (route) return route(req,res);
     res.writeHead(404);res.end();
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   try {
     const base='http://127.0.0.1:'+server.address().port;
+    const rejected=await fetchLoopback(base+'/api/dsh-memory/settings',{
+      method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:true}),
+    });
+    assert.equal(rejected.status,401);
+    assert.equal((await rejected.json()).error,'unauthorized');
+    assert.equal(loadSettings(dataDir).settings.enabled,false,'the actual settings writer requires the owner token');
+    requests.length=0;
     const h=harness((url,options)=>fetchLoopback(base+url.pathname+url.search,options),{allowBirth:true});
     const find=async pattern=>{
-      for(let n=0;n<160;n++){
+      const deadline=performance.now()+5000;
+      while(performance.now()<deadline){
         const page=await h.settle();
         if (pattern.test(text(page))) return page;
-        await delay(10);
+        await delay(20);
       }
       assert.fail('timed out waiting for '+pattern);
     };
@@ -331,22 +340,25 @@ test('paused recovery reaches the real settings handler over loopback and preser
     switchControl(page,'自动记忆总开关').props.onChange({target:{checked:true}});
     page=await h.settle();
     for(const [key,value] of Object.entries(before)) assert.equal(loadSettings(dataDir).settings[key],value);
-    assert.deepEqual(requests.map(x=>x.split('/').at(-1)),['workspace','settings']);
+    assert.deepEqual(requests.map(x=>x.path.split('/').at(-1)),['workspace','settings']);
+    assert.equal(ledgerReads,0,'viewing/shaping the pending switch does not read L1');
     await nodes(page).find(n=>n.type==='form').props.onSubmit({preventDefault(){}});
     await find(/设置已保存/);
     const after=loadSettings(dataDir).settings;
     assert.equal(after.enabled,true);
     for(const key of ['inferencePolicy','roleReflection','autoAccept']) assert.equal(after[key],before[key]);
-    assert.deepEqual(requests,['GET /api/dsh-memory/character/workspace','GET /api/dsh-memory/settings',
-      'GET /api/dsh-memory/state','POST /api/dsh-memory/settings']);
+    assert.deepEqual(requests.map(({method,path})=>method+' '+path),
+      ['GET /api/dsh-memory/character/workspace','GET /api/dsh-memory/settings',
+        'GET /api/dsh-memory/state','POST /api/dsh-memory/settings']);
+    assert.equal(requests.at(-1).authorized,true);
+    assert.equal(ledgerReads,1,'explicit save goes through the existing owner-token path once');
     h.reopen();page=await find(/无法确认或打开角色会话/);
     assert.match(text(page),/小满/);assert.doesNotMatch(text(page),/角色交流已暂停/);
     assert.deepEqual(h.services,[]);
   } finally {
     server.closeAllConnections?.();
     await new Promise(resolve=>server.close(resolve));
-    for(const off of characterEffects.reverse()) await off?.();
-    for(const off of memoryEffects.reverse()) await off?.();
+    await app.close();
   }
 });
 

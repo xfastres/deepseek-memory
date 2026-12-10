@@ -1641,7 +1641,9 @@ test('[Isolated host] a fresh session waits for an already completed same-worksp
   }finally{release();await ctx.disposeLocal();await mem.disposeLocal();}
 });
 
-test('[Isolated host] standard onboarding does not capture or inject before owner activation', {timeout:15000},async t=>{
+// These fixtures launch real Git subprocesses. This is a lifecycle assertion,
+// not a Windows runner performance gate. Keep one workbench read per state.
+test('[Isolated host] standard onboarding does not capture or inject before owner activation', {timeout:45000},async t=>{
   const dir=await tempDir(t,'character-owner-activation-');
   const sink=await startLoopbackHttpSink(t);
   const host=createIsolatedDshHost({dataDir:dir,baseURL:sink.baseURL});
@@ -1654,8 +1656,9 @@ test('[Isolated host] standard onboarding does not capture or inject before owne
   try{
     assert.equal((await adapter.readWorkbench()).setup.required,true);
     await adapter.createRole({name:'小满',preset:'warm'});
-    assert.equal((await adapter.readWorkbench()).activationAvailable,true);
-    assert.equal((await adapter.readWorkbench()).conversationState,'needs-activation');
+    const beforeActivation=await adapter.readWorkbench();
+    assert.equal(beforeActivation.activationAvailable,true);
+    assert.equal(beforeActivation.conversationState,'needs-activation');
     async function next(id){
       const header={id,origin:'web'};
       host.sessionStore.set(id,{header,inheritedEventCount:0,events:[]});
@@ -1669,8 +1672,9 @@ test('[Isolated host] standard onboarding does not capture or inject before owne
     assert.equal(await next('before-activation'),'');
     assert.equal((await adapter.recordCompletedTurn('before-activation',1)).reason,'role-not-activated');
     await adapter.createRole({mode:'activate'});
-    assert.equal((await adapter.readWorkbench()).activationAvailable,false);
-    assert.equal((await adapter.readWorkbench()).conversationState,'active');
+    const afterActivation=await adapter.readWorkbench();
+    assert.equal(afterActivation.activationAvailable,false);
+    assert.equal(afterActivation.conversationState,'active');
     assert.match(await next('after-activation'),/Character: 小满/u);
     await writeSettings(dir,{enabled:false,inferencePolicy:'local-only'});
     const paused=await adapter.readWorkbench();
