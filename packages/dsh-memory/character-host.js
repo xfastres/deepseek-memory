@@ -42,6 +42,11 @@ export function apply(ctx, config = {}) {
     securityContext,
     characterDir,
     characterOptions: config.characterOptions ?? {},
+    workspaceEnabled: config.workspaceEnabled === true,
+    dailyDiaryEnabled: config.dailyDiaryEnabled === true,
+    timeZone: config.timeZone ?? 'UTC',
+    registerWorkspaceReader: config.workspaceEnabled === true
+      ? securityContext.registerCharacterWorkspace : null,
     evaluationProvider: config.evaluationProvider ?? null,
     l1SyncSource: config.l1SyncSource ?? null,
     ledgerRoot: config.ledgerRoot ?? null,

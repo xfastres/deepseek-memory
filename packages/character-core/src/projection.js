@@ -406,6 +406,10 @@ export function validateAgainstHistory(draft, lookup, projected) {
   }
   for (const id of references(draft)) {
     const source = lookup.get(id);
+    // A calendar marker is bookkeeping. Neither it nor a reading derived from it
+    // can be promoted to experience or appraisal evidence. Owner controls may
+    // still retract the marker itself through their separately validated target.
+    requireThat(!['sandbox_diary','character_diary_calendar'].includes(source?.type), 'diary cannot be used as source evidence');
     const effective = projected?.lineage.get(id);
     requireThat(source && source.type !== 'amendment' && source.occurred_at <= draft.occurred_at &&
       (source.scope === 'global' || source.scope === draft.scope && source.workspace_id === draft.workspace_id), 'invalid or cross-workspace dependency');

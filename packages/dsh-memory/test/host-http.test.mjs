@@ -9,7 +9,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createPingHandler, createRoutes, PING_PATH } from '../index.js';
+import { apply, createPingHandler, createRoutes, getHostSecurityContext, PING_PATH } from '../index.js';
+import { CHARACTER_WORKSPACE_PATH } from '../host/http-app.js';
+import { apply as applyCharacter } from '../character-host.js';
+import { add, control, repository } from '../../character-core/fixtures/synthetic.js';
+import { writeSettings } from '../host/settings.js';
 
 function listen() {
   const handler = createPingHandler();
@@ -144,5 +148,145 @@ test('the memory routes answer over a real socket, with the fence intact', async
     await new Promise((resolve) => server.close(resolve));
     await closeRoutes();
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('character workspace is opt-in, scoped to date reads and revoked immediately on disposal', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-character-workspace-http-'));
+  const handlers = new Map();
+  const effects = [];
+  const ctx = {
+    effect: start => effects.push(start()),
+    on: () => () => {},
+    webServer: {
+      register(route) {
+        handlers.set(route.path, route.handler);
+        return () => handlers.delete(route.path);
+      },
+    },
+  };
+  apply(ctx, { dataDir: dir });
+  const security = getHostSecurityContext(ctx);
+  const handler = handlers.get(CHARACTER_WORKSPACE_PATH);
+  assert.equal(typeof handler, 'function');
+  const server = createServer(handler);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const send = (query = '', opts = {}) => request(port, { path: CHARACTER_WORKSPACE_PATH + query, ...opts });
+  try {
+    assert.equal((await send()).status, 503);
+    const received = [];
+    let called;
+    let finish;
+    const started = new Promise(resolve => { called = resolve; });
+    const slow = new Promise(resolve => { finish = resolve; });
+    const adapter = async opts => {
+      received.push(opts);
+      if (opts.day === '2026-12-10') {
+        called();
+        await slow;
+      }
+      return { diary: { day: opts.day ?? '2026-12-09', paragraphs: ['synthetic'] } };
+    };
+    const off = security.registerCharacterWorkspace(adapter);
+    assert.equal(typeof off, 'function');
+    assert.equal(security.registerCharacterWorkspace(adapter), null);
+    const response = await send('?day=2026-12-09&before=2026-12-12&limit=12');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    assert.equal(JSON.parse(response.body).workspace.diary.day, '2026-12-09');
+    assert.deepEqual(received, [{ day: '2026-12-09', before: '2026-12-12', limit: 12 }]);
+    for (const query of ['?workspaceId=another', '?day=2026-02-30', '?limit=31', '?limit=1&limit=2']) {
+      assert.equal((await send(query)).status, 400);
+    }
+    assert.equal((await send('', { method: 'POST' })).status, 405);
+    assert.equal((await send('', { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403);
+    assert.equal(received.length, 1);
+    const pending = send('?day=2026-12-10');
+    await started;
+    off();
+    const offAgain = security.registerCharacterWorkspace(adapter);
+    assert.equal(typeof offAgain, 'function');
+    finish();
+    const revoked = await pending;
+    assert.equal(revoked.status, 503);
+    assert.equal(JSON.parse(revoked.body).workspace, undefined);
+    off();
+    assert.equal((await send()).status, 200, 'stale disposer cannot revoke replacement registration');
+    offAgain();
+    assert.equal((await send()).status, 503);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise(resolve => server.close(resolve));
+    for (const off of effects.reverse()) await off?.();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('date paging and withdrawal use the S3 data on the existing DSH route', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'dsh-character-diary-http-'));
+  const { path: characterDir, core } = await repository(t, { bornName: 'Archive test' });
+  const nowIso = '2026-12-19T12:00:00.000Z';
+  const now = () => new Date(nowIso);
+  const zone = 'Asia/Shanghai';
+  await core.reconcileDailyDiary('A', { timeZone: zone, now: '2026-12-02T00:00:00.000Z', maxDays: 1 });
+  const sourceId = await add(core, 'Shoreline map fixture', { time: '2026-12-02T15:59:00.000Z' }, {}, { source_kind: 'user_stated' });
+  await add(core, 'New day atlas fixture', { time: '2026-12-02T16:01:00.000Z' }, {}, { source_kind: 'user_stated' });
+  await core.reconcileDailyDiary('A', { timeZone: zone, now: nowIso, maxDays: 30 });
+  const registrations = new Map();
+  const memoryEffects = [];
+  const charEffects = [];
+  const ctx = {
+    effect: start => { memoryEffects.push(start()); },
+    on: () => () => {},
+    webServer: { register(route) { registrations.set(route.path, route.handler); return () => registrations.delete(route.path); } },
+  };
+  apply(ctx, { dataDir, now });
+  const security = getHostSecurityContext(ctx);
+  const charCtx = {
+    fiber: { runtime: { name: 'dsh-character-host' } },
+    dshMemorySecurity: security,
+    effect: start => { charEffects.push(start()); },
+    on: () => () => {},
+  };
+  await writeSettings(dataDir, { enabled: true, inferencePolicy: 'local-only' });
+  const adapter = applyCharacter(charCtx, {
+    dataDir, characterDir, workspaceEnabled: true, defaultWorkspaceId: 'A', timeZone: zone, now,
+  });
+  assert.ok(adapter);
+  const handler = registrations.get(CHARACTER_WORKSPACE_PATH);
+  const server = createServer(handler);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const get = async query => {
+    const response = await request(port, { path: CHARACTER_WORKSPACE_PATH + query });
+    assert.equal(response.status, 200, response.body);
+    return JSON.parse(response.body).workspace;
+  };
+  try {
+    const first = await get('?limit=14');
+    assert.equal(first.character.name, 'Archive test');
+    assert.equal(first.archive.days.length, 14);
+    assert.ok(first.archive.nextBefore);
+    const older = await get('?before=' + first.archive.nextBefore + '&day=2026-12-02');
+    assert.match(older.diary.paragraphs.join(' '), /Shoreline map/);
+    assert.doesNotMatch(JSON.stringify(older.diary), /New day atlas/);
+    const next = await get('?day=2026-12-03');
+    assert.match(next.diary.paragraphs.join(' '), /New day atlas/);
+    await control(core, 'withdraw-shoreline-map', sourceId, 'retract', null, {
+      time: '2026-12-18T15:59:00.000Z',
+    });
+    const corrected = await get('?day=2026-12-02');
+    assert.doesNotMatch(JSON.stringify(corrected), /Shoreline map/);
+    assert.notEqual(corrected.diary.revision, older.diary.revision);
+    await writeSettings(dataDir, { enabled: false, inferencePolicy: 'local-only' });
+    const paused = await get('?day=2026-12-03');
+    assert.equal(paused.diary.revision, next.diary.revision, 'pausing automatic capture does not erase existing history');
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise(resolve => server.close(resolve));
+    for (const off of charEffects.reverse()) await off?.();
+    for (const off of memoryEffects.reverse()) await off?.();
+    await rm(dataDir, { recursive: true, force: true });
   }
 });

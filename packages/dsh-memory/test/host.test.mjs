@@ -66,6 +66,7 @@ test('the Host half exposes the ping probe plus the memory routes', () => {
     '/api/dsh-memory/injections',
     '/api/dsh-memory/undo',
     '/api/dsh-memory/receipts',
+    '/api/dsh-memory/character/workspace',
   ]);
   assert.equal(new Set(paths).size, paths.length, 'route paths must be distinct');
   for (const route of routes) {

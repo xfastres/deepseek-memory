@@ -1,0 +1,15 @@
+- id: session-title-llm
+  disabled: true
+- insert:
+    - id: dsh-memory
+      name: "file:///F:/deepseek-memory/.agents/worktrees/m23-acceptance-e0be6c1/packages/dsh-memory/index.js"
+    - id: dsh-character-host
+      name: "file:///F:/deepseek-memory/.agents/worktrees/m23-acceptance-e0be6c1/packages/dsh-memory/character-host.js"
+      config:
+        workspaceEnabled: true
+        dailyDiaryEnabled: true
+        timeZone: Asia/Shanghai
+        defaultWorkspaceId: trusted-ws
+        characterOptions:
+          bornName: M23 Acceptance Lyra
+          bornAt: "2026-11-01T00:00:00.000Z"

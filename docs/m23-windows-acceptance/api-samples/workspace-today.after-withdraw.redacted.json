@@ -1,0 +1,28 @@
+{
+  "ok": true,
+  "workspace": {
+    "character": {
+      "name": "M23 Acceptance Lyra",
+      "emotion": "好奇"
+    },
+    "archive": {
+      "daysCount": 14,
+      "includes": ["2026-12-10", "2026-12-09", "2026-11-25"]
+    },
+    "diary": {
+      "day": "2026-12-10",
+      "zone": "Asia/Shanghai",
+      "backfilled": false,
+      "paragraphs": ["这一天，我没有可供回顾的记录。"],
+      "sources": []
+    },
+    "experiences": [
+      { "day": "2026-12-09", "title": "Cedar lantern walk" },
+      { "day": "2026-11-25", "title": "Shoreline map fixture" }
+    ],
+    "assertions": {
+      "harborGone": true,
+      "leakMarkerAbsent": true
+    }
+  }
+}

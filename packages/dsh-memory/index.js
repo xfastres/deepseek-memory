@@ -66,7 +66,7 @@ export const PING_PATH = `${API_PREFIX}/ping`;
 
 /** Routes served by the memory application, in addition to the ping probe. */
 export const APP_ROUTE_NAMES = Object.freeze([
-  'state', 'history', 'changes', 'export', 'add', 'update', 'retract', 'migrate', 'candidates', 'candidate', 'review', 'objections', 'objections/clear', 'settings', 'proposals', 'injections', 'undo', 'receipts',
+  'state', 'history', 'changes', 'export', 'add', 'update', 'retract', 'migrate', 'candidates', 'candidate', 'review', 'objections', 'objections/clear', 'settings', 'proposals', 'injections', 'undo', 'receipts', 'character/workspace',
 ]);
 
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -451,9 +451,13 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
   let app;
   let closed = false;
   let guardReady = false;
+  let characterWorkspaceReader = null;
   const getApp = () => {
     if (closed) throw new Error('dsh-memory has been unloaded');
-    app ??= createMemoryApp({ dataDir, engineOptions, now, sessionQuery: lookup('sessionQuery'), settingsReader: settings });
+    app ??= createMemoryApp({
+      dataDir, engineOptions, now, sessionQuery: lookup('sessionQuery'), settingsReader: settings,
+      getCharacterWorkspaceReader: () => closed ? null : characterWorkspaceReader,
+    });
     return app;
   };
   const settings = createEffectiveSettingsReader(dataDir);
@@ -564,6 +568,14 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
     inferenceGuard,
     turnContextRegistry,
     getSettings: () => settings(),
+    registerCharacterWorkspace(reader) {
+      if (closed || typeof reader !== 'function' || characterWorkspaceReader !== null) return null;
+      const registration = options => reader(options);
+      characterWorkspaceReader = registration;
+      return () => {
+        if (characterWorkspaceReader === registration) characterWorkspaceReader = null;
+      };
+    },
     servicesGuarded: () => !closed && servicesGuarded(),
     getTurnSignalBinding: signal => {
       if (closed || !(signal instanceof AbortSignal) || signal.aborted) return null;
@@ -683,6 +695,7 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
 
   keep(ctx, async () => {
     closed = true;
+    characterWorkspaceReader = null;
     liveSecurityContexts.delete(sharedSecurity);
     if (hostSecurityContexts.get(ctx) === sharedSecurity) hostSecurityContexts.delete(ctx);
     activeSignalsBySession.clear();

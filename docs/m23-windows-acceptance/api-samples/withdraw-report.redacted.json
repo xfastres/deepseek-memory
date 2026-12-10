@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "withdrawn": "ev-5a79b14b819750c8e7570dfc",
+  "method": "character-core appendOwnerEvent amendment op=retract (not /api/dsh-memory/retract)",
+  "beforeParas": [
+    "我记下了你说的「Harbor lighthouse sketch」。",
+    "回看当时的感受，我会用「好奇」来形容。"
+  ],
+  "afterParas": [
+    "这一天，我没有可供回顾的记录。"
+  ],
+  "afterSources": [],
+  "experiencesAfter": [
+    "Cedar lantern walk",
+    "Shoreline map fixture"
+  ],
+  "leakVisible": false
+}
