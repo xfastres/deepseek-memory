@@ -107,23 +107,26 @@ async function walkRole(page, launch, folder) {
 
   phase = 'narrow 360px diary fit';
   await page.setViewportSize({ width: 360, height: 820 });
-  assert.ok(await panel.evaluate(el => {
+  // Give the host responsive sidebar and the role panel a chance to both reflow.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const geometry = await panel.evaluate(el => {
     const box = el.getBoundingClientRect();
-    return box.width > 0 && box.left >= -1 && box.right <= window.innerWidth + 1 &&
-      el.scrollWidth <= el.clientWidth + 1;
-  }));
+    const date = el.querySelector('input[type="date"]').getBoundingClientRect();
+    const title = el.querySelector('.dm-wb-story h2').getBoundingClientRect();
+    return { width:window.innerWidth, panelLeft:box.left, panelRight:box.right,
+      clientWidth:el.clientWidth, scrollWidth:el.scrollWidth, dateToEmptyHeading:title.top-date.bottom };
+  });
+  console.log(JSON.stringify({diaryMobileGeometry:geometry}));
+  assert.ok(geometry.panelLeft>=-1 && geometry.panelRight<=geometry.width+1 &&
+    geometry.scrollWidth<=geometry.clientWidth+1,'role panel fits the viewport');
   for (const control of [now, diary, primary.getByRole('button', { name: aboutName })]) {
     assert.ok(await control.evaluate(el => {
       const box = el.getBoundingClientRect();
       return box.width > 0 && box.left >= -1 && box.right <= window.innerWidth + 1;
     }));
   }
-  const narrowDateInput = panel.locator('input[type="date"]');
-  const gap = await narrowDateInput.evaluate((input, selector) => {
-    const storyHeading = input.closest('[data-workbench]').querySelector(selector);
-    return storyHeading.getBoundingClientRect().top - input.getBoundingClientRect().bottom;
-  }, '.dm-wb-story h2');
-  assert.ok(gap >= 0 && gap <= 64, 'narrow empty diary should follow the date control without a stretched row');
+  assert.ok(geometry.dateToEmptyHeading>=0 && geometry.dateToEmptyHeading<=64,
+    'narrow empty diary follows the date control without a stretched row');
   await take('03-diary-360px.png');
   await page.setViewportSize({ width: 1180, height: 840 });
 
