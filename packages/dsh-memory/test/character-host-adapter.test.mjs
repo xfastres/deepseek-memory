@@ -1899,3 +1899,11 @@ test('[Isolated host] native Workspace DI outlives adapter shutdown and the boun
     await mem.disposeLocal();
   }
 });
+
+test('production CharacterHost declares native DSH Workspace and session dependencies',()=>{
+  assert.ok(characterInject.includes('workspaceRegistry'));
+  assert.ok(characterInject.includes('sessions'));
+  assert.ok(characterInject.includes('sessionController'));
+  assert.ok(characterInject.includes(HOST_SECURITY_SERVICE));
+  assert.ok(characterInject.includes('systemPrompt'));
+});

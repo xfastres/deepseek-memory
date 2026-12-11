@@ -2,8 +2,10 @@
  * Cordis sibling plugin entry for AI Brain M2.1 CharacterCore host integration.
  *
  * Security boundary:
- * - Explicitly declares `inject = ['dshMemorySecurity', 'systemPrompt']` so it obtains
- *   the host-owned security context exclusively through Cordis DI (`getHostSecurityContext`).
+ * - Declares the host-owned security context, system prompt, native Workspace registry,
+ *   live sessions and session controller as Cordis dependencies.
+ * - Native Workspace navigation remains optional; binding and session authorization fail closed
+ *   when the host cannot provide a verifiable registry or live session.
  * - Default bundle mounts the owner UI; capture/injection require a durable owner opt-in.
  * - Exposes ZERO model tools with S3 owner-write authority.
  */
@@ -17,7 +19,7 @@ import {
 } from './host/character-host-adapter.js';
 
 export const name = 'dsh-character-host';
-export const inject = [HOST_SECURITY_SERVICE, 'systemPrompt'];
+export const inject = [HOST_SECURITY_SERVICE, 'systemPrompt', 'workspaceRegistry', 'sessions', 'sessionController'];
 
 export { CHARACTER_CONTEXT_NAME, CharacterRetractedError, createCharacterHostAdapter };
 
