@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { CharacterCore } from '../src/index.js';
 import { repository } from '../fixtures/synthetic.js';
 
@@ -7,30 +10,37 @@ const firstWorkspace = '10000000-0000-4000-8000-000000000001';
 const secondWorkspace = '10000000-0000-4000-8000-000000000002';
 const partition = 'ws-0123456789abcdef';
 
-test('native Workspace binding is durable, revisioned and independent of Character ID', async t => {
-  const {core,path} = await repository(t,{bornName:'Atlas'});
-  const identity = await core.identity();
-  const initial = await core.readWorkspaceBinding();
-  assert.deepEqual(initial,{schema:'character/workspace-binding@1',state:'unbound',
-    character_id:identity.character_id,revision:0});
+test('native Workspace binding is durable, revisioned and independent of Character ID', async () => {
+  const path = await mkdtemp(join(tmpdir(),'character-binding-'));
+  let core;
+  try {
+    core = await CharacterCore.open(path,{bornName:'Atlas'});
+    const identity = await core.identity();
+    const initial = await core.readWorkspaceBinding();
+    assert.deepEqual(initial,{schema:'character/workspace-binding@1',state:'unbound',
+      character_id:identity.character_id,revision:0});
 
-  const bound = await core.bindWorkspace({nativeWorkspaceId:firstWorkspace,workspaceId:partition,
-    expectedRevision:0,boundAt:'2026-12-11T10:00:00.000Z'});
-  assert.equal(bound.state,'bound');
-  assert.equal(bound.native_workspace_id,firstWorkspace);
-  assert.equal(bound.workspace_id,partition);
-  assert.equal(bound.revision,1);
-  assert.equal((await core.identity()).character_id,identity.character_id,
-    'binding must not change Character ID or the identity root');
-  await assert.rejects(core.bindWorkspace({nativeWorkspaceId:secondWorkspace,workspaceId:partition,
-    expectedRevision:1,boundAt:'2026-12-11T10:01:00.000Z'}),/unbind character workspace/);
-  await assert.rejects(core.bindWorkspace({nativeWorkspaceId:firstWorkspace,workspaceId:partition,
-    expectedRevision:0,boundAt:'2026-12-11T10:01:00.000Z'}),/revision conflict/);
+    const bound = await core.bindWorkspace({nativeWorkspaceId:firstWorkspace,workspaceId:partition,
+      expectedRevision:0,boundAt:'2026-12-11T10:00:00.000Z'});
+    assert.equal(bound.state,'bound');
+    assert.equal(bound.native_workspace_id,firstWorkspace);
+    assert.equal(bound.workspace_id,partition);
+    assert.equal(bound.revision,1);
+    assert.equal((await core.identity()).character_id,identity.character_id,
+      'binding must not change Character ID or the identity root');
+    await assert.rejects(core.bindWorkspace({nativeWorkspaceId:secondWorkspace,workspaceId:partition,
+      expectedRevision:1,boundAt:'2026-12-11T10:01:00.000Z'}),/unbind character workspace/);
+    await assert.rejects(core.bindWorkspace({nativeWorkspaceId:firstWorkspace,workspaceId:partition,
+      expectedRevision:0,boundAt:'2026-12-11T10:01:00.000Z'}),/revision conflict/);
 
-  await core.close();
-  const reopened = await CharacterCore.open(path,{requireExisting:true});
-  t.after(()=>reopened.close());
-  assert.deepEqual(await reopened.readWorkspaceBinding(),bound);
+    await core.close();
+    core = undefined;
+    core = await CharacterCore.open(path,{requireExisting:true});
+    assert.deepEqual(await core.readWorkspaceBinding(),bound);
+  } finally {
+    await core?.close();
+    await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:50});
+  }
 });
 
 test('unbind advances the epoch and a later bind cannot reuse an earlier revision', async t => {
