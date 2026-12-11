@@ -81,7 +81,7 @@ async function walkRole(page, launch, folder) {
   await heading(name('A new beginning', '一个新的开始')).waitFor();
   await take('01-fresh-role.png');
 
-  phase = 'labeled creation and explicit activation';
+  phase = 'labeled creation and explicit project-binding gate';
   await clickKey(button(name('Start creating', '开始创造')));
   const role = panel.getByRole('textbox', { name: name('Character name', '角色名称') });
   await role.waitFor();
@@ -91,28 +91,40 @@ async function walkRole(page, launch, folder) {
   await role.fill(roleName);
   await clickKey(create);
   await heading(roleName).waitFor();
-  phase = 'inactive Now shows the identity hero and fits 360px';
+  phase = 'unbound Now directs the owner to Manage and fits 360px';
   const inactive = panel.getByRole('region', { name:nowName });
-  await inactive.getByRole('heading', {name:name('Character conversations are not enabled yet', '尚未启用角色交流')}).waitFor();
+  await inactive.getByRole('heading', {name:name('Bind a DSH project first', '先绑定一个 DSH 项目')}).waitFor();
   await panel.locator('.dm-wb-hero-avatar').waitFor();
-  const enable = inactive.getByRole('button', {name:name('Enable character conversations', '启用角色交流')});
+  const manageCta=inactive.getByRole('button',{name:name('Open Manage','前往管理')});
+  assert.equal(await inactive.getByRole('button',{name:name('Enable character conversations','启用角色交流')}).count(),0,
+    'an unbound character must not offer activation');
   await page.setViewportSize({width:360,height:820});
-  await enable.scrollIntoViewIfNeeded();
-  assert.ok(await enable.evaluate(el=>{
-    const box=el.getBoundingClientRect(), root=el.closest('[data-workbench]');
+  await manageCta.scrollIntoViewIfNeeded();
+  assert.ok(await manageCta.evaluate(el=>{
+    const box=el.getBoundingClientRect(),root=el.closest('[data-workbench]');
     return box.height>=44&&box.left>=-1&&box.right<=window.innerWidth+1&&root.scrollWidth<=root.clientWidth+1;
-  }),'the inactive call to action fits a narrow view and has a 44px target');
-  await take('01b-inactive-now-360px.png');
+  }),'the project-binding route fits a narrow view and has a 44px target');
+  await take('01b-unbound-now-360px.png');
   await page.setViewportSize({width:1180,height:840});
-  await enable.click();
+  await manageCta.click();
+  const binding=panel.locator('.dm-workspace-binding');
+  await binding.waitFor();
+  await binding.getByRole('heading',{name:name('Character project binding','角色项目绑定')}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('.dm-workspace-binding')?.getAttribute('aria-busy')==='false');
+  const emptyProjects=await binding.getByText(name('No available DSH projects. Create a project in DSH first.','没有可用的 DSH 项目。请先在 DSH 中创建项目。')).count();
+  const projectChoices=await binding.locator('select').count();
+  assert.ok(emptyProjects===1||projectChoices===1,
+    'Manage must show either the real empty-project state or native DSH project choices');
+  await take('02-manage-project-binding.png');
 
-  phase = 'active Now, keyboard focus and current Diary page';
   const primary = panel.getByRole('navigation', { name: spaceName });
   const now = primary.getByRole('button', { name: nowName });
   const diary = primary.getByRole('button', { name: diaryName });
-  await panel.getByRole('region', { name: nowName }).waitFor();
-  assert.equal(await now.getAttribute('aria-current'), 'page');
-  await take('02-active-now.png');
+  await now.click();
+  await panel.getByRole('region',{name:nowName}).getByRole('heading',{
+    name:name('Bind a DSH project first','先绑定一个 DSH 项目'),
+  }).waitFor();
+  await take('02b-unbound-now.png');
   await now.focus();
   await page.keyboard.press('Tab');
   assert.ok(await diary.evaluate(el => el === document.activeElement && el.matches(':focus-visible')));
@@ -159,7 +171,7 @@ async function walkRole(page, launch, folder) {
   }
   await take('04-about-v3.png');
 
-  phase = 'automatic memory controls, save and paused Now';
+  phase = 'automatic memory controls, save without bypassing the project gate';
   await button(name('Manage', '管理')).click();
   await button(memoryName).click();
   await heading(memoryName).waitFor();
@@ -174,9 +186,11 @@ async function walkRole(page, launch, folder) {
   await button(name('Save settings', '保存设置')).click();
   await panel.getByText(name('Settings saved\\.', '设置已保存。')).waitFor();
   await button(name('Back to character space', '返回角色空间')).click();
-  await heading(name('Character conversations are paused', '角色交流已暂停')).waitFor();
-  await button(name('View automatic memory settings', '查看自动记忆设置')).waitFor();
-  await take('05-paused-now.png');
+  await heading(name('Bind a DSH project first', '先绑定一个 DSH 项目')).waitFor();
+  assert.equal(await panel.getByRole('region',{name:nowName}).getByRole('button',{
+    name:name('Enable character conversations','启用角色交流'),
+  }).count(),0,'changing memory settings cannot bypass the native project binding gate');
+  await take('05-unbound-now-after-settings.png');
   await diary.click();
   await story.getByRole('heading', { name: name('No diary entries yet', '还没有可阅读的日记') }).waitFor();
 }
@@ -201,7 +215,7 @@ async function verifyColdRole(page, launch) {
   console.log(JSON.stringify({ coldRoleFirstRead: nowStatus }));
   assert.equal(nowStatus, 200);
   await panel.getByRole('heading', { name: roleName, exact: true }).waitFor();
-  await panel.getByRole('heading', { name: name('Character conversations are paused', '角色交流已暂停') }).waitFor();
+  await panel.getByRole('heading', { name: name('Bind a DSH project first', '先绑定一个 DSH 项目') }).waitFor();
 
   phase = 'first diary read after restarting installed host';
   const diary = panel.getByRole('navigation', { name: spaceName }).getByRole('button', { name: diaryName });
@@ -212,7 +226,7 @@ async function verifyColdRole(page, launch) {
   await panel.getByRole('article', { name: diaryName }).getByRole('heading', {
     name: name('No diary entries yet', '还没有可阅读的日记'),
   }).waitFor();
-  return { coldRoleFirstRead: nowStatus, coldRoleDiaryRead: diaryStatus, persistedRoleAndPause: true };
+  return { coldRoleFirstRead: nowStatus, coldRoleDiaryRead: diaryStatus, persistedRoleAndUnbound: true };
 }
 
 async function main() {
@@ -290,9 +304,10 @@ async function main() {
     mkdirSync(output, { mode: 0o700 });
     for (const file of screenshots) copyFileSync(join(captures, file), join(output, file));
     console.log(JSON.stringify({
-      installedDshVersion: host.version, browser: 'Chromium', roleCreatedAndActivatedByUI: true,
+      installedDshVersion: host.version, browser: 'Chromium', roleCreatedByUIAndWorkspaceGateShown: true,
       keyboardNavigatedToDiary: true, diaryAt360px: true, aboutAndSettings: true,
-      pausedOnlyViaLocalSetting: true, chatOrModelRequestSubmitted: false, syntheticScreenshots: screenshots.length, ...cold,
+      memorySettingSavedWithoutBypassingBinding: true, chatOrModelRequestSubmitted: false,
+      syntheticScreenshots: screenshots.length, ...cold,
     }));
   } finally {
     try { if (browser) await browser.close(); }

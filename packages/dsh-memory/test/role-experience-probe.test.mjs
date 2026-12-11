@@ -12,10 +12,10 @@ const inspect = (...messages) => ({
   namedExperience:inspectRoleRequest(JSON.stringify({messages})),
 });
 const events = [
-  {kind:'role-experience-owner-setup',freshSetup:true,named:true,activationRequired:true,activated:true},
-  {kind:'role-experience-first-turn', completed:true, verifiedUserOnly:true},
+  {kind:'role-experience-owner-setup',freshSetup:true,named:true,workspaceBound:true,activationRequired:true,activated:true},
+  {kind:'role-experience-first-turn',completed:true,verifiedUserOnly:true,ownerAuthorized:true},
   {kind:'role-experience-diary', day:'2026-12-10', named:true, sameDay:true, containsDetail:true, linkableSource:true},
-  {kind:'role-experience-fresh-turn', completed:true, distinctSession:true, verifiedUserOnly:true,
+  {kind:'role-experience-fresh-turn', completed:true, distinctSession:true, verifiedUserOnly:true,ownerAuthorized:true,
     ...roleContextEvidence(contract+'\n'+card+'\n'+summary)},
   {kind:'role-experience-done'},
 ];
@@ -66,4 +66,13 @@ test('the fresh transport must carry the same introduce-by-name role contract ob
   const result=roleExperienceChecks(boot(first,noContract));
   assert.equal(result.actualNextPostHadNamedRoleAndDiaryDetail,true);
   assert.equal(result.actualNextPostHadSelfIntroductionContract,false);
+});
+
+test('the installed-host report cannot pass without a persisted project binding and owner-issued session grants',()=>{
+  const missingBinding=events.map(row=>row.kind==='role-experience-owner-setup'?{...row,workspaceBound:false}:row);
+  assert.equal(roleExperienceChecks(boot(first,fresh,{events:missingBinding})).ownerCreatedAndActivated,false);
+  const missingFirstGrant=events.map(row=>row.kind==='role-experience-first-turn'?{...row,ownerAuthorized:false}:row);
+  assert.equal(roleExperienceChecks(boot(first,fresh,{events:missingFirstGrant})).firstCompletedInteractiveTurn,false);
+  const missingFreshGrant=events.map(row=>row.kind==='role-experience-fresh-turn'?{...row,ownerAuthorized:false}:row);
+  assert.equal(roleExperienceChecks(boot(first,fresh,{events:missingFreshGrant})).newCompletedInteractiveSession,false);
 });

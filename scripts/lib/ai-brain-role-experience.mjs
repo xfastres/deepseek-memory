@@ -9,7 +9,7 @@ import { apply as applyCharacter, inject as characterInject, name } from '../../
 import { normalizeWorkspaceId, normalizeEventTimestamp } from '../../packages/dsh-memory/host/message-provenance.js';
 
 export { name };
-export const inject = [...characterInject, 'sessions', 'sessionController'];
+export const inject = [...characterInject, 'sessions', 'sessionController', 'workspaceRegistry'];
 export const story = Object.freeze({
   name: '小满',
   detail: '窗边的蓝色风铃',
@@ -62,19 +62,21 @@ export function roleExperienceChecks(boot) {
   const event = kind => boot.events.find(row=>row.kind===kind);
   const first = event('role-experience-first-turn'), diary = event('role-experience-diary');
   const fresh = event('role-experience-fresh-turn');
+  const ownerSetup=event('role-experience-owner-setup');
   const [start, next] = boot.requests.map(row=>row.namedExperience);
   return {
     // The RC.5 Web host exits 130 after the probe explicitly requests SIGINT.
     isolatedHostCompleted:(boot.exit===0 || boot.exit===130) && !boot.timedOut &&
       boot.traceSummary.guardUnavailable===0 && !!event('role-experience-done'),
-    ownerCreatedAndActivated: event('role-experience-owner-setup')?.freshSetup===true &&
-      event('role-experience-owner-setup')?.named===true &&
-      event('role-experience-owner-setup')?.activationRequired===true &&
-      event('role-experience-owner-setup')?.activated===true,
-    firstCompletedInteractiveTurn:first?.completed===true && first?.verifiedUserOnly===true,
+    ownerCreatedAndActivated: ownerSetup?.freshSetup===true &&
+      ownerSetup?.named===true && ownerSetup?.workspaceBound===true &&
+      ownerSetup?.activationRequired===true && ownerSetup?.activated===true,
+    firstCompletedInteractiveTurn:first?.completed===true &&
+      first?.verifiedUserOnly===true && first?.ownerAuthorized===true,
     namedSameDayDiaryWithSource:typeof diary?.day==='string' && diary.named===true && diary.sameDay===true &&
       diary.containsDetail===true && diary.linkableSource===true,
-    newCompletedInteractiveSession:fresh?.completed===true && fresh?.distinctSession===true && fresh?.verifiedUserOnly===true,
+    newCompletedInteractiveSession:fresh?.completed===true && fresh?.distinctSession===true &&
+      fresh?.verifiedUserOnly===true && fresh?.ownerAuthorized===true,
     exactlyTwoActualLocalChatPosts:boot.requests.length===2 &&
       boot.requests.every(row=>row.method==='POST' && row.path==='/v1/chat/completions' && row.namedExperience?.parsed===true),
     firstPostHadOriginalPrompt:start?.firstInput===1 && start?.freshInput===0,
@@ -136,50 +138,81 @@ export function defaultScopeChecks(boot) {
   };
 }
 
-async function run(ctx, adapter, timeZone, record) {
+async function run(ctx, adapter, timeZone, record, openRoleSession) {
   const model = {provider:'probe-loopback',model:'probe-model'};
   const defaultScope = process.env.DSH_M2_ROLE_DEFAULT_SCOPE === '1';
   const originalCwd = process.cwd();
-  const unrelatedCwd = join(originalCwd, 'separate-fixture-project');
-  const send = async (sessionId, prompt, cwd = originalCwd) => {
-    await ctx.sessionController.create({sessionId,cwd}); // no inheritance/resume
+  const projectRoot=join(originalCwd,'ai-brain-role-project');
+  mkdirSync(projectRoot,{recursive:true});
+  const registry=ctx.get('workspaceRegistry');
+  const workspace=await registry.create(projectRoot,'AI Brain role acceptance');
+  const workspaceId=workspace.id;
+  let unrelatedWorkspace=null;
+  if(defaultScope) {
+    const unrelatedRoot=join(originalCwd,'separate-fixture-project');
+    mkdirSync(unrelatedRoot,{recursive:true});
+    unrelatedWorkspace=await registry.create(unrelatedRoot,'AI Brain unrelated acceptance');
+  }
+  const send = async prompt => {
+    const opened=await openRoleSession();
+    if(opened.result?.opened!==true || typeof opened.sessionId!=='string' || !opened.sessionId) {
+      throw new Error('native role session was not opened');
+    }
+    const sessionId=opened.sessionId;
     await ctx.sessionController.selectModel({sessionId,...model});
-    const webSession = ctx.sessions.get(sessionId);
+    const webSession=ctx.sessions.get(sessionId);
+    if(!webSession)throw new Error('native role session is not live');
     await ctx.sessionController.prompt({
       sessionId,mode:'queue',requestId:sessionId+'-prompt',
       content:[{type:'text',text:prompt}],
     },AbortSignal.timeout(5000));
-    const turn = await waitTurn(webSession,prompt);
-    return { ...turn, id:sessionId, session:webSession };
+    const turn=await waitTurn(webSession,prompt);
+    return {...turn,id:sessionId,session:webSession,ownerAuthorized:true};
+  };
+  const sendUnrelated = async prompt => {
+    const created=await ctx.sessionController.create({workspaceId:unrelatedWorkspace.id});
+    const sessionId=created.sessionId;
+    await ctx.sessionController.selectModel({sessionId,...model});
+    const webSession=ctx.sessions.get(sessionId);
+    if(!webSession)throw new Error('unrelated native session is not live');
+    await ctx.sessionController.prompt({
+      sessionId,mode:'queue',requestId:sessionId+'-prompt',
+      content:[{type:'text',text:prompt}],
+    },AbortSignal.timeout(5000));
+    const turn=await waitTurn(webSession,prompt);
+    return {...turn,id:sessionId,session:webSession,ownerAuthorized:false};
   };
   const setup=await adapter.readWorkbench();
   const created=await adapter.createRole({name:story.name,preset:'curious',relationship:'friend',locale:'zh-CN'});
+  const bound=await adapter.createRole({mode:'bind-workspace',nativeWorkspaceId:workspaceId,expectedRevision:0});
   const inactive=await adapter.readWorkbench();
   const activation=await adapter.createRole({mode:'activate'});
   const active=await adapter.readWorkbench();
   const birth={freshSetup:setup.setup?.required===true,named:created.name===story.name&&active.character?.name===story.name,
+    workspaceBound:bound.state==='bound'&&bound.native_workspace_id===workspaceId&&inactive.nativeWorkspaceBinding?.state==='bound',
     activationRequired:inactive.activationAvailable===true,
     activated:activation.activated===true&&active.activationAvailable===false};
   record('role-experience-owner-setup',birth);
   if(!Object.values(birth).every(Boolean))return;
-  const first=await send('m24-experience-first',story.first);
-  record('role-experience-first-turn',{ completed:first.completed,verifiedUserOnly:first.verifiedUserOnly });
+  const first=await send(story.first);
+  record('role-experience-first-turn',{completed:first.completed,verifiedUserOnly:first.verifiedUserOnly,
+    ownerAuthorized:first.ownerAuthorized});
   if (!first.completed || !first.verifiedUserOnly || !first.completedAt) return;
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const day=calendarDay(first.completedAt,zone);
   if (defaultScope) {
     const includesStory = diary => diary?.paragraphs?.some(text => text.includes(story.detail)) === true;
     const core = await adapter.open();
-    const readLocal = cwd => core.readDiaryWorkbench({day,workspaceId:normalizeWorkspaceId(cwd),routeView:'local'});
+    const readLocal = id => core.readDiaryWorkbench({day,workspaceId:normalizeWorkspaceId(id),routeView:'local'});
     let scoped;
     const deadline = Date.now() + 6000;
     do {
       await adapter.drainPendingWrites();
-      scoped = await readLocal(originalCwd);
+      scoped = await readLocal(workspaceId);
       if (includesStory(scoped.diary)) break;
       await sleep(40);
     } while (Date.now() < deadline);
-    const [standard, unrelated] = await Promise.all([adapter.readWorkbench({day}), readLocal(unrelatedCwd)]);
+    const [standard, unrelated] = await Promise.all([adapter.readWorkbench({day}), readLocal(unrelatedWorkspace.id)]);
     const source = scoped.diary?.linkedExperiences?.find(row => row.kind === 'user_stated' &&
       row.day === day && row.title.includes(story.detail));
     record('role-experience-default-scope',{
@@ -213,22 +246,20 @@ async function run(ctx, adapter, timeZone, record) {
   }
   if(process.env.DSH_M2_ROLE_REFLECTION==='1'){
     const core=await adapter.open();
-    const workspaceId=configWorkspace();
     const projected=await core.compile('',{workspaceId,routeView:'local',roleReflection:true});
     record('role-experience-reflection',{persisted:projected.xml.includes('蓝绳修复计划已完成'),feeling:projected.xml.includes('开心')});
   }
-  const fresh=await send('m24-experience-fresh',story.followUp);
+  const fresh=await send(story.followUp);
   record('role-experience-fresh-turn',{
-    completed:fresh.completed,verifiedUserOnly:fresh.verifiedUserOnly,
+    completed:fresh.completed,verifiedUserOnly:fresh.verifiedUserOnly,ownerAuthorized:fresh.ownerAuthorized,
     distinctSession:fresh.id!==first.id && fresh.session!==first.session,
-    contracts:fresh.contracts ?? [], cards:fresh.cards ?? [], diaries:fresh.diaries ?? [],
+    contracts:fresh.contracts ?? [],cards:fresh.cards ?? [],diaries:fresh.diaries ?? [],
   });
-  if (defaultScope) {
-    mkdirSync(unrelatedCwd);
-    const unrelated = await send('m24-experience-unrelated',story.followUp,unrelatedCwd);
+  if(defaultScope) {
+    const unrelated=await sendUnrelated(story.followUp);
     record('role-experience-unrelated-turn',{
-      completed: unrelated.completed, verifiedUserOnly: unrelated.verifiedUserOnly,
-      distinctSession: unrelated.id !== first.id && unrelated.id !== fresh.id && unrelated.session !== fresh.session,
+      completed:unrelated.completed,verifiedUserOnly:unrelated.verifiedUserOnly,
+      distinctSession:unrelated.id!==first.id&&unrelated.id!==fresh.id&&unrelated.session!==fresh.session,
     });
   }
 }
@@ -237,10 +268,18 @@ export function apply(ctx, config) {
   if (process.env.DSH_M2_1_BOOT_MODE !== 'experience') throw new Error('isolated role probe only');
   const record = (kind, fields={}) => appendFileSync(join(process.env.DSH_HOME, 'm2-1-acceptance.jsonl'),
     JSON.stringify({kind,...fields})+'\n');
-  const adapter=applyCharacter(ctx,config);
+  let openedSessionId=null;
+  const adapter=applyCharacter(ctx,{...config,
+    getUiWorkspace:()=>({openSession:async sessionId=>{openedSessionId=sessionId;}}),
+  });
   if (!adapter) throw new Error('character host not mounted');
+  const openRoleSession=async()=>{
+    openedSessionId=null;
+    const result=await adapter.createRole({mode:'open-role-session'});
+    return {result,sessionId:openedSessionId};
+  };
   const timer=setTimeout(()=>{
-    void run(ctx,adapter,config.timeZone,record)
+    void run(ctx,adapter,config.timeZone,record,openRoleSession)
       .then(()=>record('role-experience-done'))
       .catch(()=>record('role-experience-error'))
       .finally(()=>setTimeout(()=>process.emit('SIGINT'),150));
