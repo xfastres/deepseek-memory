@@ -263,7 +263,7 @@ export function createCharacterHostAdapter({
         if (await candidate.status() !== 'ok') continue;
         const resolved=await registry.resolveByPath(path);
         const registered=registry.get(id);
-        if (!resolved || !registered || resolved.id!==id || registered.id!==id ||
+        if (!resolved || !registered || registered!==candidate || resolved.id!==id || registered.id!==id ||
           resolved.path!==path || registered.path!==path) continue;
         const label=sanitizeMemoryText(candidate.title ?? candidate.name ?? '',64) || ('项目 '+id.slice(0,4));
         items.push({id,label});
@@ -277,12 +277,8 @@ export function createCharacterHostAdapter({
     const registry=workspaceRegistry();
     try {
       const workspace=registry?.get?.(binding.native_workspace_id);
-      if (!workspace || workspace.id!==binding.native_workspace_id || typeof workspace.status!=='function' ||
-        typeof workspace.path!=='string' || !isAbsolute(workspace.path) || await workspace.status()!=='ok') {
-        return {state:'bound',revision:binding.revision,available:false,label:null};
-      }
-      const resolved=await registry.resolveByPath(workspace.path);
-      if (!resolved || resolved.id!==workspace.id || resolved.path!==workspace.path) {
+      const available=await roleProjectMembership({authority:bindingAuthority(binding),kind:'workspace'});
+      if (!available || !workspace || workspace.id!==binding.native_workspace_id) {
         return {state:'bound',revision:binding.revision,available:false,label:null};
       }
       const label=sanitizeMemoryText(workspace.title ?? workspace.name ?? '',64) || ('项目 '+workspace.id.slice(0,4));
@@ -290,6 +286,33 @@ export function createCharacterHostAdapter({
     } catch {
       return {state:'bound',revision:binding.revision,available:false,label:null};
     }
+  }
+
+  function restoreWorkspaceSessionGrants(binding) {
+    if (binding?.state !== 'bound') {
+      normalSessionGrants.clear();
+      return;
+    }
+    const authority=bindingAuthority(binding);
+    const allowed=new Set((binding.session_grants ?? []).map(item=>item.session_id));
+    for (const id of normalSessionGrants.keys()) if (!allowed.has(id)) normalSessionGrants.delete(id);
+    for (const item of binding.session_grants ?? []) {
+      const live=liveSession(item.session_id);
+      if (!live) { normalSessionGrants.delete(item.session_id); continue; }
+      const current=normalSessionGrants.get(item.session_id);
+      if (current?.session===live && current.authority?.revision===authority.revision &&
+        current.authority?.native_workspace_id===authority.native_workspace_id) continue;
+      normalSessionGrants.set(item.session_id,Object.freeze({
+        authority:Object.freeze({...authority}),session:live,
+      }));
+    }
+  }
+
+  async function refreshWorkspaceBinding(openedCore) {
+    const binding=await openedCore.readWorkspaceBinding();
+    workspaceBindingSnapshot=binding;
+    restoreWorkspaceSessionGrants(binding);
+    return binding;
   }
 
   function resolveL1Source() {
@@ -313,8 +336,11 @@ export function createCharacterHostAdapter({
           });
           identity = await opened.identity();
           workspaceBindingSnapshot = await opened.readWorkspaceBinding();
+          restoreWorkspaceSessionGrants(workspaceBindingSnapshot);
           if (activationRequired) runtimeActive = await opened.runtimeActivated();
-          await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
+          const snapshotWorkspaceId=workspaceBindingSnapshot.state==='bound'
+            ? workspaceBindingSnapshot.workspace_id : normalizeWorkspaceId(defaultWorkspaceId);
+          await opened.loadSnapshot({ workspaceId:snapshotWorkspaceId, routeView:'local', now:now().toISOString() }).catch(() => {});
           core = opened;
           emit('character:opened', { characterId: identity.character_id, bornName: identity.born_name });
           return opened;
