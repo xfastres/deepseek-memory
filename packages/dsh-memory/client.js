@@ -2156,6 +2156,7 @@ window.__ModuleLoader__.load({
 
     function MemoryTools({ getSessions, t, area, openMemorySettings }) {
       const advanced = area === 'advanced';
+      const isManage = area === 'manage';
       const [showLocalHistory, setShowLocalHistory] = useState(false);
       const [state, setState] = useState({ status: 'ready', data: null, error: null });
       const [selected, setSelected] = useState(null);
@@ -2332,11 +2333,11 @@ window.__ModuleLoader__.load({
       };
       useEffect(() => {
         probeHost();
-        if(advanced)return undefined;
+        if(!isManage)return undefined;
         const controller=new AbortController();
         loadWorkspaceBinding(controller.signal);
         return ()=>controller.abort();
-      }, [advanced]);
+      }, [isManage]);
       const testHost = () => {
         if (pingPending) return;
         setPingPending(true);
@@ -2811,7 +2812,7 @@ window.__ModuleLoader__.load({
             }, t(state.status === 'error' ? 'retry' : 'refresh')))),
         h('main', { className: 'dm-content' },
           notice ? h('p', { className: 'dm-notice-line', role: 'status' }, notice) : null,
-          !advanced ? h('section',{className:'dm-workspace-binding','aria-busy':workspaceBinding.status==='loading'},
+          isManage ? h('section',{className:'dm-workspace-binding','aria-busy':workspaceBinding.status==='loading'},
             h('div',null,
               h('h3',null,t('wbWorkspaceBindingTitle')),
               h('p',{className:'dm-muted'},t('wbWorkspaceBindingIntro'))),
