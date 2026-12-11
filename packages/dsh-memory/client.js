@@ -9,6 +9,9 @@ window.__ModuleLoader__.load({
     const zh = {
       wbSpace:'角色空间', wbNow:'此刻', wbAbout:'关于她', wbSettings:'管理', wbBackSpace:'返回角色空间',
       wbInMind:'最近在意的事', wbNowEmpty:'还没有可展示的近况。', wbRecentDiary:'最近的日记',
+      wbNeedsWorkspaceBinding:'先绑定一个 DSH 项目', wbNeedsWorkspaceBindingHint:'角色需要明确归属到一个 DSH 项目。请前往管理完成绑定，再启用角色交流。',
+      wbWorkspaceUnavailableTitle:'绑定的项目暂时不可用', wbWorkspaceUnavailableHint:'当前无法验证这个项目。为保护角色数据，系统不会自动切换到其他项目。',
+      wbOpenManage:'前往管理',
       wbHeroIntro:'她的故事会从真实经历中慢慢形成。', wbMoodLabel:'此刻感受', wbFocusLabel:'最近关注', wbCreatorLabel:'创造者', wbRelationshipLabel:'关系', wbTraitOther:'性格倾向',
       wbTodayMoments:'今天的片段', wbMomentsSubtitle:'只展示角色记录中属于今天的真实经历。', wbNoTodayMoments:'今天还没有可展示的共同片段。',
       wbHerNow:'此刻的她', wbHerNowSubtitle:'只呈现当前角色状态中已有依据的内容。', wbLatestThought:'最近形成的看法',
@@ -145,6 +148,9 @@ window.__ModuleLoader__.load({
     const en = {
       wbSpace:'Character space', wbNow:'Now', wbAbout:'About', wbSettings:'Manage', wbBackSpace:'Back to character space',
       wbInMind:'A recent interest', wbNowEmpty:'No recent update to show yet.', wbRecentDiary:'Latest diary entry',
+      wbNeedsWorkspaceBinding:'Bind a DSH project first', wbNeedsWorkspaceBindingHint:'The character must belong to an explicit DSH project. Open Manage to bind one, then enable character conversations.',
+      wbWorkspaceUnavailableTitle:'The bound project is unavailable', wbWorkspaceUnavailableHint:'The project cannot currently be verified. To protect character data, the system will not switch to another project automatically.',
+      wbOpenManage:'Open Manage',
       wbHeroIntro:'Her story will take shape through real experiences.',
       wbMoodLabel:'Current feeling', wbFocusLabel:'Recent focus', wbCreatorLabel:'Creator', wbRelationshipLabel:'Relationship', wbTraitOther:'Personality tendency',
       wbTodayMoments:'Today’s moments', wbMomentsSubtitle:'Only recorded experiences from this character’s current day appear here.',
@@ -1928,12 +1934,17 @@ window.__ModuleLoader__.load({
       } else if (area === 'now') {
         const active = view.conversationState === 'active';
         const initial = view.conversationState === 'needs-activation';
+        const needsBinding = view.conversationState === 'needs-workspace-binding';
+        const workspaceUnavailable = view.conversationState === 'workspace-unavailable';
         const paused = view.conversationState === 'paused';
         const todayMoments = view.today ? view.shared.filter(row=>row.day===view.today).slice(0,3) : [];
         const selectedExperience = selectedSource ? sharedById.get(selectedSource) || diaryById.get(selectedSource) : null;
         const status = !active ? h('div',{className:'dm-wb-home-status'},
-          h('h3',null,t(initial?'wbNotActive':paused?'wbPaused':'wbStateUnknown')),
-          h('p',null,t(initial?'wbActivateHint':paused?'wbPausedHint':'wbStateUnknownHint')),
+          h('h3',null,t(needsBinding?'wbNeedsWorkspaceBinding':workspaceUnavailable?'wbWorkspaceUnavailableTitle':
+            initial?'wbNotActive':paused?'wbPaused':'wbStateUnknown')),
+          h('p',null,t(needsBinding?'wbNeedsWorkspaceBindingHint':workspaceUnavailable?'wbWorkspaceUnavailableHint':
+            initial?'wbActivateHint':paused?'wbPausedHint':'wbStateUnknownHint')),
+          needsBinding||workspaceUnavailable?h('button',{type:'button',className:'dm-wb-recent',onClick:()=>changeArea('manage')},t('wbOpenManage')):null,
           paused?h('button',{type:'button',className:'dm-wb-recent',onClick:openMemorySettings},t('wbOpenMemorySettings')):null,
           view.activationAvailable?h('button',{type:'button',className:'dm-primary dm-wb-home-activate',disabled:birthBusy,onClick:activate},t('wbActivate')):null,
           activationError&&view.activationAvailable?h('p',{role:'alert'},t('wbActivateError')):null) : null;
