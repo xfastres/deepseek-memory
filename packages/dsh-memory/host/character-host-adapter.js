@@ -540,27 +540,35 @@ export function createCharacterHostAdapter({
       return { recorded: false, reason: 'already-recorded' };
     }
 
-    // The settings may change during an L0 read. Do not open S3 or capture a
-    // new event just because a read started while collection was enabled.
-    const snapshot = await loadL0Snapshot(sessionId);
-    if (!captureEnabled()) return pause;
-    if (!snapshot) {
-      emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'l0-snapshot-unavailable' });
-      return { recorded: false, reason: 'l0-snapshot-unavailable' };
-    }
     let openedCore;
     try { openedCore = await ensureOpen(); } catch (error) {
       if (requireExplicitBirth && error?.code === 'ENOENT') return {recorded:false,reason:'role-not-created'};
       throw error;
     }
     if (!captureEnabled()) return pause;
+    let binding=null;
+    if (requiresNativeBinding) {
+      binding=await refreshWorkspaceBinding(openedCore);
+      if (binding.state!=='bound') return {recorded:false,reason:'workspace-unbound'};
+      const authorized=await roleProjectMembership({authority:bindingAuthority(binding),kind:'session',sessionId});
+      if (!authorized) return {recorded:false,reason:'workspace-session-not-authorized'};
+    }
+
+    // Do not read L0 until the current role/project/session boundary is verified.
+    const snapshot = await loadL0Snapshot(sessionId);
+    if (!captureEnabled()) return pause;
+    if (!snapshot) {
+      emit('character:turn-skipped', { sessionId, turn: turnNumber, reason: 'l0-snapshot-unavailable' });
+      return { recorded: false, reason: 'l0-snapshot-unavailable' };
+    }
 
     const built = buildCharacterTurnFromL0({
       session: snapshot.session,
       events: snapshot.events,
       turnNumber,
       inheritedEventCount: snapshot.inheritedEventCount ?? sessionMeta?.inheritedEventCount ?? 0,
-      workspaceId: sessionMeta?.workspaceId ?? snapshot.session?.workspaceId ?? snapshot.session?.cwd ?? defaultWorkspaceId,
+      workspaceId: binding?.state==='bound' ? binding.workspace_id :
+        sessionMeta?.workspaceId ?? snapshot.session?.workspaceId ?? snapshot.session?.cwd ?? defaultWorkspaceId,
       sensitivity,
       domain,
       minOccurredAt: identity?.born_at ?? null,
@@ -802,11 +810,10 @@ export function createCharacterHostAdapter({
       sessionMeta.reflectionMemoryIds = new Set();
     }
     if (route.locality !== 'remote' || sessionMeta.inheritedEventCount) sessionMeta.cloudReflectionClean = false;
-    const workspaceId = normalizeWorkspaceId(
+    let workspaceId = normalizeWorkspaceId(
       payload?.workspaceId ?? payload?.agent?.workspaceId ?? sessionMeta.workspaceId,
       defaultWorkspaceId,
     );
-    await awaitPriorTurnWrites(workspaceId,signal);
     if (signal.aborted || closed || sessions.get(sessionId)?.disposed || !captureEnabled()) return null;
     let openedCore;
     try { openedCore = await ensureOpen(); } catch (error) {
@@ -814,6 +821,15 @@ export function createCharacterHostAdapter({
       throw error;
     }
     if (!runtimeActive || !captureEnabled()) return null;
+    if (requiresNativeBinding) {
+      const binding=await refreshWorkspaceBinding(openedCore);
+      if (binding.state!=='bound') return null;
+      const authorized=await roleProjectMembership({authority:bindingAuthority(binding),kind:'session',sessionId,signal});
+      if (!authorized || signal.aborted || closed || !captureEnabled()) return null;
+      workspaceId=binding.workspace_id;
+    }
+    await awaitPriorTurnWrites(workspaceId,signal);
+    if (signal.aborted || closed || sessions.get(sessionId)?.disposed || !captureEnabled()) return null;
     const l1Result = await syncL1({ ensureL1Open: true });
     if (signal.aborted || closed) return null;
 
@@ -1198,8 +1214,7 @@ export function createCharacterHostAdapter({
       if (!workspaceIsVisible() || !fence?.head) throw new Error('character workspace unavailable');
       const synced = await syncL1({ensureL1Open:false,existingOnly:true});
       if (!synced.ok || synced.status !== 'synced' || synced.head !== fence.head) throw new Error('character workspace visibility unavailable');
-      const binding=await openedCore.readWorkspaceBinding();
-      workspaceBindingSnapshot=binding;
+      const binding=await refreshWorkspaceBinding(openedCore);
       const bindingView=await workspaceBindingView(binding);
       const effectiveWorkspaceId=binding.state==='bound'
         ? binding.workspace_id : normalizeWorkspaceId(defaultWorkspaceId);
@@ -1211,11 +1226,14 @@ export function createCharacterHostAdapter({
       if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
       const legacySetupAvailable=requireExplicitBirth&&identity.born_name==='AI Brain'&&identity.first_words==='Hello.'&&
         !value.legacyProfileRecorded&&value.character.name==='AI Brain';
-      const activationAvailable=activationRequired&&!runtimeActive;
+      const bindingReady=binding.state==='bound'&&bindingView.available;
+      const activationAvailable=activationRequired&&!runtimeActive&&(!requiresNativeBinding||bindingReady);
       // Read the existing capture gate. Visiting the space must never activate
       // the role, change a setting, or expose a session ID or a model route.
-      const conversationState=activationAvailable?'needs-activation':captureEnabled()?'active':'paused';
-      return {...value,activationAvailable,conversationState,legacySetupAvailable,workspaceBinding:bindingView,
+      const conversationState=requiresNativeBinding&&binding.state!=='bound'?'needs-workspace-binding':
+        requiresNativeBinding&&!bindingView.available?'workspace-unavailable':
+        activationAvailable?'needs-activation':captureEnabled()?'active':'paused';
+      return {...value,activationAvailable,runtimeActive,conversationState,legacySetupAvailable,workspaceBinding:bindingView,
         ...(includeWorkspaces?{availableWorkspaces}:{}),character:{bornAt:identity.born_at,
         firstWords:identity.first_words,relationship:identity.initial_context.relationship_note,
         look:identity.initial_context.look_desc,background:identity.initial_context.background_note,
@@ -1235,7 +1253,13 @@ export function createCharacterHostAdapter({
       try { opened = await ensureOpen({existingOnly:true}); }
       catch(error) { if (error?.code === 'ENOENT') return {created:0,authorized:false}; throw error; }
       if (!runtimeActive) return {created:0,authorized:false};
-      return opened.reconcileDailyDiary(normalizeWorkspaceId(defaultWorkspaceId),
+      const binding=await refreshWorkspaceBinding(opened);
+      if (requiresNativeBinding && (binding.state!=='bound' ||
+        !await roleProjectMembership({authority:bindingAuthority(binding),kind:'workspace'}))) {
+        return {created:0,authorized:false};
+      }
+      const workspaceId=binding.state==='bound'?binding.workspace_id:normalizeWorkspaceId(defaultWorkspaceId);
+      return opened.reconcileDailyDiary(workspaceId,
         {timeZone,now:now().toISOString(),authorize:allowed,maxDays:16});
     })().finally(() => {calendarTick=null;});
     return calendarTick;
