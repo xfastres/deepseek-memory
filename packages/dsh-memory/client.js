@@ -1966,7 +1966,6 @@ window.__ModuleLoader__.load({
               h('ul',null,person.opinions.map((item,i)=>h('li',{key:i},item.topic+'：'+item.position)))):null,
             !person.interests.length&&!person.opinions.length?h('p',{className:'dm-wb-empty'},t('wbNoInterests')):null,
           ]));
-      }
       } else if (area === 'diary') {
         content = h('div', { className:'dm-wb-split' },
           h('aside', {className:'dm-wb-dates','aria-label':t('wbDates')},

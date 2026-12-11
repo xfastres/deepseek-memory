@@ -117,7 +117,9 @@ test('Now shows only fresh owner-projected state; untrusted session targets neve
   button(panel,allDays[5]).props.onClick();panel=await h.settle();
   quiet=true;button(panel,'此刻').props.onClick();panel=await h.settle();
   assert.doesNotMatch(h.reqs.at(-1),/[?&](?:day|before)=/);
-  assert.match(text(panel),/出生寄语/);assert.match(text(panel),/初次见面。/);
+  assert.doesNotMatch(text(panel),/给蓝风铃配一条绳|期待|accepted 2026/);
+  button(panel,'关于她').props.onClick();panel=await h.settle();
+  assert.match(text(panel),/初始寄语/);assert.match(text(panel),/初次见面。/);
   assert.doesNotMatch(text(panel),/给蓝风铃配一条绳|期待|accepted 2026/);
 });
 
