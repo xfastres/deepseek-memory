@@ -1,63 +1,52 @@
-# 文档目录
+# 文档导航与归档索引
 
-按用途分类。文件名保持原样，方便对照 git 历史。
+> **仓库状态：2026-12-11 起停止继续施工，进入逻辑归档。**  
+> 本目录保留项目演进中的产品、设计、研究、实施和验收记录。除最终复盘外，历史文档均应结合日期、基线 SHA 和证据范围阅读，不能直接当作当前实施指令。
 
-| 目录 | 读什么 |
-|---|---|
-| [product/](product/) | AI Brain 的产品使命、角色连续性、自主性和版本方向 |
-| [investigation/](investigation/) | DSH 宿主怎么加载插件、会话证据从哪来、账本哪些部分可复用 |
-| [design/](design/) | 目标架构与阶段设计（不等于已经实现） |
-| [status/](status/) | 实现到哪了、审计发现了什么 |
-| [ops/](ops/) | 怎么在本机验收、示例夹具 |
+## 首先阅读
 
-先读 [仓库 README](../README.md)。想知道**现在能运行什么**，看 [AI Brain 当前施工状态](status/PRODUCT-REBUILD.md)；想复跑实装，从 [普通 Web 安装与撤销](ops/dsh-memory-standard-profile-smoke.md) 或 [实装浏览器验收](ops/dsh-role-browser-acceptance.md) 进入。产品草案、研究原型与旧阶段记录不代表当前功能。
+| 顺序 | 文档 | 用途 |
+|---|---|---|
+| 1 | [AI Brain 项目最终评语与失败原因复盘](archive/AI-BRAIN-PROJECT-RETROSPECTIVE-2026-12-11.md) | 项目为什么走到当前状态、实际交付、未完成事项和失败原因 |
+| 2 | [仓库 README](../README.md) | 仓库归档状态、代码包地图和证据边界 |
+| 3 | [最后施工快照](status/PRODUCT-REBUILD.md) | 归档前最后阶段的施工记录；不是继续执行计划 |
+| 4 | [归档前系统审计](status/AI-BRAIN-SYSTEM-AUDIT-2026-12-11.md) | 宿主链路、问题台账、真实测试证据和已知限制 |
 
-## product — AI Brain 产品方向与独立审查
+## 文档目录
 
-| 文件 | 说明 |
-|---|---|
-| [AI-BRAIN-MISSION.md](product/AI-BRAIN-MISSION.md) | 项目使命与核心原则：跨对话连续性、自主成长、日记、模型可替换和用户控制 |
-| [AI-BRAIN-PRODUCT-DIRECTION.md](product/AI-BRAIN-PRODUCT-DIRECTION.md) | 当前产品方向：角色连续性、自主生命周期、每日日记、架构边界、版本规划与验收矩阵 |
-| [AI-BRAIN-INDEPENDENT-REVIEW.md](product/AI-BRAIN-INDEPENDENT-REVIEW.md) | PR #11 独立审查记录：P0/P1 修正、研究证据边界、DSH 现状和 Owner 授权门 |
+| 目录 | 内容 | 阅读时的注意事项 |
+|---|---|---|
+| [archive/](archive/) | 项目最终复盘和归档说明 | 归档结论以此处为准 |
+| [adr/](adr/) | 已记录的架构决策 | 决策只适用于对应日期、基线和范围 |
+| [product/](product/) | 产品使命、产品方向、独立审查 | 是历史产品假设；不自动构成新项目需求 |
+| [design/](design/) | 记忆系统、Host API、阶段设计和写入门禁 | 设计稿不等于生产实现；不同修订稿可能互相冲突 |
+| [investigation/](investigation/) | DSH 插件加载、宿主 API、会话证据调查 | 以目标 DSH 版本的实测为准 |
+| [research/](research/) | 多模型研究、方案比较、原型与实验结果 | 研究和合成测试不是产品验收 |
+| [status/](status/) | 阶段进度、审计、问题台账和交接记录 | 多数是时间点快照；旧的“下一步”不再有效 |
+| [ops/](ops/) | 安装、撤销、宿主和浏览器验收操作 | 仅按对应 DSH 版本和测试环境使用 |
+| [m23-windows-acceptance/](m23-windows-acceptance/) | M2.3 Windows 验收资料、脚本和截图 | 属于特定历史版本的验收包，不代表当前版本 |
 
-[PR #11](https://github.com/xfastres/deepseek-memory/pull/11) 已关闭但未合并；当前主分支保留上面列出的使命和审查文档。它们定义目标和边界，不证明生产能力已实现，也不能代替实装验收或 Owner 授权。
+## 代码与文档的对应关系
 
-## investigation — 调查
+- `packages/dsh-memory/`：DSH 插件入口、Host/Client、角色宿主适配与记忆功能。
+- `packages/l0-conversation/`：读取 DSH 对话证据和完成轮时间线。
+- `packages/provider-git-ledger/`：L1 Git 记忆账本。
+- `packages/memory-engine/`：记忆引擎与相关检索、安全协议。
+- `packages/character-core/`：角色身份、权威事件、派生投影和合成活动能力。
+- `scripts/`：安装自检、真实/合成宿主探针、浏览器验收及诊断工具。
 
-| 文件 | 说明 |
-|---|---|
-| [dsh-native-memory-plugin-investigation.md](investigation/dsh-native-memory-plugin-investigation.md) | DSH 原生记忆插件技术调查（结论先行） |
-| [notes/](investigation/notes/) | 调查草稿：Bundle 加载、会话证据、账本复用、Lead 核实清单 |
+这是仓库的代码目录地图，不代表这些模块在所有运行路径上均已完整集成。
 
-## design — 设计
+## 文档规模与整理原则
 
-| 文件 | 说明 |
-|---|---|
-| [dsh-memory-roadmap-v2.md](design/dsh-memory-roadmap-v2.md) | v2.1 产品方案与路线图 |
-| [dsh-memory-host-api.md](design/dsh-memory-host-api.md) | Host HTTP 契约（部分字段可能落后于代码） |
-| [dsh-memory-phase3-design.md](design/dsh-memory-phase3-design.md) | 阶段 3 设计 |
-| [dsh-memory-phase4-design.md](design/dsh-memory-phase4-design.md) | L2/L3：场景与人设是视图，不是第二套事实 |
-| [dsh-memory-l2-l3-readiness.md](design/dsh-memory-l2-l3-readiness.md) | L2/L3 纯函数就绪度（未接线） |
-| [write-gate/](design/write-gate/) | 阶段 1 写入门禁：Rev.1–Rev.9 与 M1 计划 |
+归档基线的 Git tree 中，仓库共计 **581 个文件**；其中 `docs/` 有 **361 个文件**，包括 **207 个 research 文件**和 **87 个 status 文件**。大量资料是不同阶段的研究、方案修订、测试证据和交接快照。
 
-当前写入门禁以 [Rev.9](design/write-gate/phase1-write-gate-design-rev9.md) 和 [M1 计划](design/write-gate/phase1-m1-write-path-plan.md) 为准；更早修订稿保留作演进记录。
+本次不批量移动或删除这些文件，原因是它们之间存在相对路径引用，且部分记录是解释历史决策和验证结论的唯一上下文。直接搬迁会造成链接断裂，也可能抹去“当时知道什么、后来如何修正”的证据链。
 
-## status — 状态与审计
+因此采用逻辑归档：
 
-- [AI Brain 产品级审计与施工台账](status/AI-BRAIN-SYSTEM-AUDIT-2026-12-11.md)：实装证据、真实数据流、修复优先级与限制。
-
-| 文件 | 说明 |
-|---|---|
-| [dsh-memory-v2-progress.md](status/dsh-memory-v2-progress.md) | 按迭代记录的已验证进度 |
-| [dsh-memory-v2-status.md](status/dsh-memory-v2-status.md) | 交接用状态页（测试计数可能过期，以实际 `node --test` 为准） |
-| [phase0-readonly-audit.md](status/phase0-readonly-audit.md) | 2026-10-29 只读审计（414 项测试基线） |
-| [phase1-security-boundary-report.md](status/phase1-security-boundary-report.md) | 阶段 1：写令牌、证据闸门、抑制 fail-closed |
-| [phase1-acceptance-report.md](status/phase1-acceptance-report.md) | 阶段 1 在真实 DSH 上的端到端验收 |
-| [dsh-memory-plugin-report.md](status/dsh-memory-plugin-report.md) | 2026-10-28 插件快照，**已过时**（仍写 Host 为空） |
-
-## ops — 运维与验收
-
-| 文件 | 说明 |
-|---|---|
-| [dsh-memory-phase4-acceptance.md](ops/dsh-memory-phase4-acceptance.md) | 隔离宿主验收步骤 |
-| [dsh-memory-injection.example.json](ops/dsh-memory-injection.example.json) | 注入夹具示例 |
+1. 以本页作为唯一文档导航入口。
+2. 以 `archive/` 中的最终复盘作为项目结论入口。
+3. 旧 `research/`、`design/`、`status/` 文件保留原路径。
+4. 历史方案不再作为当前开发指令；出现冲突时，以对应基线的真实代码和验收记录判断。
+5. 新项目不得默认继承本仓库的模块划分、存储决策或阶段计划。
