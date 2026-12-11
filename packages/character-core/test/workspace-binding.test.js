@@ -18,7 +18,7 @@ test('native Workspace binding is durable, revisioned and independent of Charact
     const identity = await core.identity();
     const initial = await core.readWorkspaceBinding();
     assert.deepEqual(initial,{schema:'character/workspace-binding@1',state:'unbound',
-      character_id:identity.character_id,revision:0});
+      character_id:identity.character_id,revision:0,session_grants:[]});
 
     const bound = await core.bindWorkspace({nativeWorkspaceId:firstWorkspace,workspaceId:partition,
       expectedRevision:0,boundAt:'2026-12-11T10:00:00.000Z'});
