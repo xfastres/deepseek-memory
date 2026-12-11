@@ -1,12 +1,12 @@
 // Acceptance-only Cordis observer. It invokes the same workbench reader as the
 // Memory route, but does not drive the browser/desktop or call a real model.
 import { createHash } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { calendarDay } from '../../packages/character-core/src/index.js';
 import { apply as applyCharacter, inject as characterInject, name } from '../../packages/dsh-memory/character-host.js';
-import { normalizeEventTimestamp } from '../../packages/dsh-memory/host/message-provenance.js';
+import { normalizeWorkspaceId, normalizeEventTimestamp } from '../../packages/dsh-memory/host/message-provenance.js';
 
 export { name };
 export const inject = [...characterInject, 'sessions', 'sessionController'];
@@ -115,10 +115,34 @@ async function waitTurn(webSession, prompt, timeoutMs=8000) {
 
 const configWorkspace=()=> 'ws-'+process.env.DSH_M2_1_WS_HASH;
 
+export function defaultScopeChecks(boot) {
+  const checked = roleExperienceChecks(boot);
+  delete checked.namedSameDayDiaryWithSource;
+  delete checked.exactlyTwoActualLocalChatPosts;
+  const read = kind => boot.events.find(row => row.kind === kind);
+  const diagnostic = read('role-experience-default-scope');
+  const separate = read('role-experience-unrelated-turn');
+  const unrelated = boot.requests[2]?.namedExperience;
+  return {
+    ...checked,
+    observedUnconfiguredWorkbench: diagnostic?.sameRole === true && typeof diagnostic?.containsDetail === 'boolean',
+    cwdHasSourceLinkedDiary: diagnostic?.cwdHasSourceLinkedDiary === true,
+    unrelatedPartitionDidNotContainTheStory: diagnostic?.unrelatedPartitionDidNotContainTheStory === true,
+    unrelatedCompletedNewTurn: separate?.completed === true && separate?.verifiedUserOnly === true && separate?.distinctSession === true,
+    exactlyThreeLoopbackPosts: boot.requests.length === 3 &&
+      boot.requests.every(row => row.method === 'POST' && row.path === '/v1/chat/completions' && row.namedExperience?.parsed === true),
+    unrelatedPostDidNotContainTheStory: unrelated?.freshInput === 1 && unrelated?.firstInput === 0 &&
+      unrelated?.diaries?.length === 0 && unrelated?.detailOutsideCharacterContext === false,
+  };
+}
+
 async function run(ctx, adapter, timeZone, record) {
   const model = {provider:'probe-loopback',model:'probe-model'};
-  const send = async (sessionId, prompt) => {
-    await ctx.sessionController.create({sessionId,cwd:process.cwd()}); // no inheritance/resume
+  const defaultScope = process.env.DSH_M2_ROLE_DEFAULT_SCOPE === '1';
+  const originalCwd = process.cwd();
+  const unrelatedCwd = join(originalCwd, 'separate-fixture-project');
+  const send = async (sessionId, prompt, cwd = originalCwd) => {
+    await ctx.sessionController.create({sessionId,cwd}); // no inheritance/resume
     await ctx.sessionController.selectModel({sessionId,...model});
     const webSession = ctx.sessions.get(sessionId);
     await ctx.sessionController.prompt({
@@ -141,27 +165,52 @@ async function run(ctx, adapter, timeZone, record) {
   const first=await send('m24-experience-first',story.first);
   record('role-experience-first-turn',{ completed:first.completed,verifiedUserOnly:first.verifiedUserOnly });
   if (!first.completed || !first.verifiedUserOnly || !first.completedAt) return;
-  const day=calendarDay(first.completedAt,timeZone);
-  let status;
-  const deadline=Date.now()+6000;
-  do {
-    await adapter.drainPendingWrites();
-    try {
-      const page=await adapter.readWorkbench({day});
-      const diary=page.diary;
-      const source=diary?.linkedExperiences?.find(row=>row.kind==='user_stated' && row.day===day && row.title.includes(story.detail));
-      status={day,named:page.character?.name===story.name,sameDay:diary?.day===day && diary?.zone===timeZone,
-        containsDetail:diary?.paragraphs?.some(p=>p.includes(story.detail))===true,
-        linkableSource:!!source && diary.sources.some(row=>row.id===source.id)};
-      if (status.named && status.sameDay && status.containsDetail && status.linkableSource) break;
-    } catch {
-      // Write commits asynchronously. A timeout or unavailable workbench does
-      // not count as a positive result and is never replaced by a fixture.
-    }
-    await sleep(40);
-  } while (Date.now() < deadline);
-  record('role-experience-diary',status ?? {day,available:false});
-  if (!(status?.named && status.sameDay && status.containsDetail && status.linkableSource)) return;
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const day=calendarDay(first.completedAt,zone);
+  if (defaultScope) {
+    const includesStory = diary => diary?.paragraphs?.some(text => text.includes(story.detail)) === true;
+    const core = await adapter.open();
+    const readLocal = cwd => core.readDiaryWorkbench({day,workspaceId:normalizeWorkspaceId(cwd),routeView:'local'});
+    let scoped;
+    const deadline = Date.now() + 6000;
+    do {
+      await adapter.drainPendingWrites();
+      scoped = await readLocal(originalCwd);
+      if (includesStory(scoped.diary)) break;
+      await sleep(40);
+    } while (Date.now() < deadline);
+    const [standard, unrelated] = await Promise.all([adapter.readWorkbench({day}), readLocal(unrelatedCwd)]);
+    const source = scoped.diary?.linkedExperiences?.find(row => row.kind === 'user_stated' &&
+      row.day === day && row.title.includes(story.detail));
+    record('role-experience-default-scope',{
+      sameRole: standard.character?.name === story.name,
+      containsDetail: includesStory(standard.diary),
+      cwdHasSourceLinkedDiary: scoped.diary?.day === day && includesStory(scoped.diary) &&
+        !!source && scoped.diary.sources.some(row => row.id === source.id),
+      unrelatedPartitionDidNotContainTheStory: !includesStory(unrelated.diary),
+    });
+  } else {
+    let status;
+    const deadline=Date.now()+6000;
+    do {
+      await adapter.drainPendingWrites();
+      try {
+        const page=await adapter.readWorkbench({day});
+        const diary=page.diary;
+        const source=diary?.linkedExperiences?.find(row=>row.kind==='user_stated' && row.day===day && row.title.includes(story.detail));
+        status={day,named:page.character?.name===story.name,sameDay:diary?.day===day && diary?.zone===zone,
+          containsDetail:diary?.paragraphs?.some(p=>p.includes(story.detail))===true,
+          linkableSource:!!source && diary.sources.some(row=>row.id===source.id)};
+        if (status.named && status.sameDay && status.containsDetail && status.linkableSource) break;
+      } catch {
+        // Write commits asynchronously. A timeout or unavailable workbench does
+        // not count as a positive result and is never replaced by a fixture.
+      }
+      await sleep(40);
+    } while (Date.now() < deadline);
+    record('role-experience-diary',status ?? {day,available:false});
+    if (!(status?.named && status.sameDay && status.containsDetail && status.linkableSource)) return;
+  }
   if(process.env.DSH_M2_ROLE_REFLECTION==='1'){
     const core=await adapter.open();
     const workspaceId=configWorkspace();
@@ -174,6 +223,14 @@ async function run(ctx, adapter, timeZone, record) {
     distinctSession:fresh.id!==first.id && fresh.session!==first.session,
     contracts:fresh.contracts ?? [], cards:fresh.cards ?? [], diaries:fresh.diaries ?? [],
   });
+  if (defaultScope) {
+    mkdirSync(unrelatedCwd);
+    const unrelated = await send('m24-experience-unrelated',story.followUp,unrelatedCwd);
+    record('role-experience-unrelated-turn',{
+      completed: unrelated.completed, verifiedUserOnly: unrelated.verifiedUserOnly,
+      distinctSession: unrelated.id !== first.id && unrelated.id !== fresh.id && unrelated.session !== fresh.session,
+    });
+  }
 }
 
 export function apply(ctx, config) {

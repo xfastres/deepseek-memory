@@ -13,17 +13,18 @@ import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertLoopbackNamespace, resolveLinuxHost } from './lib/linux-host-launch.mjs';
 import { markerMessages } from './lib/ai-brain-m2-2-r2-markers.mjs';
-import { inspectRoleRequest, roleExperienceChecks, story } from './lib/ai-brain-role-experience.mjs';
+import { defaultScopeChecks, inspectRoleRequest, roleExperienceChecks, story } from './lib/ai-brain-role-experience.mjs';
 
 const installation = process.argv[2];
 const growth = process.argv[4] === '--growth';
 const reflection = process.argv[4] === '--reflection';
-const experience = process.argv[4] === '--experience' || reflection;
+const defaultScope = process.argv[4] === '--diagnose-default-scope';
+const experience = process.argv[4] === '--experience' || reflection || defaultScope;
 if (process.argv[4] && !growth && !experience) throw new Error('unknown acceptance mode');
 if (experience && !process.argv[3]) throw new Error('named-role acceptance requires an explicit git executable path');
 const linux = process.platform === 'linux';
 if (!installation || (!linux && process.platform !== 'win32')) {
-  throw new Error('Usage: node scripts/ai-brain-m2-1-host-acceptance.mjs <Windows DSH installation OR Linux @deepseek-ai/dsh dir> [absolute git path] [--growth|--experience]');
+  throw new Error('Usage: node scripts/ai-brain-m2-1-host-acceptance.mjs <Windows DSH installation OR Linux @deepseek-ai/dsh dir> [absolute git path] [--growth|--experience|--reflection|--diagnose-default-scope]');
 }
 if (linux) {
   assertLoopbackNamespace();
@@ -253,6 +254,7 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
       DSH_M2_PROBE_PORT: String(port),
       DSH_M2_1_BOOT_MODE: mode,
       ...(reflection ? {DSH_M2_ROLE_REFLECTION:'1'} : {}),
+      ...(defaultScope ? {DSH_M2_ROLE_DEFAULT_SCOPE:'1'} : {}),
     };
 
     const overlay = join(isolated, `overlay-${mode}.yml`);
@@ -288,8 +290,7 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
       ...(experience ? [
         '      config:',
         '        workspaceEnabled: true',
-        '        timeZone: Asia/Shanghai',
-        '        defaultWorkspaceId: ws-' + wsHash,
+        ...(!defaultScope ? ['        timeZone: Asia/Shanghai', '        defaultWorkspaceId: ws-' + wsHash] : []),
         '        requireExplicitBirth: true',
         '        activationRequired: true',
       ] : profile === 'web' ? [
@@ -361,7 +362,7 @@ async function runBoot({ mode, profile, timeoutMs = 25_000 }) {
 
 if (experience) {
   const boot = await runBoot({mode:'experience',profile:'web',timeoutMs:40_000});
-  const checks=roleExperienceChecks(boot);
+  const checks=defaultScope ? defaultScopeChecks(boot) : roleExperienceChecks(boot);
   if(reflection){
     delete checks.exactlyTwoActualLocalChatPosts;
     // The first user turn is now two model steps (native tool call + reply).
@@ -380,6 +381,7 @@ if (experience) {
   const report = JSON.stringify({
     evidenceGrade:'Installed DSH Web host + loopback HTTP (synthetic reply); no desktop or real-model answer verification',
     version,platform:process.platform,arch:process.arch,runnerNode:process.version,
+    purpose:defaultScope ? 'Diagnostic without workspace override; check observations for whether default diary contains the story' : 'Aligned named-role test',
     allPassed,checks,
     observations:boot.events.filter(event=>String(event.kind).startsWith('role-experience-')),
     requests:boot.requests.map(({index,method,path,bytes,namedExperience,reflectionContext,toolAdvertised})=>({
