@@ -1683,7 +1683,7 @@ test('[Isolated host] role sessions require a durable project binding and an exp
     const beforeActivation=await adapter.readWorkbench();
     assert.equal(beforeActivation.activationAvailable,true);
     assert.equal(beforeActivation.conversationState,'needs-activation');
-    async function next(id,create=true){
+    async function next(id,create=true,details=false){
       if(create){
         const header={id,workspaceId:projectId,cwd:dir,isSeeded:false};
         const live={header,snapshotEvents:()=>[]};
@@ -1695,7 +1695,8 @@ test('[Isolated host] role sessions require a durable project binding and an exp
       const modelSelection={provider:host.providerId,model:'loopback-model'};
       await host.runAsyncWaterfall('agent/pre-step',{agent,turn:1,step:1,signal,modelSelection,messages:[
         {role:'user',content:[{type:'text',text:'你叫什么名字？'}],source:{kind:'user',rpcId:'rpc-'+id}}]});
-      return host.contexts.get(CHARACTER_CONTEXT_NAME).text({agent,scope:agent,signal,modelSelection});
+      const text=host.contexts.get(CHARACTER_CONTEXT_NAME).text({agent,scope:agent,signal,modelSelection});
+      return details?{text,signal,agent,modelSelection}:text;
     }
     assert.equal(await next('before-activation'),'');
     assert.equal((await adapter.recordCompletedTurn('before-activation',1)).reason,'role-not-activated');
@@ -1711,6 +1712,33 @@ test('[Isolated host] role sessions require a durable project binding and an exp
     const paused=await adapter.readWorkbench();
     assert.equal(paused.character.name,'小满');assert.equal(paused.conversationState,'paused');
     assert.equal(await next(openedSessionId,false),'');
+
+    await writeSettings(dir,{enabled:true,inferencePolicy:'local-only'});
+    const secondOpen=await adapter.createRole({mode:'open-role-session'});
+    assert.equal(secondOpen.opened,true);
+    const revokedSessionId=openedSessionId;
+    const dispatchContext=await next(revokedSessionId,false,true);
+    assert.match(dispatchContext.text,/Character: 小满/u);
+    const prepared=await host.llm.prepareCall({...dispatchContext.modelSelection,sessionId:revokedSessionId},dispatchContext.signal);
+    const core=await adapter.open();
+    const currentBinding=await core.readWorkspaceBinding();
+    await core.revokeWorkspaceSession({sessionId:revokedSessionId,expectedRevision:currentBinding.revision});
+    await assert.rejects(async()=>{
+      for await(const _ of prepared.stream({...dispatchContext.modelSelection,sessionId:revokedSessionId,
+        signal:dispatchContext.signal,messages:[{role:'user',content:dispatchContext.text}]})){}
+    },error=>error instanceof OutboundBoundaryError);
+    assert.equal(sink.received.length,0,'revoking a role session before send blocks the model request');
+
+    const disposeOpen=await adapter.createRole({mode:'open-role-session'});
+    assert.equal(disposeOpen.opened,true);
+    const disposedSessionId=openedSessionId;
+    const beforeDispose=await core.readWorkspaceBinding();
+    assert.ok(beforeDispose.session_grants.some(item=>item.session_id===disposedSessionId));
+    host.emitSync('session/disposed',{id:disposedSessionId});
+    await adapter.drainPendingWrites();
+    const afterDispose=await core.readWorkspaceBinding();
+    assert.ok(!afterDispose.session_grants.some(item=>item.session_id===disposedSessionId),
+      'closing a native role session revokes its persisted grant');
   }finally{await ctx.disposeLocal();await mem.disposeLocal();}
 });
 

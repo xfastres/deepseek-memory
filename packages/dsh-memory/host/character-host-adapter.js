@@ -440,12 +440,28 @@ export function createCharacterHostAdapter({
   function markSessionDisposed(payload) {
     const sessionId = sessionIdOf(payload) ?? payload?.id ?? payload?.session?.id;
     if (typeof sessionId !== 'string' || !sessionId) return;
+    const bindingAtDispose=workspaceBindingSnapshot;
+    normalSessionGrants.delete(sessionId);
     const record = sessions.get(sessionId) ?? { id: sessionId, recordedTurns: new Set() };
     record.disposed = true;
     record.liveSession = null;
     sessions.set(sessionId, record);
     dispatchedBySession.delete(sessionId);
     for (const [key, value] of stagedReflections) if (value.sessionId === sessionId) stagedReflections.delete(key);
+    if (requiresNativeBinding && bindingAtDispose?.state==='bound' &&
+        bindingAtDispose.session_grants?.some(grant=>grant.session_id===sessionId && grant.binding_revision===bindingAtDispose.revision)) {
+      scheduleWrite(async()=>{
+        try {
+          const opened=await ensureOpen({existingOnly:true});
+          const latest=await refreshWorkspaceBinding(opened);
+          if (latest.state==='bound' && latest.revision===bindingAtDispose.revision &&
+              latest.session_grants?.some(grant=>grant.session_id===sessionId && grant.binding_revision===latest.revision)) {
+            workspaceBindingSnapshot=await opened.revokeWorkspaceSession({sessionId,expectedRevision:latest.revision});
+            restoreWorkspaceSessionGrants(workspaceBindingSnapshot);
+          }
+        } catch { /* Session disposal may race host shutdown or an owner unbind. */ }
+      });
+    }
   }
 
   async function loadL0Snapshot(sessionId) {
@@ -601,6 +617,14 @@ export function createCharacterHostAdapter({
       }
     }
     if (!captureEnabled()) return pause;
+    if (requiresNativeBinding) {
+      const latest=await refreshWorkspaceBinding(openedCore);
+      if (latest.state!=='bound' || latest.revision!==binding?.revision ||
+          !await roleProjectMembership({authority:bindingAuthority(latest),kind:'session',sessionId})) {
+        return {recorded:false,reason:'workspace-session-authorization-changed'};
+      }
+      binding=latest;
+    }
     const eventId = await openedCore.appendOwnerEvent(
       built.turn,
       {
@@ -876,6 +900,8 @@ export function createCharacterHostAdapter({
       turn,
       signal,
       workspaceId,
+      workspaceBindingRevision:requiresNativeBinding?workspaceBindingSnapshot?.revision:null,
+      nativeWorkspaceId:requiresNativeBinding?workspaceBindingSnapshot?.native_workspace_id:null,
       routeView,
       query,
       view,
@@ -940,6 +966,14 @@ export function createCharacterHostAdapter({
     }
 
     const openedCore = await ensureOpen();
+    if (requiresNativeBinding) {
+      const binding=await refreshWorkspaceBinding(openedCore);
+      if (binding.state!=='bound' || binding.revision!==dispatched.workspaceBindingRevision ||
+          binding.native_workspace_id!==dispatched.nativeWorkspaceId ||
+          !await roleProjectMembership({authority:bindingAuthority(binding),kind:'session',sessionId:dispatched.sessionId,signal})) {
+        throw new OutboundBoundaryError();
+      }
+    }
     let l1Fence = sharedFences?.get('l1');
     let ownsL1Fence = false;
     const source = resolveL1Source();
