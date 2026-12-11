@@ -94,7 +94,7 @@ async function walkRole(page, launch, folder) {
   phase = 'inactive Now keeps the role home at 360px';
   const inactive = panel.getByRole('region', { name:nowName });
   await inactive.getByRole('heading', {name:name('Character conversations are not enabled yet', '尚未启用角色交流')}).waitFor();
-  await inactive.locator('.dm-wb-home-monogram').waitFor();
+  await inactive.locator('.dm-wb-hero-avatar').waitFor();
   const enable = inactive.getByRole('button', {name:name('Enable character conversations', '启用角色交流')});
   await page.setViewportSize({width:360,height:820});
   await enable.scrollIntoViewIfNeeded();
@@ -146,13 +146,18 @@ async function walkRole(page, launch, folder) {
   await take('03-diary-360px.png');
   await page.setViewportSize({ width: 1180, height: 840 });
 
-  phase = 'About, character profile and accessible subnavigation';
+  phase = 'About, four character areas and no nested navigation';
   await primary.getByRole('button', { name: aboutName }).click();
-  await heading(name('Character profile', '角色档案')).waitFor();
-  const about = panel.getByRole('navigation', { name: aboutName });
-  await about.getByRole('button', { name: name('Shared experiences', '共同经历') }).waitFor();
-  await about.getByRole('button', { name: name('Growth', '成长轨迹') }).waitFor();
-  await take('04-about-profile.png');
+  await heading(name('About her', '关于她')).waitFor();
+  const about = panel.locator('.dm-wb-about-grid');
+  await about.waitFor();
+  assert.equal(await about.locator('.dm-wb-about-card').count(), 4);
+  assert.equal(await panel.getByRole('navigation', { name: aboutName }).count(), 0,
+    'About has no duplicate nested navigation');
+  for (const label of ['Our relationship', 'My personality', 'What I care about']) {
+    await about.getByRole('heading', { name: name(label, ({'Our relationship':'我们的关系','My personality':'我的性格','What I care about':'我在意的事'})[label]) }).waitFor();
+  }
+  await take('04-about-v3.png');
 
   phase = 'automatic memory controls, save and paused Now';
   await button(name('Manage', '管理')).click();
