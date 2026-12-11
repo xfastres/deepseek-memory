@@ -38,6 +38,11 @@ function validateWorkspaceBinding(value, characterId) {
     value.schema === workspaceBindingVersion && value.character_id === characterId &&
     Number.isSafeInteger(value.revision) && value.revision >= 1,
   'invalid character workspace binding');
+  const grants = value.session_grants === undefined ? [] : value.session_grants;
+  requireThat(Array.isArray(grants) && grants.length <= 256 && grants.every(grant =>
+    grant && typeof grant === 'object' && !Array.isArray(grant) &&
+    identifier(grant.session_id) && grant.binding_revision === value.revision &&
+    timestamp(grant.granted_at)), 'invalid character workspace session grants');
   if (value.state === 'bound') {
     requireThat(nativeWorkspaceIdPattern.test(value.native_workspace_id) &&
       identifier(value.workspace_id) && timestamp(value.bound_at) &&
@@ -45,13 +50,13 @@ function validateWorkspaceBinding(value, characterId) {
   } else {
     requireThat(value.state === 'unbound' && value.native_workspace_id === null &&
       value.workspace_id === null && timestamp(value.unbound_at) &&
-      value.bound_at === undefined, 'invalid unbound character workspace');
+      value.bound_at === undefined && grants.length === 0, 'invalid unbound character workspace');
   }
-  return structuredClone(value);
+  return {...structuredClone(value),session_grants:structuredClone(grants)};
 }
 
 function emptyWorkspaceBinding(characterId) {
-  return { schema:workspaceBindingVersion, state:'unbound', character_id:characterId, revision:0 };
+  return { schema:workspaceBindingVersion, state:'unbound', character_id:characterId, revision:0, session_grants:[] };
 }
 
 // Only trusted in-process fixture evaluators use this path. A fixture may
@@ -387,7 +392,7 @@ export class CharacterCore {
       const next = {
         schema:workspaceBindingVersion, state:'bound', character_id:cache.root.character_id,
         native_workspace_id:nativeWorkspaceId, workspace_id:workspaceId,
-        revision:current.revision+1, bound_at:boundAt,
+        revision:current.revision+1, bound_at:boundAt, session_grants:[],
       };
       await this.#store.writeSidecar('workspace-binding.json', next, lock);
       return structuredClone(next);
@@ -407,7 +412,45 @@ export class CharacterCore {
       const next = {
         schema:workspaceBindingVersion, state:'unbound', character_id:cache.root.character_id,
         native_workspace_id:null, workspace_id:null, revision:current.revision+1, unbound_at:unboundAt,
+        session_grants:[],
       };
+      await this.#store.writeSidecar('workspace-binding.json', next, lock);
+      return structuredClone(next);
+    });
+  }
+
+  async grantWorkspaceSession({ sessionId, expectedRevision, grantedAt = now() } = {}) {
+    requireThat(identifier(sessionId) && Number.isSafeInteger(expectedRevision) &&
+      expectedRevision >= 1 && timestamp(grantedAt), 'invalid character workspace session grant');
+    return this.#store.withStore(async (cache, lock) => {
+      const saved = await this.#store.readSidecar('workspace-binding.json');
+      const current = saved === undefined
+        ? emptyWorkspaceBinding(cache.root.character_id)
+        : validateWorkspaceBinding(saved, cache.root.character_id);
+      requireThat(current.state === 'bound' && current.revision === expectedRevision,
+        'character workspace binding changed before session grant');
+      if (current.session_grants.some(grant => grant.session_id === sessionId)) return current;
+      requireThat(current.session_grants.length < 256, 'character workspace session grant limit reached');
+      const next = {...current,session_grants:[...current.session_grants,
+        {session_id:sessionId,binding_revision:current.revision,granted_at:grantedAt}]};
+      await this.#store.writeSidecar('workspace-binding.json', next, lock);
+      return structuredClone(next);
+    });
+  }
+
+  async revokeWorkspaceSession({ sessionId, expectedRevision } = {}) {
+    requireThat(identifier(sessionId) && Number.isSafeInteger(expectedRevision) &&
+      expectedRevision >= 1, 'invalid character workspace session revocation');
+    return this.#store.withStore(async (cache, lock) => {
+      const saved = await this.#store.readSidecar('workspace-binding.json');
+      const current = saved === undefined
+        ? emptyWorkspaceBinding(cache.root.character_id)
+        : validateWorkspaceBinding(saved, cache.root.character_id);
+      requireThat(current.state === 'bound' && current.revision === expectedRevision,
+        'character workspace binding changed before session revocation');
+      const session_grants = current.session_grants.filter(grant => grant.session_id !== sessionId);
+      if (session_grants.length === current.session_grants.length) return current;
+      const next = {...current,session_grants};
       await this.#store.writeSidecar('workspace-binding.json', next, lock);
       return structuredClone(next);
     });

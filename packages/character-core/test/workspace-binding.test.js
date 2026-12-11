@@ -26,8 +26,14 @@ test('native Workspace binding is durable, revisioned and independent of Charact
     assert.equal(bound.native_workspace_id,firstWorkspace);
     assert.equal(bound.workspace_id,partition);
     assert.equal(bound.revision,1);
+    assert.deepEqual(bound.session_grants,[]);
     assert.equal((await core.identity()).character_id,identity.character_id,
       'binding must not change Character ID or the identity root');
+    const granted = await core.grantWorkspaceSession({sessionId:'sess-authorized-1',expectedRevision:1,
+      grantedAt:'2026-12-11T10:00:30.000Z'});
+    assert.equal(granted.revision,1,'session grants do not change the workspace binding epoch');
+    assert.deepEqual(granted.session_grants,[{session_id:'sess-authorized-1',binding_revision:1,
+      granted_at:'2026-12-11T10:00:30.000Z'}]);
     await assert.rejects(core.bindWorkspace({nativeWorkspaceId:secondWorkspace,workspaceId:partition,
       expectedRevision:1,boundAt:'2026-12-11T10:01:00.000Z'}),/unbind character workspace/);
     await assert.rejects(core.bindWorkspace({nativeWorkspaceId:firstWorkspace,workspaceId:partition,
@@ -36,7 +42,11 @@ test('native Workspace binding is durable, revisioned and independent of Charact
     await core.close();
     core = undefined;
     core = await CharacterCore.open(path,{requireExisting:true});
-    assert.deepEqual(await core.readWorkspaceBinding(),bound);
+    const reopenedBinding=await core.readWorkspaceBinding();
+    assert.equal(reopenedBinding.state,'bound');
+    assert.deepEqual(reopenedBinding.session_grants,granted.session_grants);
+    const revoked=await core.revokeWorkspaceSession({sessionId:'sess-authorized-1',expectedRevision:1});
+    assert.deepEqual(revoked.session_grants,[]);
   } finally {
     await core?.close();
     await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:50});
@@ -52,6 +62,7 @@ test('unbind advances the epoch and a later bind cannot reuse an earlier revisio
   assert.equal(unbound.state,'unbound');
   assert.equal(unbound.revision,2);
   assert.equal(unbound.native_workspace_id,null);
+  assert.deepEqual(unbound.session_grants,[]);
   const rebound = await core.bindWorkspace({nativeWorkspaceId:secondWorkspace,workspaceId:'ws-fedcba9876543210',
     expectedRevision:unbound.revision,boundAt:'2026-12-11T10:03:00.000Z'});
   assert.equal(rebound.revision,3);
