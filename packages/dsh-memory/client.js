@@ -1856,28 +1856,27 @@ window.__ModuleLoader__.load({
           h('p',null,t(unavailable?'wbUnavailableHint':'wbReadHint')),
           area!=='now'?h('button',{type:'button',className:'dm-wb-source-link',onClick:()=>changeArea('now')},t('wbBackSpace')):null);
       } else if (area === 'now') {
-        if (view.conversationState !== 'active') {
-          const initial = view.conversationState === 'needs-activation', paused = view.conversationState === 'paused';
-          content = h('section',{className:'dm-wb-state'},
-            h('h2',null,t(initial?'wbNotActive':paused?'wbPaused':'wbStateUnknown')),
-            h('p',null,t(initial?'wbActivateHint':paused?'wbPausedHint':'wbStateUnknownHint')),
-            paused?h('button',{type:'button',className:'dm-refresh',onClick:openMemorySettings},t('wbOpenMemorySettings')):null,
-            view.activationAvailable?h('button',{type:'button',className:'dm-primary',disabled:birthBusy,onClick:activate},t('wbActivate')):null,
-            activationError&&view.activationAvailable?h('p',{role:'alert'},t('wbActivateError')):null);
-        } else {
-          // No owner-scoped conversation handle is supplied by this endpoint.
-          // Never enumerate sessions, probe their contents or guess a chat URL.
-          const recent = story?.sources.some(source=>source.id) && story.paragraphs.length ? story : null;
-          content = h('section',{className:'dm-wb-home','aria-label':t('wbNow')},
-            h('div',{className:'dm-wb-home-monogram','aria-hidden':true},Array.from(person.name)[0]),
-            person.focus ? h('div',null,h('p',{className:'dm-wb-caption'},t('wbInMind')),h('p',{className:'dm-wb-lead'},person.focus)) :
-              person.firstWords ? h('figure',null,h('figcaption',{className:'dm-wb-caption'},t('wbFirstWords')),
-                h('blockquote',{className:'dm-wb-lead'},person.firstWords)) :
-                h('p',{className:'dm-wb-lead'},t('wbNowEmpty')),
-            h('p',{className:'dm-wb-manual'},t('wbChatManual')),
-            recent?h('button',{type:'button',className:'dm-wb-recent',onClick:()=>openDiaryDay(recent.day)},
-              t('wbRecentDiary'),' · ',h('time',{dateTime:recent.day},dateLabel(recent.day,t))):null);
-        }
+        const active = view.conversationState === 'active';
+        const initial = view.conversationState === 'needs-activation';
+        const paused = view.conversationState === 'paused';
+        // No owner-scoped conversation handle is supplied by this endpoint.
+        // Never enumerate sessions, probe their contents or guess a chat URL.
+        const recent = active && story?.sources.some(source=>source.id) && story.paragraphs.length ? story : null;
+        const status = !active ? h('div',{className:'dm-wb-home-status'},
+          h('h2',null,t(initial?'wbNotActive':paused?'wbPaused':'wbStateUnknown')),
+          h('p',null,t(initial?'wbActivateHint':paused?'wbPausedHint':'wbStateUnknownHint')),
+          paused?h('button',{type:'button',className:'dm-wb-recent',onClick:openMemorySettings},t('wbOpenMemorySettings')):null,
+          view.activationAvailable?h('button',{type:'button',className:'dm-primary dm-wb-home-activate',disabled:birthBusy,onClick:activate},t('wbActivate')):null,
+          activationError&&view.activationAvailable?h('p',{role:'alert'},t('wbActivateError')):null) : null;
+        content = h('section',{className:'dm-wb-home','aria-label':t('wbNow')},
+          h('div',{className:'dm-wb-home-monogram','aria-hidden':true},Array.from(person.name)[0]),
+          status || (person.focus ? h('div',null,h('p',{className:'dm-wb-caption'},t('wbInMind')),h('p',{className:'dm-wb-lead'},person.focus)) :
+            person.firstWords ? h('figure',null,h('figcaption',{className:'dm-wb-caption'},t('wbFirstWords')),
+              h('blockquote',{className:'dm-wb-lead'},person.firstWords)) :
+              h('p',{className:'dm-wb-lead'},t('wbNowEmpty'))),
+          active?h('p',{className:'dm-wb-manual'},t('wbChatManual')):null,
+          recent?h('button',{type:'button',className:'dm-wb-recent',onClick:()=>openDiaryDay(recent.day)},
+            t('wbRecentDiary'),' · ',h('time',{dateTime:recent.day},dateLabel(recent.day,t))):null);
       } else if (area === 'profile') {
         content=h('section',{className:'dm-wb-state dm-wb-profile'},h('h2',null,t('wbProfile')),
           person?.bornAt?h('p',null,t('wbBornAt')+'：'+dateLabel(person.bornAt.slice(0,10),t,true)):null,
@@ -3001,6 +3000,12 @@ window.__ModuleLoader__.load({
       .dm-wb-home figure{margin:0}.dm-wb-home .dm-wb-caption{font-size:.85rem;color:var(--wb-muted);margin:0 0 .45rem}
       .dm-wb-home .dm-wb-lead{font-size:clamp(1.35rem,3vw,1.85rem);line-height:1.55;color:var(--wb-ink);white-space:pre-wrap;margin:0 auto;max-width:31ch}
       .dm-wb-home .dm-wb-manual{font-size:.88rem;line-height:1.7;color:var(--wb-muted);margin:1.4rem auto 0;max-width:36ch}
+      .dm-wb-home-status{max-width:32rem;margin:0 auto}
+      .dm-wb-home-status h2{margin:0;font:600 clamp(1.15rem,4vw,1.4rem)/1.4 system-ui,sans-serif;color:var(--wb-ink)}
+      .dm-wb-home-status p{max-width:36ch;margin:.6rem auto 0;color:var(--wb-muted);font-size:.9rem;line-height:1.65}
+      .dm-wb-home-status .dm-wb-home-activate{margin-top:1.15rem;min-height:2.75rem;max-width:100%;padding:.55rem 1rem;
+        border:1px solid var(--wb-link);border-radius:var(--wb-radius);cursor:pointer;font:inherit;font-weight:600;white-space:normal}
+      .dm-wb-home-status .dm-wb-home-activate:disabled{opacity:.6;cursor:default}
       .dm-wb-recent,.dm-wb-settings button{background:transparent;color:var(--wb-link);border:0;font:inherit;text-decoration:underline;
         text-underline-offset:.18em;cursor:pointer;min-height:2.75rem}
       .dm-wb-recent{margin-top:1.4rem;font-size:.9rem}.dm-wb-settings button{padding:0}

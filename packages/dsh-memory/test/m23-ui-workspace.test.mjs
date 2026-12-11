@@ -191,6 +191,27 @@ test('paused, not yet activated and unknown host states never claim the role is 
   assert.deepEqual(h.services,[]); // none of these states may probe other sessions
 });
 
+test('the inactive Now view keeps the role home without showing unverified updates or starting capture', async () => {
+  const h=harness(u=>{
+    const data=ws(u);
+    data.conversationState='needs-activation';
+    data.activationAvailable=true;
+    data.character.focus='unverified activity';
+    return ok(data);
+  });
+  await h.setup();
+  const panel=await h.settle();
+  const home=nodes(panel).find(n=>n.props.className==='dm-wb-home');
+  assert.ok(home,'inactive uses the same role home as active');
+  assert.ok(nodes(home).some(n=>n.props.className==='dm-wb-home-monogram'));
+  assert.match(text(home),/尚未启用角色交流/);
+  assert.doesNotMatch(text(home),/unverified activity|accepted 2026|private-id/);
+  assert.match(text(home),/手动选择项目不能隔离角色记忆/);
+  assert.ok(button(home,'启用角色交流'));
+  assert.equal(h.reqs.length,1);
+  assert.deepEqual(h.services,[]);
+});
+
 const reply=(body,status=200)=>({status,ok:status<400,text:async()=>JSON.stringify(body)});
 function settingsPane(h,root) {
   const child=nodes(root).find(n=>typeof n.type==='function'&&n.type.name==='AutomaticMemorySettings');

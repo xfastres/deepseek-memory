@@ -91,8 +91,20 @@ async function walkRole(page, launch, folder) {
   await role.fill(roleName);
   await clickKey(create);
   await heading(roleName).waitFor();
-  await heading(name('Character conversations are not enabled yet', '尚未启用角色交流')).waitFor();
-  await button(name('Enable character conversations', '启用角色交流')).click();
+  phase = 'inactive Now keeps the role home at 360px';
+  const inactive = panel.getByRole('region', { name:nowName });
+  await inactive.getByRole('heading', {name:name('Character conversations are not enabled yet', '尚未启用角色交流')}).waitFor();
+  await inactive.locator('.dm-wb-home-monogram').waitFor();
+  const enable = inactive.getByRole('button', {name:name('Enable character conversations', '启用角色交流')});
+  await page.setViewportSize({width:360,height:820});
+  await enable.scrollIntoViewIfNeeded();
+  assert.ok(await enable.evaluate(el=>{
+    const box=el.getBoundingClientRect(), root=el.closest('[data-workbench]');
+    return box.height>=44&&box.left>=-1&&box.right<=window.innerWidth+1&&root.scrollWidth<=root.clientWidth+1;
+  }),'the inactive call to action fits a narrow view and has a 44px target');
+  await take('01b-inactive-now-360px.png');
+  await page.setViewportSize({width:1180,height:840});
+  await enable.click();
 
   phase = 'active Now, keyboard focus and current Diary page';
   const primary = panel.getByRole('navigation', { name: spaceName });
