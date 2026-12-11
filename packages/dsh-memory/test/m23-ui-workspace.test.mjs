@@ -599,3 +599,42 @@ test('hiding the panel clears the pending name and a late response cannot restor
   page=await h.settle();assert.doesNotMatch(text(page),/Test character|new verified name/);
   release();page=await h.settle();assert.match(text(page),/new verified name/);
 });
+
+test('working-memory retraction explains its scope before writing in Chinese and English', async () => {
+  for (const c of [
+    {locale:'zh',manage:'管理',memory:'记忆管理',retract:'撤回',confirm:'确认撤回',
+      scope:/原聊天不会删除.*日记里独立记录的内容可能仍保留/u,success:/已撤回这条记忆/u},
+    {locale:'en',manage:'Manage',memory:'Manage memories',retract:'Retract',confirm:'Confirm retraction',
+      scope:/original chat stays.*independent diary entries may remain/iu,success:/This memory was retracted/iu},
+  ]) {
+    const writes=[];
+    let retracted=false;
+    const reply=body=>({status:200,ok:true,text:async()=>JSON.stringify({ok:true,...body})});
+    const h=harness((url, opts)=>{
+      if(url.pathname.endsWith('/workspace'))return ok(ws(url));
+      if(url.pathname.endsWith('/state'))return reply({writeToken:'scope-test-token',head:'fixture',
+        memories:[{id:'M-fixture',status:retracted?'retracted':'active',content:'Synthetic memory',
+          last_change_id:'change-fixture'}]});
+      if(opts.method==='POST'){
+        writes.push({path:url.pathname,body:JSON.parse(opts.body)});
+        retracted=true;
+      }
+      return reply({});
+    },{allowBirth:true,locale:c.locale});
+    await h.setup();let p=await h.settle();
+    button(p,c.manage).props.onClick();p=await h.settle();
+    button(p,c.memory).props.onClick();p=await h.settle();
+    h.mount(nodes(p).find(n=>typeof n.type==='function'&&n.props.area==='manage'));p=await h.settle();
+    assert.doesNotMatch(text(p),c.scope);
+    button(p,c.retract).props.onClick();p=await h.settle();
+    const confirm=button(p,c.confirm);
+    const disclosure=nodes(p).find(n=>n.props?.id&&n.props.id===confirm.props['aria-describedby']);
+    assert.ok(disclosure);
+    assert.match(text(disclosure),c.scope);
+    assert.equal(writes.length,0,'opening confirmation must not write');
+    confirm.props.onClick();p=await h.settle();
+    assert.deepEqual(writes,[{path:'/api/dsh-memory/retract',
+      body:{memoryId:'M-fixture',expectedBaseChangeId:'change-fixture'}}]);
+    assert.match(text(p),c.success);
+  }
+});

@@ -67,7 +67,8 @@ window.__ModuleLoader__.load({
       evidenceUnavailable: '无法定位原始证据：该会话可能已不可用。',
       evidenceOutside: '该事件不在可读取的会话历史中。',
       evidenceLocated: '已定位到产生这条记忆的用户消息（高亮显示）。',
-      retract: '撤回', confirmRetract: '确认撤回', retracted: '已撤回，历史版本仍保留。',
+      retract: '撤回', confirmRetract: '确认撤回', retracted: '已撤回这条记忆，历史版本仍保留。',
+      retractScope: '只撤回这条记忆。原聊天不会删除，日记里独立记录的内容可能仍保留。',
       retractFailed: '撤回未完成：{reason}', versionChanged: '账本已变化，请刷新后重试。',
       hostBusy: '账本正在写入，请稍后重试。', missingMemory: '这条记忆在账本中已不存在。',
       hostCandidates: 'Host 候选队列（{count}）',
@@ -170,7 +171,8 @@ window.__ModuleLoader__.load({
       evidenceUnavailable: 'Could not locate the evidence: that Session may be unavailable.',
       evidenceOutside: 'That event is not inside the readable Session history.',
       evidenceLocated: 'Located the user message that produced this memory (highlighted).',
-      retract: 'Retract', confirmRetract: 'Confirm retraction', retracted: 'Retracted; history is still kept.',
+      retract: 'Retract', confirmRetract: 'Confirm retraction', retracted: 'This memory was retracted. Its history is kept.',
+      retractScope: 'This only retracts this memory. The original chat stays, and independent diary entries may remain.',
       retractFailed: 'Retraction failed: {reason}', versionChanged: 'The ledger changed; refresh and retry.',
       hostBusy: 'The ledger is writing; retry in a moment.', missingMemory: 'This memory no longer exists in the ledger.',
       hostCandidates: 'Host candidate queue ({count})',
@@ -2466,11 +2468,14 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dm-link', onClick: () => openHistory(row) }, t('history')),
             row.active && retractId === row.id
               ? h(React.Fragment, null,
-                h('button', { type: 'button', className: 'dm-link dm-danger', disabled: ledgerPending, onClick: () => retractLedger(row) }, t('confirmRetract')),
+                h('button', { type: 'button', className: 'dm-link dm-danger', disabled: ledgerPending, 'aria-describedby': 'dm-retract-scope', onClick: () => retractLedger(row) }, t('confirmRetract')),
                 h('button', { type: 'button', className: 'dm-link', onClick: () => setRetractId(null) }, t('cancel')))
               : row.active
                 ? h('button', { type: 'button', className: 'dm-link', onClick: () => setRetractId(row.id) }, t('retract'))
                 : null),
+        row.active && retractId === row.id
+          ? h('p', { id: 'dm-retract-scope', className: 'dm-muted dm-retract-scope' }, t('retractScope'))
+          : null,
         history.id === row.id ? historyBlock(row) : null);
 
       /** Accept/reject run on the Host queue, so a review lands in the single writer. */
@@ -2941,6 +2946,7 @@ window.__ModuleLoader__.load({
       .dm-ledger-line{display:flex;gap:10px;align-items:baseline;min-width:0;flex:1 1 auto}
       .dm-ledger-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
       .dm-ledger-edit{flex:1 1 100%;margin-top:8px}
+      .dm-retract-scope{flex:1 1 100%;margin:2px 0 0}
       .dm-link.dm-danger{color:var(--dm-danger)}
       .dm-ledger-list li .dm-link{margin-left:auto}
       .dm-type{display:inline-block;margin-right:10px;padding:1px 8px;border-radius:999px;border:1px solid var(--dm-border-strong);font-size:11px;color:var(--dm-text-dim);white-space:nowrap}
