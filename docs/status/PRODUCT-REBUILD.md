@@ -1,6 +1,10 @@
 # AI Brain 产品施工状态
 - 目标：唯一持续成长的角色；普通用户能够创建、交流、回顾成长；会话只是窗口。
-- 基线：1bfc54c5bfe4262b2a59d2f1ef4e7807d1744b76（本文件所在提交是下一步；用 git rev-parse HEAD 获取当前 SHA，避免自引用）。
+- 最新验收入口：[当前版本及证据](#当前版本及证据2026-12-11)。下方条目为历史施工记录，其中当时的“待验证”不代表当前状态。
+
+### 早期施工记录（历史）
+
+- 当时基线：1bfc54c5bfe4262b2a59d2f1ef4e7807d1744b76。
 - 已合并 PR #23：a3cf127b3b548cc95bba27778b6bbaf72e6b5338；既有合成宿主证据及日记来源导航。
 - 近期召回第一步：79691643e6d95f6ce76ea0a5bce92ed9e63682c3；显式续聊提示最多两条近48小时可见经历，非完整语义连续性。
 - CI：main 推送触发 Ubuntu/Windows Node 24；本批次测试尚未取得结果。
@@ -107,4 +111,11 @@
 - 同一代码提交：[实装 Chromium](https://github.com/xfastres/deepseek-memory/actions/runs/48615781039) 复验创建、显式启用、键盘进日记、360px 无横向溢出、关于与暂停；五张截图使用合成角色，浏览器未提交聊天或模型请求。[实装安装与独立回环](https://github.com/xfastres/deepseek-memory/actions/runs/48615781059) 通过，回环的模型响应是预设夹具。[S0](https://github.com/xfastres/deepseek-memory/actions/runs/48615781033) Linux / Windows 均通过，不代表原生 Windows Desktop 或真实模型已验收。
 - 原生项目绑定仍未开放。实装探针确认 Cordis 每次访问原生注册表可生成不同的 JS 引用，不能把引用差异误判为项目变更，也不能降级为仅比较 UUID。任何会话接入仍需验证可靠的宿主注册表生命周期、发布实体、会话归属与临时模式。
 - [隔离开发分支实装探针 48638898442](https://github.com/xfastres/deepseek-memory/actions/runs/48638898442) 通过 13 项宿主检查：公开生命周期中稳定读取、发布 UUID、可信顶层会话、同目录但未附属仍拒绝、归档仍有属籍但拒绝、移走目录拒绝、删除后同路径的新项目不替代旧 UUID、生命周期撤销、缺少服务时安全降级。记录仅含断言名，不使用模型和真实数据；适配器只在临时探针中，无持久绑定、正式入口或跨服务原子租约。
-- [隔离开发分支复验 48661313482](https://github.com/xfastres/deepseek-memory/actions/runs/48661313482)：实装 DSH Web 共通过 15 项。新增两项验证路径解析期间会话被归档，或测试授权版本发生变化时，当前检查返回拒绝。未调用模型；实验代码未合入主分支，也不代表正式隔离或一键开聊已接入。
+- [隔离开发分支复验 48661313482](https://github.com/xfastres/deepseek-memory/actions/runs/48661313482)：实装 DSH Web 共通过 15 项。新增两项验证路径解析期间会话被归档，或测试授权版本发生变化时，当前检查返回拒绝。未调用模型。探针代码后来经 [PR #24](https://github.com/xfastres/deepseek-memory/pull/24) 合入 main；未接入生产绑定、正式隔离或一键开聊。
+
+
+## 当前版本及证据（2026-12-11）
+
+- 审计起点：`43bc18c9adec93c31dd6f9c127ce7c5b13f2a492`，与任务指定基线相同。该提交的 [Web 安装及合成对话回环](https://github.com/xfastres/deepseek-memory/actions/runs/48700583280)、[真实 Chromium 界面](https://github.com/xfastres/deepseek-memory/actions/runs/48700583395)、[Linux／Windows 自动回归](https://github.com/xfastres/deepseek-memory/actions/runs/48700583289) 均成功。Windows 自动回归不等于原生 Desktop 验收，合成对话不等于真实模型。
+- 切换「此刻／日记／关于她」时保留已确认的角色名称和主导航。历史内容和权限仍按目的地重新读取；切页取消旧请求，前后台切换或权限拒绝时不保留旧名。提交 [d4369ee](https://github.com/xfastres/deepseek-memory/commit/d4369ee53fc4e8873b034c234df2b29e2af7b629) 上刻意延迟请求验证页面无误用旧响应。本地 DSH 478/478。这里修复的是切页状态跳变；首进偶发不可读及服务器耗时未归因。
+- 当前不存在生产级专属项目绑定、一键开聊、临时会话隔离或已验收商业模型。已合入的宿主预检是测试用能力证明；仍需所有读写、发送及撤回路径一致使用可信持久边界。

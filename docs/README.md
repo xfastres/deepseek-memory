@@ -1,6 +1,6 @@
 # 文档目录
 
-按用途分四类。文件名保持原样，方便对照 git 历史。
+按用途分类。文件名保持原样，方便对照 git 历史。
 
 | 目录 | 读什么 |
 |---|---|
@@ -10,7 +10,7 @@
 | [status/](status/) | 实现到哪了、审计发现了什么 |
 | [ops/](ops/) | 怎么在本机验收、示例夹具 |
 
-先读 [仓库 README](../README.md)，再按问题选下面的入口。
+先读 [仓库 README](../README.md)。想知道**现在能运行什么**，看 [AI Brain 当前施工状态](status/PRODUCT-REBUILD.md)；想复跑实装，从 [普通 Web 安装与撤销](ops/dsh-memory-standard-profile-smoke.md) 或 [实装浏览器验收](ops/dsh-role-browser-acceptance.md) 进入。产品草案、研究原型与旧阶段记录不代表当前功能。
 
 ## product — AI Brain 产品方向与独立审查
 
@@ -20,7 +20,7 @@
 | [AI-BRAIN-PRODUCT-DIRECTION.md](product/AI-BRAIN-PRODUCT-DIRECTION.md) | 当前产品方向：角色连续性、自主生命周期、每日日记、架构边界、版本规划与验收矩阵 |
 | [AI-BRAIN-INDEPENDENT-REVIEW.md](product/AI-BRAIN-INDEPENDENT-REVIEW.md) | PR #11 独立审查记录：P0/P1 修正、研究证据边界、DSH 现状和 Owner 授权门 |
 
-以上产品目标已完成 PR #11 独立文档审查；这不等于生产实施批准，工程准入仍受目标环境验证和 Owner 授权约束。
+[PR #11](https://github.com/xfastres/deepseek-memory/pull/11) 已关闭但未合并；当前主分支保留上面列出的使命和审查文档。它们定义目标和边界，不证明生产能力已实现，也不能代替实装验收或 Owner 授权。
 
 ## investigation — 调查
 
