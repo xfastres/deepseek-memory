@@ -1643,7 +1643,7 @@ test('[Isolated host] a fresh session waits for an already completed same-worksp
 
 // These fixtures launch real Git subprocesses. This is a lifecycle assertion,
 // not a Windows runner performance gate. Keep one workbench read per state.
-test('[Isolated host] standard onboarding does not capture or inject before owner activation', {timeout:45000},async t=>{
+test('[Isolated host] role sessions require a durable project binding and an explicit owner-issued session grant', {timeout:45000},async t=>{
   const dir=await tempDir(t,'character-owner-activation-');
   const sink=await startLoopbackHttpSink(t);
   const host=createIsolatedDshHost({dataDir:dir,baseURL:sink.baseURL});
@@ -1651,18 +1651,46 @@ test('[Isolated host] standard onboarding does not capture or inject before owne
   const mem=host.makePluginCtx('dsh-memory',['webServer','tools','systemPrompt','llm','sessionQuery']);
   applyMemory(mem,{dataDir:dir});
   const ctx=host.makePluginCtx('dsh-character-host',characterInject);
+  const projectId='10000000-0000-4000-8000-000000000001';
+  const workspace={id:projectId,path:dir,title:'Owner project',updatedAt:'2026-12-09T00:00:00.000Z',
+    sessionIds:[],status:async()=>'ok'};
+  const registry={list:()=>[workspace],get:id=>id===projectId?workspace:null,
+    resolveByPath:async path=>path===dir?workspace:null,archivedSessionIds:[]};
+  const liveSessions=new Map();
+  let openedSessionId=null,createdSessionCount=0;
+  const sessionController={create:async({workspaceId})=>{
+    const id='role-session-'+(++createdSessionCount);
+    const header={id,workspaceId,cwd:dir,isSeeded:false};
+    const live={header,snapshotEvents:()=>[]};
+    liveSessions.set(id,live);workspace.sessionIds.push(id);
+    host.sessionStore.set(id,{header,inheritedEventCount:0,events:[]});
+    host.emitSync('session/created',{id,header,session:live});
+    return {sessionId:id};
+  }};
+  const uiWorkspace={openSession:async id=>{openedSessionId=id;}};
   const adapter=applyCharacterHost(ctx,{dataDir:dir,characterDir:join(dir,'character-core'),
-    workspaceEnabled:true,requireExplicitBirth:true,activationRequired:true,now:()=>new Date('2026-12-09T02:00:00.000Z')});
+    workspaceEnabled:true,requireExplicitBirth:true,activationRequired:true,
+    getWorkspaceRegistry:()=>registry,getLiveSession:id=>liveSessions.get(id)??null,
+    getSessionController:()=>sessionController,getUiWorkspace:()=>uiWorkspace,
+    now:()=>new Date('2026-12-09T02:00:00.000Z')});
   try{
     assert.equal((await adapter.readWorkbench()).setup.required,true);
     await adapter.createRole({name:'小满',preset:'warm'});
+    const unbound=await adapter.readWorkbench();
+    assert.equal(unbound.activationAvailable,false);
+    assert.equal(unbound.conversationState,'needs-workspace-binding');
+    await adapter.createRole({mode:'bind-workspace',nativeWorkspaceId:projectId,expectedRevision:0});
     const beforeActivation=await adapter.readWorkbench();
     assert.equal(beforeActivation.activationAvailable,true);
     assert.equal(beforeActivation.conversationState,'needs-activation');
-    async function next(id){
-      const header={id,origin:'web'};
-      host.sessionStore.set(id,{header,inheritedEventCount:0,events:[]});
-      host.emitSync('session/created',{id,header});
+    async function next(id,create=true){
+      if(create){
+        const header={id,workspaceId:projectId,cwd:dir,isSeeded:false};
+        const live={header,snapshotEvents:()=>[]};
+        liveSessions.set(id,live);workspace.sessionIds.push(id);
+        host.sessionStore.set(id,{header,inheritedEventCount:0,events:[]});
+        host.emitSync('session/created',{id,header,session:live});
+      }
       const agent={id,turn:1},signal=new AbortController().signal;
       const modelSelection={provider:host.providerId,model:'loopback-model'};
       await host.runAsyncWaterfall('agent/pre-step',{agent,turn:1,step:1,signal,modelSelection,messages:[
@@ -1675,11 +1703,14 @@ test('[Isolated host] standard onboarding does not capture or inject before owne
     const afterActivation=await adapter.readWorkbench();
     assert.equal(afterActivation.activationAvailable,false);
     assert.equal(afterActivation.conversationState,'active');
-    assert.match(await next('after-activation'),/Character: 小满/u);
+    assert.equal(await next('ungranted-after-activation'),'','native project membership alone must not authorize role context');
+    await adapter.createRole({mode:'open-role-session'});
+    assert.ok(openedSessionId);
+    assert.match(await next(openedSessionId,false),/Character: 小满/u);
     await writeSettings(dir,{enabled:false,inferencePolicy:'local-only'});
     const paused=await adapter.readWorkbench();
     assert.equal(paused.character.name,'小满');assert.equal(paused.conversationState,'paused');
-    assert.equal(await next('after-pause'),'');
+    assert.equal(await next(openedSessionId,false),'');
   }finally{await ctx.disposeLocal();await mem.disposeLocal();}
 });
 
@@ -1765,10 +1796,11 @@ test('[Isolated host] native workspace binding is explicit, persistent and keeps
   applyMemory(mem,{dataDir:dir});
   const ctx=host.makePluginCtx('dsh-character-host',characterInject);
   const projectId='10000000-0000-4000-8000-000000000001';
-  const workspace={id:projectId,path:dir,title:'Owner project',sessionIds:[],status:async()=>'ok'};
+  const workspace={id:projectId,path:dir,title:'Owner project',updatedAt:'2026-12-11T00:00:00.000Z',
+    sessionIds:[],status:async()=>'ok'};
   const registry={
     list:()=>[workspace],get:id=>id===projectId?workspace:null,
-    resolveByPath:async path=>path===dir?workspace:null,archivedSessionIds:new Set(),
+    resolveByPath:async path=>path===dir?workspace:null,archivedSessionIds:[],
   };
   const adapter=applyCharacterHost(ctx,{dataDir:dir,characterDir:join(dir,'character-core'),
     workspaceEnabled:true,requireExplicitBirth:true,activationRequired:true,
