@@ -103,10 +103,9 @@ export function apply(ctx, config = {}) {
   });
 
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => () => {
+    ctx.effect(() => () => adapter.close().finally(() => {
       nativeWorkspace.dispose();
-      return adapter.close();
-    }, 'dsh-character-host: adapter lifecycle');
+    }), 'dsh-character-host: adapter lifecycle');
   }
 
   return adapter;

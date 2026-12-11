@@ -1825,3 +1825,49 @@ test('[Isolated host] native workspace binding is explicit, persistent and keeps
     assert.equal((await adapter.readWorkbench()).workspaceBinding.state,'unbound');
   } finally {await ctx.disposeLocal();await mem.disposeLocal();}
 });
+
+test('[Isolated host] native Workspace DI outlives adapter shutdown and the bound partition is checkpointed', {timeout:45000}, async t => {
+  const dir=await tempDir(t,'character-workspace-shutdown-');
+  const host=createIsolatedDshHost({dataDir:dir,baseURL:'http://127.0.0.1:9/v1'});
+  await host.settingsPromise;
+  const mem=host.makePluginCtx('dsh-memory',['webServer','tools','systemPrompt','llm','sessionQuery']);
+  applyMemory(mem,{dataDir:dir});
+  const ctx=host.makePluginCtx('dsh-character-host',characterInject);
+  const projectId='10000000-0000-4000-8000-000000000099';
+  const workspace={id:projectId,path:dir,title:'Shutdown project',sessionIds:[],status:async()=>'ok'};
+  const registry={list:()=>[workspace],get:id=>id===projectId?workspace:null,
+    resolveByPath:async path=>path===dir?workspace:null,archivedSessionIds:[]};
+  let adapterClosed=false,workspaceFiberDisposed=false,checkpointWorkspaceId=null;
+  const originalInject=ctx.inject.bind(ctx);
+  ctx.inject=(names,callback)=>{
+    const inner=originalInject(names,callback);
+    return {dispose(){
+      assert.equal(adapterClosed,true,'adapter must finish before native Workspace DI is disposed');
+      workspaceFiberDisposed=true;
+      if(typeof inner==='function')inner();
+    }};
+  };
+  const adapter=applyCharacterHost(ctx,{
+    dataDir:dir,characterDir:join(dir,'character-core'),workspaceEnabled:true,
+    requireExplicitBirth:true,activationRequired:true,getWorkspaceRegistry:()=>registry,
+    now:()=>new Date('2026-12-11T22:00:00.000Z'),
+    onEvent:kind=>{if(kind==='character:closed')adapterClosed=true;},
+  });
+  try {
+    await adapter.createRole({name:'小满',preset:'warm'});
+    await adapter.createRole({mode:'bind-workspace',nativeWorkspaceId:projectId,expectedRevision:0});
+    const core=await adapter.open();
+    const checkpoint=core.checkpoint.bind(core);
+    core.checkpoint=async options=>{
+      checkpointWorkspaceId=options.workspaceId;
+      return checkpoint(options);
+    };
+    await ctx.disposeLocal();
+    assert.equal(adapterClosed,true);
+    assert.equal(workspaceFiberDisposed,true);
+    assert.equal(checkpointWorkspaceId,projectId,
+      'shutdown must checkpoint the persisted role partition rather than the default workspace');
+  } finally {
+    await mem.disposeLocal();
+  }
+});

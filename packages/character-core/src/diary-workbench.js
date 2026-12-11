@@ -159,12 +159,39 @@ function accountOf(row) {
 function asSentence(text) {
   return /[。！？.!?…]$/u.test(text) ? text : text + '。';
 }
-function episodeLine(row) {
-  const prefix=row.type==='correction_episode' || row.source_kind==='user_corrected' ? '我得把这件事记准确：' :
-    row.source_kind==='user_stated' ? '你提到的这件事，我记下了：' :
-    row.source_kind==='observed' ? '我记得这件事：' :
-    row.source_kind==='inferred' ? '这只是我当时的猜想：' : '这是我当时的印象：';
-  return prefix + asSentence(accountOf(row));
+function episodeLine(row,index) {
+  const text=asSentence(accountOf(row));
+  const later=index>0;
+  if(row.type==='correction_episode'||row.source_kind==='user_corrected') {
+    return later?'后来，我又把一处理解修正了：'+text:'今天，我重新确认了一件事：'+text;
+  }
+  if(row.source_kind==='user_stated') {
+    return later?'后来，我们又聊到了：'+text:'今天和你聊到的这件事，我还记得：'+text;
+  }
+  if(row.source_kind==='observed') {
+    return later?'后来，我把另一段经历也记了下来：'+text:'今天发生的一件事，我想留在日记里：'+text;
+  }
+  if(row.source_kind==='inferred') {
+    return later?'后来，我又想到一个尚未证实的可能：'+text:'我当时有个还没证实的猜想：'+text;
+  }
+  return later?'另外，这件事也留在了我的印象里：'+text:'今天，这件事也留在了我的印象里：'+text;
+}
+
+function feelingLine(earliest,latest) {
+  const first=reflection(earliest).text, last=reflection(latest).text;
+  if(earliest.occurred_at<latest.occurred_at&&first!==last) {
+    return '起初，我对这件事的感受是'+first+'；后来，这种感受变成了'+asSentence(last);
+  }
+  return '回想这件事，我当时的感受是'+asSentence(last);
+}
+
+function reflectionLine(row,value,kind) {
+  const text=asSentence(value);
+  if(kind==='feeling')return '那时，我的心情是'+text;
+  if(kind==='interest')return '我开始留意'+text;
+  if(kind==='opinion')return '关于'+(boundedText(row.payload.topic,80)||'这件事')+'，我当时的想法是：'+text;
+  if(kind==='relationship')return '我也把对我们关系的一点想法记了下来：'+text;
+  return text;
 }
 
 function visibleCompletedTasks(result, rows, workspaceId) {
@@ -219,7 +246,8 @@ function renderDay(marker, rows, episodes, completedTasks) {
   const remember = (row,title,kind) => {
     const ref=source(row,title,kind); used.set(ref.id,ref); return ref.title;
   };
-  const moments=episodes.filter(onDay).sort(storyOrder).slice(0,3);
+  const moments=episodes.filter(onDay).sort(storyOrder).slice(0,3)
+    .sort((a,b)=>a.occurred_at.localeCompare(b.occurred_at)||a.seq-b.seq);
   const reflections=rows.filter(onDay); // already newest first
   const appraisals=new Map(), narrated=new Set();
   for (const row of reflections) {
@@ -229,9 +257,9 @@ function renderDay(marker, rows, episodes, completedTasks) {
     else appraisals.set(id,{latest:row,earliest:row});
   }
   let reflectionCount=0;
-  for (const moment of moments) {
+  for (const [index,moment] of moments.entries()) {
     remember(moment,titleOf(moment));
-    let line=episodeLine(moment);
+    let line=episodeLine(moment,index);
     // Only explicit links justify placing a feeling next to this episode. A
     // changed label at a strictly later instant can show an arc; do not invent
     // a transition between appraisals recorded at the same time.
@@ -240,9 +268,9 @@ function renderDay(marker, rows, episodes, completedTasks) {
       const {earliest,latest}=pair, first=reflection(earliest).text, last=reflection(latest).text;
       if (reflectionCount<2 && earliest.occurred_at<latest.occurred_at && first!==last) {
         remember(earliest,first,'feeling');
-        line+=' 一开始我记下的感受是'+first+'，后来是'+asSentence(last);
+        line+=' '+feelingLine(earliest,latest);
         reflectionCount++;
-      } else line+=' 想起这件事，我还记得当时的感受：'+asSentence(last);
+      } else line+=' '+feelingLine(earliest,latest);
       remember(latest,last,'feeling');
       narrated.add(moment.event_id);
       reflectionCount++;
@@ -255,15 +283,14 @@ function renderDay(marker, rows, episodes, completedTasks) {
     const r=reflection(row);
     if (!r?.text) continue;
     const value=remember(row,r.text,r.kind);
-    paragraphs.push(({feeling:'回看那天，我记得自己感到', interest:'那天让我留意的是：',
-      opinion:'当时我是这么想的：', relationship:'关于我们，我当时记下的是：'})[r.kind] + asSentence(value));
+    paragraphs.push(reflectionLine(row,value,r.kind));
     reflectionCount++;
   }
   for (const {plan,receipt,origin} of completedTasks) {
     if (!onDay(receipt) || used.size>=9) continue;
     const topic=remember(receipt,plan.payload.topic,'receipt');
     remember(origin,titleOf(origin)); remember(plan,plan.payload.topic,'plan');
-    paragraphs.push('本地阅读任务留下了完成回执；我读的是「'+topic+'」这份资料。');
+    paragraphs.push('我完成了「'+topic+'」这份本地阅读任务。');
   }
   if (!paragraphs.length) return null;
   const sources=[...used.values()];

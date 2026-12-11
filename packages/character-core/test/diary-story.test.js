@@ -86,3 +86,22 @@ test('host-generated title and summary prefixes do not extend the displayed chat
   assert.match(diary.paragraphs[0],/一起给小灯换位置/);
   assert.doesNotMatch(JSON.stringify(diary),/不在标题里的聊天内容/);
 });
+
+test('daily diary reads as a chronological first-person account instead of repeated event labels', async t => {
+  const {core}=await repository(t);
+  const morning=await add(core,'蓝色风铃',{key:'chime',time:at(1),text:'我们一起选了蓝色风铃。'},
+    {summary:'我们一起选了蓝色风铃。',significance_tier:4,significance_basis:'user_marked'},
+    {source_kind:'user_stated'});
+  const evening=await add(core,'整理书架',{key:'shelf',time:at(8),text:'晚上把新书按主题放回书架。'},
+    {summary:'晚上把新书按主题放回书架。',significance_tier:3},
+    {source_kind:'observed'});
+  await mark(core);
+  const diary=await page(core);
+  const narrative=diary.paragraphs.join('\n');
+  assert.ok(narrative.indexOf('蓝色风铃')<narrative.indexOf('书架'),
+    'selected moments are narrated in event time order, not importance order');
+  assert.match(diary.paragraphs[0],/今天和你聊到的这件事/);
+  assert.match(diary.paragraphs[1],/后来/);
+  assert.doesNotMatch(narrative,/你提到的这件事|我记得这件事|这是我当时的印象/);
+  assert.ok([morning,evening].every(id=>diary.sources.some(source=>source.id===id)));
+});

@@ -1389,6 +1389,7 @@ export function createCharacterHostAdapter({
     closed = true;
     disposed = true;
     evaluationAbort.abort(new Error('character host closing'));
+    const bindingAtClose=workspaceBindingSnapshot;
     normalSessionGrants.clear();
     workspaceBindingSnapshot = null;
     for (const off of disposers.splice(0).reverse()) {
@@ -1404,7 +1405,11 @@ export function createCharacterHostAdapter({
     await evaluationTail;
     if (core) {
       try {
-        await core.checkpoint({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() });
+        const persistedBinding=await core.readWorkspaceBinding();
+        const checkpointWorkspaceId=persistedBinding.state==='bound'
+          ? persistedBinding.workspace_id
+          : bindingAtClose?.state==='bound' ? bindingAtClose.workspace_id : normalizeWorkspaceId(defaultWorkspaceId);
+        await core.checkpoint({workspaceId:checkpointWorkspaceId,routeView:'local',now:now().toISOString()});
       } catch {
         // Best-effort checkpoint on shutdown; never suppresses store close.
       }

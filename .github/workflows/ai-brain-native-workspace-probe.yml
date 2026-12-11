@@ -9,6 +9,10 @@ on:
       - 'scripts/lib/ai-brain-role-project-membership*'
       - 'scripts/lib/linux-host-launch.mjs'
       - 'packages/dsh-memory/host/role-workspace-preflight.js'
+      - 'packages/dsh-memory/host/role-project-membership.js'
+      - 'packages/dsh-memory/host/character-host-adapter.js'
+      - 'packages/dsh-memory/character-host.js'
+      - 'packages/dsh-memory/test/character-host-adapter.test.mjs'
 permissions:
   contents: read
 concurrency:
