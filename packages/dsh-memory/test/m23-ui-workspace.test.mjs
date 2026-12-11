@@ -555,3 +555,46 @@ test('returning to a pending area cannot resurrect the previous projection with 
   finishNow();t=await h.settle();assert.equal(button(t,'此刻').props['aria-current'],'page');
   assert.doesNotMatch(text(t),/old sensitive-looking synthetic interest/);
 });
+
+test('a delayed tab keeps the current character name and tabs but never carries previous private content',async()=>{
+  let requests=0, releaseDiary, diarySignal, releaseAbout;
+  const h=harness((u,opts)=>{
+    const count=++requests;
+    const response=ws(u);
+    if(count===1){response.character.focus='old private focus';return ok(response);}
+    if(count===2){diarySignal=opts.signal;return new Promise(resolve=>{releaseDiary=()=>resolve(ok({...response,character:{name:'obsolete'}}));});}
+    return new Promise(resolve=>{releaseAbout=()=>resolve({status:403,ok:false,text:async()=>''});});
+  });
+  await h.setup();let page=await h.settle();
+  assert.match(text(page),/old private focus/);
+  button(page,'日记').props.onClick();page=await h.settle();
+  assert.match(text(page),/Test character/);
+  assert.doesNotMatch(text(page),/old private focus|A verified introduction|角色资料尚未连接/);
+  assert.equal(button(page,'日记').props['aria-current'],'page');
+  button(page,'关于她').props.onClick();page=await h.settle();
+  assert.equal(diarySignal.aborted,true);
+  assert.match(text(page),/Test character/);
+  releaseDiary();page=await h.settle();assert.doesNotMatch(text(page),/obsolete|Earlier conversation/);
+  releaseAbout();page=await h.settle();
+  assert.match(text(page),/角色资料尚未连接/);
+  assert.doesNotMatch(text(page),/Test character|A verified introduction|old private focus/);
+});
+
+test('hiding the panel clears the pending name and a late response cannot restore it',async()=>{
+  let release, count=0;
+  const h=harness((u)=>{
+    const response=ws(u);
+    if(++count===1)return ok(response);
+    return new Promise(resolve=>{release=()=>resolve(ok({...response,character:{name:'new verified name'}}));});
+  });
+  await h.setup();let page=await h.settle();
+  button(page,'日记').props.onClick();page=await h.settle();
+  assert.match(text(page),/Test character/);
+  const first=release;
+  document.visibilityState='hidden';h.listeners.get('visibilitychange')();
+  page=await h.settle();assert.doesNotMatch(text(page),/Test character/);
+  first();page=await h.settle();assert.doesNotMatch(text(page),/new verified name/);
+  document.visibilityState='visible';h.listeners.get('visibilitychange')();
+  page=await h.settle();assert.doesNotMatch(text(page),/Test character|new verified name/);
+  release();page=await h.settle();assert.match(text(page),/new verified name/);
+});

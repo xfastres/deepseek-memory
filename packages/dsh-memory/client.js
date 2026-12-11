@@ -1022,14 +1022,15 @@ window.__ModuleLoader__.load({
         if (!data || data.ok !== true) throw hostError('unexpected');
         return data;
       }
-      async function get(path, privateRead = false) {
+      async function get(path, privateRead = false, cancel) {
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         const timer = controller === null ? null : setTimeout(() => controller.abort(), 5000);
+        const signal = controller && cancel ? AbortSignal.any([controller.signal, cancel]) : controller?.signal ?? cancel;
         try {
           const response = await fetchImpl(`${root}${path}`, {
             ...(privateRead ? {cache:'no-store', mode:'same-origin', redirect:'error', credentials:'same-origin'} : {}),
             headers: { accept: 'application/json' },
-            signal: controller === null ? undefined : controller.signal,
+            signal,
           });
           const data = await readResponse(response);
           return privateRead ? data : rememberWriteToken(data);
@@ -1053,11 +1054,11 @@ window.__ModuleLoader__.load({
         return readResponse(response);
       }
       return {
-        async workspace({before, day, limit}) {
+        async workspace({before, day, limit, signal}) {
           const params = new URLSearchParams({limit:String(limit)});
           if (before) params.set('before', before);
           if (day) params.set('day', day);
-          return (await get('/character/workspace?' + params, true)).workspace;
+          return (await get('/character/workspace?' + params, true, signal)).workspace;
         },
         async createRole(body) {
           await get('/state');
@@ -1677,6 +1678,7 @@ window.__ModuleLoader__.load({
       const [route, setRoute] = useState({ before: null, day: null, trail: [] });
       const [version, setVersion] = useState(0);
       const [result, setResult] = useState(null);
+      const [navigationShell, setNavigationShell] = useState(null);
       const [pick, setPick] = useState('');
       const [selectedSource, setSelectedSource] = useState(null);
       const [birthStep,setBirthStep]=useState(0);
@@ -1699,21 +1701,27 @@ window.__ModuleLoader__.load({
         if (toolsArea) return;
         let active = true;
         if (typeof fetch !== 'function') { setResult({ key: requestKey, error: 'network' }); return; }
-        createHostClient(fetch).workspace({ before, day, limit:area==='now'?1:12 }).then(raw => {
+        const abort = typeof AbortController === 'function' ? new AbortController() : null;
+        createHostClient(fetch).workspace({ before, day, limit:area==='now'?1:12, signal:abort?.signal }).then(raw => {
           if (!active || document.visibilityState === 'hidden') return;
           if (raw?.setup?.required === true) {setResult({key:requestKey,setup:true});return;}
           const projected = workspaceView(raw);
           if (day && projected.diary && projected.diary.day !== day) throw hostError('unexpected');
           setResult({ key:requestKey, view:projected });
-        }).catch(error => { if (active) setResult({ key:requestKey, error:error?.reason || 'network' }); });
-        return () => { active = false; };
+        }).catch(error => {
+          if (active && document.visibilityState !== 'hidden') setResult({ key:requestKey, error:error?.reason || 'network' });
+        });
+        return () => { active = false; abort?.abort(); };
       }, [requestKey]);
       // Don't persist or resurrect a previously viewed story. On return from
       // another app/tab or from the correction tools, read the current projection.
       useEffect(() => {
         if (toolsArea) return;
         const focus = () => { if (document.visibilityState !== 'hidden') reload(); };
-        const visibility = () => { if (document.visibilityState === 'hidden') setResult(null); else reload(); };
+        const visibility = () => {
+          if (document.visibilityState === 'hidden') { setNavigationShell(null); setResult(null); }
+          else reload();
+        };
         window.addEventListener?.('focus', focus);
         document.addEventListener?.('visibilitychange', visibility);
         return () => { window.removeEventListener?.('focus', focus); document.removeEventListener?.('visibilitychange', visibility); };
@@ -1749,11 +1757,21 @@ window.__ModuleLoader__.load({
       const calendar = view || (result?.pendingKey === requestKey ? result.calendar : null);
       const person = view?.character || calendar?.identity;
       const loading = !toolsArea && !current;
+      const shellName = loading && navigationShell?.version === version ? navigationShell.name : null;
+      // On a same-panel navigation keep only its last verified name. Every
+      // body, date detail and permission is still read fresh for that route.
+      // Focus/refresh and tool transitions increment without carrying a shell.
+      const navigate = () => {
+        const name = person?.name || shellName;
+        setNavigationShell(name ? { version:version + 1, name } : null);
+        reload();
+      };
       const unavailable = ['character-workspace-unavailable','not-mounted','forbidden','unauthorized'].includes(current?.error);
       const changeArea = next => {
         if(next!==area&&!birthBusy){setLegacySetup(false);setBirthError(false);}
-        if (next !== area || selectedSource !== null) reload();
-        if (next !== area && (toolsArea || managementAreas.includes(next))) setResult(null);
+        if (next !== area && (toolsArea || managementAreas.includes(next))) {
+          setNavigationShell(null); setResult(null); reload();
+        } else if (next !== area || selectedSource !== null) navigate();
         setSelectedSource(null);
         setArea(next);
       };
@@ -1765,12 +1783,12 @@ window.__ModuleLoader__.load({
         if (calendar) setResult({ pendingKey:JSON.stringify([route.before, day, version + 1, 'diary']),
           calendar:{days:calendar.days, nextBefore:calendar.nextBefore,
             identity:person?.name ? {name:person.name} : null} });
-        setRoute(old=>({...old,day}));reload();
+        setRoute(old=>({...old,day}));navigate();
       };
       const latest = () => {
         setPick('');
         setResult(null);
-        setRoute({ before:null, day:null, trail:[] });reload();
+        setRoute({ before:null, day:null, trail:[] });navigate();
       };
       const openDiaryDay = day => {
         if (!civilDay(day)) return;
@@ -1778,8 +1796,8 @@ window.__ModuleLoader__.load({
       };
       const page = older => {
         setPick('');
-        if (older && view?.nextBefore) {setRoute(old=>({ before:view.nextBefore,day:null,trail:[...old.trail,old.before] }));reload();}
-        if (!older && route.trail.length) {setRoute(old=>({ before:old.trail.at(-1),day:null,trail:old.trail.slice(0,-1) }));reload();}
+        if (older && view?.nextBefore) {setRoute(old=>({ before:view.nextBefore,day:null,trail:[...old.trail,old.before] }));navigate();}
+        if (!older && route.trail.length) {setRoute(old=>({ before:old.trail.at(-1),day:null,trail:old.trail.slice(0,-1) }));navigate();}
       };
       const tab = (key, label=sections[key], selected=area===key) => h('button', { key, type:'button', className:'dm-wb-tab',
         'aria-current':selected?'page':undefined, onClick:()=>changeArea(key) }, t(label));
@@ -1790,7 +1808,7 @@ window.__ModuleLoader__.load({
         // changes as the user opens its source. Never hold on to its content.
         if (day) setRoute(old=>old.day===day?old:{...old,day});
         setSelectedSource(id);
-        setArea('shared');reload();
+        setArea('shared');navigate();
       };
       const sourceButton = (id, title, day) => h('button', {type:'button', className:'dm-wb-source-link',
         onClick:() => openSource(id,day)}, title);
@@ -1912,15 +1930,15 @@ window.__ModuleLoader__.load({
       }
       return h('section',{className:'dm-page','data-workbench':'character','aria-busy':loading},
         h('header',{className:'dm-wb-header'},
-          h('div',{className:'dm-wb-person'},h('h1',null,person?.name||t('wbSpace')),person?.intro?h('p',null,person.intro):null),
+          h('div',{className:'dm-wb-person'},h('h1',null,person?.name||shellName||t('wbSpace')),person?.intro?h('p',null,person.intro):null),
           h('div',{className:'dm-wb-utilities'},
             !toolsArea?h('button',{type:'button',className:'dm-wb-refresh',disabled:loading,onClick:reload},t('refresh')):null,
             toolsArea?h('button',{type:'button',className:'dm-wb-refresh',onClick:()=>changeArea('now')},t('wbBackSpace')):null,
             area!=='settings'?h('button',{type:'button',className:'dm-wb-refresh',onClick:()=>changeArea('settings')},t('wbSettings')):null)),
-        !toolsArea&&!setup&&(view||calendar||(loading&&result?.view))?h('nav',{className:'dm-wb-tabs','aria-label':t('wbSpace')},
+        !toolsArea&&!setup&&(view||calendar||shellName)?h('nav',{className:'dm-wb-tabs','aria-label':t('wbSpace')},
           tab('now'),tab('diary'),tab('profile','wbAbout',aboutArea)):null,
         h('div',{className:'dm-wb-pane',key:area},
-          aboutArea&&view&&!setup?h('nav',{className:'dm-wb-tabs dm-wb-subtabs','aria-label':t('wbAbout')},...aboutAreas.map(key=>tab(key))):null,
+          aboutArea&&(view||shellName)&&!setup?h('nav',{className:'dm-wb-tabs dm-wb-subtabs','aria-label':t('wbAbout')},...aboutAreas.map(key=>tab(key))):null,
           area==='profile'&&view?.legacySetupAvailable&&!setup?h('div',{className:'dm-wb-state'},h('p',null,t('wbLegacyHint')),h('button',{type:'button',className:'dm-primary',onClick:()=>{setBirth(old=>({...old,name:person?.name||''}));setBirthStep(1);setLegacySetup(true);}},t('wbLegacySetup'))):null,
           content));
     }
