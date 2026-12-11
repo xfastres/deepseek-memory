@@ -528,14 +528,14 @@ export function createMemoryApp(options = {}) {
       try {
         const state = await service.state();
         const memories = Array.isArray(state.memories) ? state.memories : [];
-        const loadedSettings = loadSettings(dataDir);
+        const effectiveSettings = settings();
         writeJson(res, 200, {
           ok: true,
           candidates: evaluateCandidatePolicies(
             classifyCandidates(await runtime.listCandidates(), memories),
             {
-              autoAccept: loadedSettings.settings.enabled === true && loadedSettings.settings.autoAccept === true,
-              autoAcceptTypes: loadedSettings.settings.autoAcceptTypes,
+              autoAccept: effectiveSettings.enabled === true && effectiveSettings.autoAccept === true,
+              autoAcceptTypes: effectiveSettings.autoAcceptTypes,
             },
           ).map((row) => ({ ...row, open: isOpenCandidateStatus(row.status) })),
           summary: await runtime.summary(),

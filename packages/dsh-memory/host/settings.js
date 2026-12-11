@@ -4,8 +4,8 @@
 // never appear in history. Defaults are the safe ones - extraction may queue
 // candidates, but nothing is written automatically until the user says so.
 //
-// A broken file is not an error: it means the documented defaults plus a named
-// diagnostic reason, because a bad setting must never stop a conversation.
+// Bad settings never stop ordinary conversation. Runtime capture remains
+// off until it can read a valid switch, instead of restoring bootstrap defaults.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -96,18 +96,29 @@ export function loadSettings(dataDir) {
   return loaded;
 }
 
-/** Read the effective settings for a running host, retaining a verified policy through read failures. */
+/** Read effective host settings; a failed read is not permission to resume. */
 export function createEffectiveSettingsReader(dataDir) {
   let lastKnownPolicy = null;
+  let requireExplicitEnabled = false;
   return () => {
     const { settings, loaded, fallback, raw } = readSettingsFile(dataDir);
-    if (loaded && raw && typeof raw === 'object' && !Array.isArray(raw) && !fallback.includes('inferencePolicy')) {
-      // Older settings files default to active-model on fresh startup. Only
-      // an explicit policy can replace a restrictive policy already in force.
-      if (Object.hasOwn(raw, 'inferencePolicy') || lastKnownPolicy === null) lastKnownPolicy = settings.inferencePolicy;
-      return { ...settings, inferencePolicy: lastKnownPolicy };
+    const record = loaded && raw && typeof raw === 'object' && !Array.isArray(raw);
+    const missing = fallback.includes('missing-file');
+    const absentFlag = record && !Object.hasOwn(raw, 'enabled');
+    const explicitFlag = record && typeof raw.enabled === 'boolean';
+    // Preserve defaults for genuinely new profiles and legacy records the
+    // running host has not previously seen with an explicit or damaged switch.
+    const bootstrap = !requireExplicitEnabled && (missing || absentFlag);
+    if (!bootstrap) requireExplicitEnabled = true;
+    const policyTrusted = record && !fallback.includes('inferencePolicy');
+    if (policyTrusted && (Object.hasOwn(raw, 'inferencePolicy') || lastKnownPolicy === null)) {
+      lastKnownPolicy = settings.inferencePolicy;
     }
-    const inferencePolicy = lastKnownPolicy ?? (fallback.includes('missing-file') ? 'active-model' : 'local-only');
+    const inferencePolicy = lastKnownPolicy ?? (missing ? 'active-model' : 'local-only');
+    if (!explicitFlag && !bootstrap) {
+      const { roleReflection: ignored, ...rest } = settings;
+      return { ...rest, enabled: false, autoAccept: false, inferencePolicy };
+    }
     return { ...settings, inferencePolicy };
   };
 }

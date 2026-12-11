@@ -119,3 +119,4 @@
 - 审计起点：`43bc18c9adec93c31dd6f9c127ce7c5b13f2a492`，与任务指定基线相同。该提交的 [Web 安装及合成对话回环](https://github.com/xfastres/deepseek-memory/actions/runs/48700583280)、[真实 Chromium 界面](https://github.com/xfastres/deepseek-memory/actions/runs/48700583395)、[Linux／Windows 自动回归](https://github.com/xfastres/deepseek-memory/actions/runs/48700583289) 均成功。Windows 自动回归不等于原生 Desktop 验收，合成对话不等于真实模型。
 - 切换「此刻／日记／关于她」时保留已确认的角色名称和主导航。历史内容和权限仍按目的地重新读取；切页取消旧请求，前后台切换或权限拒绝时不保留旧名。提交 [d4369ee](https://github.com/xfastres/deepseek-memory/commit/d4369ee53fc4e8873b034c234df2b29e2af7b629) 上刻意延迟请求验证页面无误用旧响应。本地 DSH 478/478。这里修复的是切页状态跳变；首进偶发不可读及服务器耗时未归因。
 - 当前不存在生产级专属项目绑定、一键开聊、临时会话隔离或已验收商业模型。已合入的宿主预检是测试用能力证明；仍需所有读写、发送及撤回路径一致使用可信持久边界。
+- 设置读取退化：运行中的 Host 已读到显式开关后，文件丢失或损坏不恢复新 Profile 的默认开启；遇到损坏的开关也不自动接纳候选或允许角色反思。普通聊天不被关闭，恢复需读到有效的显式开关。全新无文件 Profile 行为不变；不声称可从重启后物理缺失的文件恢复旧选择，也不声称撤回已发给模型的内容。
