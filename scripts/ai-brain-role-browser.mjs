@@ -57,10 +57,14 @@ const aboutName = name('About', '关于她');
 const memoryName = name('Automatic memory', '自动记忆设置');
 const clickKey = async button => { await button.focus(); await button.press('Enter'); };
 
-async function walkRole(page, launch, folder) {
-  phase = 'authenticated Web startup';
+async function openAuthenticatedWeb(page, launch) {
   await page.goto(launch.href, { waitUntil: 'domcontentloaded', timeout: 20_000 });
   await page.waitForURL(url => url.origin === launch.origin && url.pathname === '/' && url.search === '');
+}
+
+async function walkRole(page, launch, folder) {
+  phase = 'authenticated Web startup';
+  await openAuthenticatedWeb(page, launch);
   const take = async file => {
     const url = new URL(page.url());
     assert.equal(url.origin, launch.origin);
@@ -160,6 +164,40 @@ async function walkRole(page, launch, folder) {
   await story.getByRole('heading', { name: name('No diary entries yet', '还没有可阅读的日记') }).waitFor();
 }
 
+async function verifyColdRole(page, launch) {
+  phase = 'authenticate after restarting installed host';
+  await openAuthenticatedWeb(page, launch);
+  const panel = page.locator('section[data-workbench="character"]');
+  // Observe the browser's original request, including a 503. Filtering for
+  // successes or calling the API first would hide a cold-open failure.
+  const firstRead = control => Promise.all([
+    page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.origin === launch.origin && url.pathname === '/api/dsh-memory/character/workspace' &&
+        response.request().method() === 'GET';
+    }),
+    control.click(),
+  ]).then(([response]) => response.status());
+
+  phase = 'first role read after restarting installed host';
+  const nowStatus = await firstRead(page.getByRole('button', { name: spaceName }));
+  console.log(JSON.stringify({ coldRoleFirstRead: nowStatus }));
+  assert.equal(nowStatus, 200);
+  await panel.getByRole('heading', { name: roleName, exact: true }).waitFor();
+  await panel.getByRole('heading', { name: name('Character conversations are paused', '角色交流已暂停') }).waitFor();
+
+  phase = 'first diary read after restarting installed host';
+  const diary = panel.getByRole('navigation', { name: spaceName }).getByRole('button', { name: diaryName });
+  const diaryStatus = await firstRead(diary);
+  console.log(JSON.stringify({ coldRoleDiaryRead: diaryStatus }));
+  assert.equal(diaryStatus, 200);
+  assert.equal(await diary.getAttribute('aria-current'), 'page');
+  await panel.getByRole('article', { name: diaryName }).getByRole('heading', {
+    name: name('No diary entries yet', '还没有可阅读的日记'),
+  }).waitFor();
+  return { coldRoleFirstRead: nowStatus, coldRoleDiaryRead: diaryStatus, persistedRoleAndPause: true };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (process.platform !== 'linux' || args.length !== 6 || args.some(path => !isAbsolute(path))) {
@@ -215,13 +253,29 @@ async function main() {
     await walkRole(page, launch, captures);
     await context.close();
 
+    // Restart the real host with the same ordinary Profile, but use a fresh
+    // browser context so page state or cached identity cannot satisfy the check.
+    phase = 'restart installed DSH with the same Profile';
+    await server.stop();
+    server = startWeb(host.entry, root, env);
+    const restarted = await server.url();
+    const coldContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1180, height: 840 } });
+    let cold;
+    try {
+      const coldPage = await coldContext.newPage();
+      coldPage.setDefaultTimeout(10_000);
+      cold = await verifyColdRole(coldPage, restarted);
+    } finally {
+      await coldContext.close();
+    }
+
     phase = 'publishing synthetic-only screenshot files';
     mkdirSync(output, { mode: 0o700 });
     for (const file of screenshots) copyFileSync(join(captures, file), join(output, file));
     console.log(JSON.stringify({
       installedDshVersion: host.version, browser: 'Chromium', roleCreatedAndActivatedByUI: true,
       keyboardNavigatedToDiary: true, diaryAt360px: true, aboutAndSettings: true,
-      pausedOnlyViaLocalSetting: true, chatOrModelRequestSubmitted: false, syntheticScreenshots: screenshots.length,
+      pausedOnlyViaLocalSetting: true, chatOrModelRequestSubmitted: false, syntheticScreenshots: screenshots.length, ...cold,
     }));
   } finally {
     try { if (browser) await browser.close(); }
