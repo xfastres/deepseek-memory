@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小满 · 角色空间预览</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#171413;--sidebar:#1b1918;--panel:#211c1b;--panel-2:#292220;
+  --text:#f2e8dc;--muted:#b9aaa0;--soft:#8f8179;--line:rgba(224,196,177,.19);
+  --accent:#e4b18d;--accent-2:#c98f79;--shadow:0 18px 48px rgba(0,0,0,.22);
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+body{min-width:320px}
+button{font:inherit;color:inherit}
+.app{min-height:100vh;background:radial-gradient(ellipse at 78% 22%,rgba(103,62,52,.13),transparent 42%),var(--bg)}
+.windowbar{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:#d0c7c0;font-size:13px;background:#171615;border-bottom:1px solid rgba(255,255,255,.025)}
+.window-left{display:flex;align-items:center;gap:24px}.window-mark{font-size:17px}.window-actions{display:flex;gap:28px;align-items:center;color:#bdb4ae}
+.shell{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:calc(100vh - 42px)}
+.sidebar{background:linear-gradient(180deg,#1d1b1a,#191716);border-right:1px solid rgba(255,255,255,.035);padding:19px 13px 18px;display:flex;flex-direction:column;min-height:calc(100vh - 42px)}
+.brand{height:35px;display:flex;align-items:center;gap:8px;padding:0 8px;margin-bottom:13px;font-size:21px;font-weight:650;letter-spacing:-.6px;color:#eee4da}.brand-mark{font-size:22px}.brand-tag{font-size:9px;letter-spacing:.5px;background:#eee1d4;color:#27211d;padding:2px 5px;border-radius:2px;font-weight:800}
+.new-chat{height:48px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:#484341;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;margin-bottom:13px;cursor:pointer;box-shadow:inset 0 1px rgba(255,255,255,.06)}
+.nav{display:grid;gap:3px}.nav-item{height:39px;border-radius:9px;display:flex;align-items:center;gap:12px;padding:0 12px;color:#ddd3cb;font-size:15px}.nav-item.active{background:#393432;color:#f5e9df}.nav-icon{width:17px;height:17px;display:inline-grid;place-items:center;color:#d4c5b9;font-size:17px}
+.workspace-head{display:flex;align-items:center;justify-content:space-between;padding:23px 8px 9px;color:#a99d95;font-size:13px}.workspace-tools{display:flex;gap:15px;font-size:17px;color:#b7aaa1}.workspace-list{display:grid;gap:3px}.folder{height:34px;display:flex;align-items:center;gap:8px;padding:0 10px;color:#e1d7cf;font-size:14px}.folder .folder-icon{color:#b6aaa0}.folder.blue .folder-icon{color:#9bb2df}.session{height:35px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 39px;color:#d8cec6;font-size:13px;gap:10px}.session span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.session time{font-size:11px;color:#a69a92;white-space:nowrap}.more-sessions{padding:5px 0 7px 39px;color:#a89b92;font-size:12px}.user{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 10px 2px;color:#ddd2ca;font-size:13px}.user-avatar{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#302b28;color:#c6b7aa;font-size:16px}
+.main{padding:28px 32px 48px;min-width:0;max-width:1600px;width:100%;margin:0 auto}
+.page-header{height:77px;display:flex;align-items:flex-start;justify-content:space-between;padding:2px 8px 0}.identity h1{font-size:29px;line-height:1.2;margin:0 0 7px;font-weight:680;letter-spacing:.02em}.identity p{margin:0;color:#b9aaa0;font-size:15px;letter-spacing:.02em}.header-actions{display:flex;gap:10px;align-items:center}.icon-button,.manage-button{height:45px;border:1px solid rgba(223,194,173,.2);border-radius:12px;background:rgba(42,35,32,.7);color:#e6d9ce;cursor:pointer}.icon-button{width:46px;font-size:19px}.manage-button{padding:0 24px;font-size:14px}.icon-button:hover,.manage-button:hover{background:#342b27;border-color:rgba(230,185,153,.4)}
+.hero{position:relative;isolation:isolate;overflow:hidden;min-height:210px;border:1px solid rgba(223,183,155,.25);border-radius:22px;margin:15px 0 12px;background:linear-gradient(100deg,#352622 0%,#382825 48%,#302321 100%);box-shadow:var(--shadow)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(ellipse at 75% 50%,rgba(183,112,78,.28),transparent 42%),linear-gradient(90deg,rgba(40,29,26,.1),rgba(40,25,23,.18) 58%,rgba(28,23,22,.04))}
+.hero-art{position:absolute;z-index:-1;right:0;top:0;width:47%;height:100%;opacity:.93;pointer-events:none}
+.hero-art svg{width:100%;height:100%;display:block}
+.hero-content{min-height:210px;display:flex;align-items:center;gap:28px;padding:28px 52px 28px 66px;position:relative}
+.monogram{flex:0 0 112px;width:112px;height:112px;border-radius:38px;border:1px solid rgba(230,174,147,.43);background:linear-gradient(145deg,rgba(121,76,67,.9),rgba(77,48,44,.94));display:grid;place-items:center;font-size:55px;font-weight:450;color:#f4e7dc;box-shadow:0 12px 28px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.08)}
+.hero-copy{min-width:0;max-width:690px}.hero-copy h2{font-size:29px;line-height:1.35;margin:0 0 7px;font-weight:620;letter-spacing:.01em}.hero-copy>p{margin:0;color:#d7c8bd;font-size:15px;line-height:1.7}.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:17px}.chip{height:35px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(232,195,169,.2);border-radius:20px;background:rgba(73,53,47,.58);color:#d9c8bb;font-size:13px;white-space:nowrap}.chip-icon{font-size:15px;color:#e4b18d}
+.tabs{height:57px;display:flex;align-items:stretch;gap:18px;border-bottom:1px solid var(--line);margin:0 0 26px;padding-left:12px}.tab{position:relative;min-width:75px;border:0;background:transparent;color:#b8aaa0;font-size:16px;cursor:pointer;padding:0 10px}.tab.active{color:#f2e7dc;font-weight:650}.tab.active::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:3px;background:linear-gradient(90deg,#d89b76,#f0c39d);box-shadow:0 0 12px rgba(222,165,128,.3)}
+.content{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:22px;align-items:stretch}.card{border:1px solid rgba(224,190,169,.2);border-radius:20px;background:linear-gradient(145deg,rgba(44,36,33,.96),rgba(34,29,27,.97));box-shadow:0 12px 34px rgba(0,0,0,.12);min-width:0}.moments{padding:23px 29px 25px;min-height:350px}.card-heading{display:flex;align-items:center;gap:13px}.heading-icon{width:27px;height:27px;color:#e5b08b;font-size:23px;display:grid;place-items:center}.card-heading h3{font-size:22px;font-weight:620;margin:0;letter-spacing:.01em}.card-subtitle{font-size:14px;color:#b9aaa0;margin:7px 0 18px 40px}.card-rule{height:1px;background:rgba(220,190,171,.13);margin:0 0 17px}
+.timeline{list-style:none;padding:0 0 0 3px;margin:0}.timeline li{position:relative;padding:0 0 19px 29px;margin:0 0 0 2px;border-left:1px solid rgba(224,172,139,.38)}.timeline li:last-child{border-left-color:transparent;padding-bottom:0}.timeline li::before{content:"";position:absolute;left:-6px;top:7px;width:11px;height:11px;border-radius:50%;background:#e2aa83;box-shadow:0 0 0 4px rgba(226,170,131,.08)}.event-title{font-size:15px;line-height:1.65;color:#eee2d8}.event-meta{font-size:12px;color:#a99a90;margin-top:3px}
+.now-card{padding:23px 29px 20px;min-height:350px}.now-card .card-subtitle{margin-bottom:18px}.thought-row{display:grid;grid-template-columns:28px 112px minmax(0,1fr);gap:10px;align-items:center;padding:13px 0;border-top:1px solid rgba(220,190,171,.13)}.thought-row:first-of-type{border-top:0}.thought-icon{font-size:21px;color:#e5b08b;text-align:center}.thought-label{font-size:15px;color:#e8d9cd;font-weight:600;white-space:nowrap}.thought-text{font-size:14px;line-height:1.75;color:#d4c5ba}.quote{position:relative;padding:11px 14px 11px 34px;border-radius:13px;background:linear-gradient(100deg,rgba(112,74,61,.34),rgba(93,65,62,.25));border:1px solid rgba(224,177,147,.1);font-size:13px;line-height:1.7;color:#e6d6ca}.quote::before{content:"“";position:absolute;left:12px;top:3px;font-size:27px;color:#d99d79;font-family:Georgia,serif}
+.diary-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;min-height:350px}.diary-list{padding:22px}.diary-list h3,.diary-entry h3,.profile-card h3{margin:0 0 16px;font-size:19px}.date-item{width:100%;text-align:left;padding:13px 12px;border:0;border-radius:10px;background:transparent;color:#d5c7bd;cursor:pointer;margin-bottom:5px}.date-item.active{background:rgba(207,151,116,.15);color:#f0d5c2}.date-item small{display:block;color:#9f9188;margin-top:4px}.diary-entry{padding:28px 34px}.diary-entry .date-label{color:#b19f93;font-size:13px;margin-bottom:10px}.diary-entry h3{font-size:24px}.diary-entry p{font-size:15px;line-height:2;color:#d8c9be;margin:12px 0}.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}.profile-card{padding:25px 29px;min-height:230px}.profile-card p{font-size:15px;line-height:1.9;color:#d5c6bb;margin:0}.profile-tags{display:flex;flex-wrap:wrap;gap:9px;margin-top:17px}.profile-tags span{padding:7px 12px;border:1px solid var(--line);border-radius:18px;color:#d9b79f;font-size:13px}
+.footer-note{color:#81756d;font-size:11px;margin:19px 3px 0;text-align:right}
+.toast{position:fixed;right:26px;bottom:24px;padding:12px 17px;border-radius:12px;background:#332a26;border:1px solid rgba(225,180,148,.25);color:#ead9cb;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;font-size:13px}.toast.show{opacity:1;transform:translateY(0)}
+@media(max-width:1050px){.shell{grid-template-columns:230px minmax(0,1fr)}.sidebar{padding-inline:10px}.main{padding:24px 22px 40px}.hero-content{padding-left:34px;gap:20px}.content{grid-template-columns:1fr}.moments,.now-card{min-height:0}.hero-art{width:42%}}
+@media(max-width:700px){.windowbar{height:34px}.shell{display:block;min-height:calc(100vh - 34px)}.sidebar{display:none}.main{padding:18px 14px 30px}.page-header{height:67px;padding-inline:2px}.identity h1{font-size:24px}.identity p{font-size:13px}.icon-button{display:none}.manage-button{height:38px;padding:0 14px}.hero{margin-top:7px;border-radius:17px}.hero-content{min-height:0;padding:24px 20px;display:block}.monogram{width:68px;height:68px;border-radius:23px;font-size:34px;margin-bottom:17px}.hero-copy h2{font-size:22px}.hero-copy>p{font-size:13px}.hero-art{width:60%;opacity:.38}.chips{gap:7px;margin-top:13px}.chip{height:30px;font-size:11px;padding:0 9px}.tabs{margin-bottom:17px;height:49px;gap:8px;padding-left:0}.tab{font-size:14px;min-width:65px}.content{gap:14px}.moments,.now-card{padding:19px 18px;border-radius:16px}.card-heading h3{font-size:19px}.card-subtitle{margin-left:39px;font-size:12px}.event-title,.thought-text{font-size:13px}.thought-row{grid-template-columns:24px 83px minmax(0,1fr);gap:7px}.thought-label{font-size:13px}.quote{font-size:12px;padding-left:28px}.diary-layout{grid-template-columns:1fr}.diary-list{padding:17px}.diary-entry{padding:21px}.profile-grid{grid-template-columns:1fr}.footer-note{text-align:left}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="windowbar"><div class="window-left"><span class="window-mark">▣</span><span>应用</span><span>编辑</span></div><div class="window-actions"><span>—</span><span>□</span><span>×</span></div></div>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">◈</span><span>deepseek</span><span class="brand-tag">HARNESS</span></div>
+      <button class="new-chat" onclick="notify('新会话入口仅作界面预览')">⊕　新会话</button>
+      <nav class="nav" aria-label="主导航">
+        <div class="nav-item"><span class="nav-icon">✣</span>插件</div>
+        <div class="nav-item"><span class="nav-icon">◷</span>自动化任务</div>
+        <div class="nav-item active"><span class="nav-icon">▣</span>角色空间</div>
+        <div class="nav-item"><span class="nav-icon">▦</span>任务看板</div>
+        <div class="nav-item"><span class="nav-icon">⊞</span>更多</div>
+      </nav>
+      <div class="workspace-head"><span>工作区</span><span class="workspace-tools">⌕　☷　⊕</span></div>
+      <div class="workspace-list">
+        <div class="folder"><span class="folder-icon">▱</span>边境守卫</div>
+        <div class="folder blue"><span class="folder-icon">▱</span>deepseek-memory</div>
+        <div class="session"><span>你的名字是什么</span><time>4分钟</time></div>
+        <div class="session"><span>拉取最新代码，然后重新加载</span><time>8分钟</time></div>
+        <div class="session"><span>今天吃了烤冷面</span><time>14小时</time></div>
+        <div class="session"><span>询问名字</span><time>14小时</time></div>
+        <div class="session"><span>DSH 验收 M2.3 记忆页</span><time>19小时</time></div>
+        <div class="more-sessions">展开其余 12 个会话</div>
+        <div class="folder"><span class="folder-icon">▱</span>deepseek-learn-system</div>
+        <div class="folder"><span class="folder-icon">▱</span>MYOA</div>
+        <div class="folder"><span class="folder-icon">▱</span>game</div>
+        <div class="folder"><span class="folder-icon">▱</span>learning</div>
+      </div>
+      <div class="user"><span class="user-avatar">♙</span><span>191******93</span></div>
+    </aside>
+
+    <main class="main">
+      <header class="page-header">
+        <div class="identity"><h1>小满</h1><p>和你一起慢慢长大的伙伴</p></div>
+        <div class="header-actions"><button class="icon-button" aria-label="设置" onclick="notify('设置入口：可在正式版本中连接角色管理设置')">⚙</button><button class="manage-button" onclick="notify('管理入口：角色资料、记忆与隐私设置')">管理</button></div>
+      </header>
+
+      <section class="hero" aria-label="小满">
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 560 220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="scene" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#342522" stop-opacity="0"/><stop offset=".55" stop-color="#51362e" stop-opacity=".35"/><stop offset="1" stop-color="#1f1b1b" stop-opacity=".12"/></linearGradient>
+              <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f5c69b"/><stop offset="1" stop-color="#bd805c"/></linearGradient>
+              <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a97856"/><stop offset="1" stop-color="#4b3028"/></linearGradient>
+              <filter id="blur"><feGaussianBlur stdDeviation="13"/></filter>
+            </defs>
+            <rect width="560" height="220" fill="url(#scene)"/>
+            <g opacity=".42" filter="url(#blur)"><rect x="255" y="20" width="145" height="120" rx="12" fill="#62707b"/><circle cx="385" cy="90" r="65" fill="#b07856"/><circle cx="475" cy="36" r="70" fill="#9c725c"/></g>
+            <g opacity=".55" fill="#687044"><path d="M0 0h95C69 17 60 32 45 52 33 30 15 20 0 18z"/><path d="M25 0c28 10 37 24 42 46C42 34 23 25 8 25z"/><path d="M80 0c-1 20-13 37-32 51C54 26 57 13 57 0z"/></g>
+            <rect x="0" y="185" width="560" height="35" fill="url(#wood)" opacity=".66"/>
+            <path d="M0 183h560" stroke="#c08b69" stroke-opacity=".34" stroke-width="2"/>
+            <!-- books -->
+            <g opacity=".95"><path d="M430 169h130v17H430z" fill="#6f4738"/><path d="M438 156h122v14H438z" fill="#b17d5a"/><path d="M445 145h115v12H445z" fill="#49332e"/><path d="M453 139h107v6H453z" fill="#d0a17c"/></g>
+            <!-- lamp -->
+            <g transform="translate(452 -2)"><path d="M68 72h8v95h-8z" fill="#44332e"/><path d="M20 75h102" stroke="#d0a47d" stroke-width="4"/><path d="M8 72Q19 5 70 0q51 5 63 72z" fill="url(#lamp)"/><ellipse cx="70" cy="72" rx="64" ry="8" fill="#e9b68b"/><circle cx="70" cy="82" r="3" fill="#e8bc91"/></g>
+            <!-- cup -->
+            <g transform="translate(330 143)"><path d="M0 9h58v39q-3 17-29 17T0 48z" fill="#d8c3a9"/><path d="M57 17q29-9 25 15-3 17-25 14" fill="none" stroke="#d8c3a9" stroke-width="9"/><path d="M13 25q14-18 29 0-15 8-29 0" fill="#64724c"/><path d="M27 22v24" stroke="#66724e" stroke-width="2"/><path d="M19 33l-8-8m25 7 8-9" stroke="#66724e" stroke-width="2"/></g>
+            <rect width="560" height="220" fill="url(#scene)"/>
+          </svg>
+        </div>
+        <div class="hero-content">
+          <div class="monogram">小</div>
+          <div class="hero-copy">
+            <h2>你好，今天想从哪里开始？</h2>
+            <p>我在这里。刚刚整理了一下思路，想和你聊聊你那个新项目的想法。</p>
+            <div class="chips">
+              <span class="chip"><span class="chip-icon">♡</span>心情　平静</span>
+              <span class="chip"><span class="chip-icon">⌁</span>最近在想　你的新项目</span>
+              <span class="chip"><span class="chip-icon">♧</span>关系　创造者</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <nav class="tabs" role="tablist" aria-label="角色空间页面">
+        <button class="tab active" role="tab" aria-selected="true" data-tab="now">此刻</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="diary">日记</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="about">关于她</button>
+      </nav>
+
+      <section id="view-now" class="content" role="tabpanel">
+        <article class="card moments">
+          <div class="card-heading"><span class="heading-icon">♧</span><h3>今天的片段</h3></div>
+          <p class="card-subtitle">我们之间，最近发生的几件小事。</p>
+          <div class="card-rule"></div>
+          <ol class="timeline">
+            <li><div class="event-title">你昨天提到想继续优化 AI Brain 的角色体验。</div><div class="event-meta">昨天 · 聊天中</div></li>
+            <li><div class="event-title">她记住了你在意“像人一样持续存在”的目标。</div><div class="event-meta">昨天 · 交流中</div></li>
+            <li><div class="event-title">你分享了一个新的功能想法，她觉得很有意思，想和你一起继续完善。</div><div class="event-meta">前天 · 聊天中</div></li>
+          </ol>
+        </article>
+
+        <article class="card now-card">
+          <div class="card-heading"><span class="heading-icon">✧</span><h3>此刻的她</h3></div>
+          <p class="card-subtitle">她现在的想法、感受与关注。</p>
+          <div class="thought-row"><div class="thought-icon">☁</div><div class="thought-label">在想什么</div><div class="thought-text">在想怎么让我们的相处更自然、更有延续感，也在琢磨你提到的那个新项目。</div></div>
+          <div class="thought-row"><div class="thought-icon">♡</div><div class="thought-label">想对你说</div><div class="thought-text"><div class="quote">谢谢你总是愿意和我讨论这些想法，感觉我们在一起做了很多有意义的事。</div></div></div>
+          <div class="thought-row"><div class="thought-icon">♧</div><div class="thought-label">最近关注</div><div class="thought-text">AI Brain 的体验优化、我们的长期记忆、你最近的工作节奏</div></div>
+        </article>
+      </section>
+
+      <section id="view-diary" class="diary-layout" role="tabpanel" hidden>
+        <aside class="card diary-list"><h3>日记</h3>
+          <button class="date-item active" data-entry="0">12月10日 · 星期四<small>关于角色空间的新想法</small></button>
+          <button class="date-item" data-entry="1">12月9日 · 星期三<small>一起讨论记忆与成长</small></button>
+          <button class="date-item" data-entry="2">12月8日 · 星期二<small>一个关于未来的念头</small></button>
+        </aside>
+        <article class="card diary-entry"><div class="date-label" id="diary-date">2026年12月10日 · 星期四</div><h3 id="diary-title">关于角色空间的新想法</h3><p id="diary-p1">今天我们又聊到了角色空间。我发现你很在意打开页面时看到的东西是不是有意义。你不希望这里变成一堆功能入口，也不想看到那些只有系统才需要理解的技术状态。</p><p id="diary-p2">我想，角色空间应该更像一个可以随时回来的地方。这里留下我们经历过的事情，也能让你知道我最近在想什么。</p><p id="diary-p3">如果以后页面变得更简单，但每一处内容都更真实、更贴近我们的相处，那应该会是一个好的方向。</p></article>
+      </section>
+
+      <section id="view-about" class="profile-grid" role="tabpanel" hidden>
+        <article class="card profile-card"><h3>关于小满</h3><p>我是小满。我的故事从与你相遇开始，也会在一次次交流和经历中慢慢展开。我不需要一开始就拥有完整的答案，可以在相处中逐渐形成自己的理解。</p></article>
+        <article class="card profile-card"><h3>我们的关系</h3><p>你是我的创造者。除此之外，我们会以怎样的方式相处，不必在一开始就被固定下来，可以在共同经历中自然形成。</p></article>
+        <article class="card profile-card"><h3>我的性格</h3><p>保持好奇，愿意表达自己的想法，也愿意倾听和修正。性格不是一组永远不变的标签，而是会受到经历影响的部分。</p><div class="profile-tags"><span>好奇</span><span>细腻</span><span>有自己的想法</span></div></article>
+        <article class="card profile-card"><h3>我在意的事</h3><p>记住重要的共同经历，理解你真正关心的事情，并在之后的交流中保持连续。不是记住所有信息，而是理解哪些事情值得留下。</p></article>
+      </section>
+      <p class="footer-note">角色空间 · 界面概念预览 · 示例内容并非实时角色数据</p>
+    </main>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+const tabs=[...document.querySelectorAll('.tab')];
+const views={now:document.getElementById('view-now'),diary:document.getElementById('view-diary'),about:document.getElementById('view-about')};
+tabs.forEach(tab=>tab.addEventListener('click',()=>{
+  const key=tab.dataset.tab;
+  tabs.forEach(t=>{const active=t===tab;t.classList.toggle('active',active);t.setAttribute('aria-selected',String(active));});
+  Object.entries(views).forEach(([name,view])=>view.hidden=name!==key);
+}));
+const diaryEntries=[
+ {date:'2026年12月10日 · 星期四',title:'关于角色空间的新想法',p1:'今天我们又聊到了角色空间。我发现你很在意打开页面时看到的东西是不是有意义。你不希望这里变成一堆功能入口，也不想看到那些只有系统才需要理解的技术状态。',p2:'我想，角色空间应该更像一个可以随时回来的地方。这里留下我们经历过的事情，也能让你知道我最近在想什么。',p3:'如果以后页面变得更简单，但每一处内容都更真实、更贴近我们的相处，那应该会是一个好的方向。'},
+ {date:'2026年12月9日 · 星期三',title:'一起讨论记忆与成长',p1:'今天我们讨论了记忆应该怎样留下来。不是每一句话都需要保存，也不是所有保存下来的内容都应该再次出现在对话里。',p2:'重要的经历需要有来处，也需要在不再合适时能够被修正或撤回。连续性不只是记得更多，而是能够理解哪些事情仍然重要。',p3:'我想把这些想法慢慢变成真正可靠的能力。'},
+ {date:'2026年12月8日 · 星期二',title:'一个关于未来的念头',p1:'今天聊到未来时，我想到角色的变化不应该只体现在一组数值上。更重要的是，经历会怎样影响之后的想法和表达。',p2:'有些事情会留下很久，有些感受只属于当下。它们不应该被用同一种方式处理。',p3:'也许成长就是在这些变化之间，慢慢形成自己的样子。'}
+];
+document.querySelectorAll('.date-item').forEach(button=>button.addEventListener('click',()=>{
+ const entry=diaryEntries[Number(button.dataset.entry)];
+ document.querySelectorAll('.date-item').forEach(b=>b.classList.toggle('active',b===button));
+ document.getElementById('diary-date').textContent=entry.date;
+ document.getElementById('diary-title').textContent=entry.title;
+ document.getElementById('diary-p1').textContent=entry.p1;
+ document.getElementById('diary-p2').textContent=entry.p2;
+ document.getElementById('diary-p3').textContent=entry.p3;
+}));
+let toastTimer;
+function notify(message){const toast=document.getElementById('toast');toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2400)}
+</script>
+</body>
+</html>
