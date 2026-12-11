@@ -124,3 +124,18 @@
 - 「启用角色交流」按钮旁在确认前说明当前不具备项目隔离，且启用本身不发起模型请求。前移风险告知，没有新增授权或改动模型策略。
 - 角色空间并发读取：同一宿主体内的并行请求过去共用不支持重入的锁实例，可能在旧读取仍运行时返回不可读。每次请求现在独立持有同一仓库的跨进程锁租约，并保留锁内 HEAD 验证。跨进程写入仍须等待，旧租约不得释放新租约；不能宣称所有首进失败均由这一原因造成。
   受控对照（Linux、合成数据、真实 HTTP 回环）：8 组各 4 个并发请求，成功从 8/32 到 32/32；10 次取消后快速切页，新页 503 从 10 次到 0。单请求中位 21.75 → 21.58 ms，不能称为提速；旧取消请求仍会在服务端继续，取消传播是下一项。
+
+
+## 2026-12-11｜角色空间 V3 首轮生产落地
+
+- 当前 main：`a42ae06785ed88fc3cb59913af8998769ceb70fa`。V3 首轮 UI 实施提交：[4fb1f73](https://github.com/xfastres/deepseek-memory/commit/4fb1f7310944f9c1d521b573d385691ee764c76c)；语法修复：[f144f04](https://github.com/xfastres/deepseek-memory/commit/f144f04d64539c1a9656cd18cc1ca988014fd5ba)；浏览器验收脚本与选择器更新：[a61c55c](https://github.com/xfastres/deepseek-memory/commit/a61c55c7747ea000a130c71cc304efdf13b41cce)、[a42ae06](https://github.com/xfastres/deepseek-memory/commit/a42ae06785ed88fc3cb59913af8998769ceb70fa)。
+- 生产 `client.js` 已将主导航收敛为「此刻／日记／关于她」；「此刻」按工作区日历日期显示真实共同片段与当前角色状态；「关于她」为四个内容区域，不再保留旧的共同经历／成长轨迹子导航；移除「最近的日记」重复快捷入口。
+- CharacterCore 的工作台投影现在提供工作区时区下的当前日期、身份宪章中的价值原则与表达指导，以及已落账的人格变化记录。界面不展示缺少证据的内容；空状态不生成经历或性格变化。
+- 日记来源仍通过原始事件 ID 回查；来源点击后重新读取对应日期，撤回后不以旧客户端状态代替最新投影。此提交没有改变模型出站授权或记忆写入权限。
+- 验收证据：
+  - [Chromium 安装版 DSH 浏览器验收](https://github.com/xfastres/deepseek-memory/actions/runs/48796071033)：通过；合成角色、实际 DSH 0.2.2-rc.5、360px 视口、创建／启用／三入口／四卡片／设置与暂停。未调用商业模型。
+  - [Ubuntu Node 24 回归](https://github.com/xfastres/deepseek-memory/actions/runs/48796071104)：通过。
+  - [安装版 DSH Web Host 回环验收](https://github.com/xfastres/deepseek-memory/actions/runs/48795162722)：通过，运行在 `f144f04`，生产 UI 与 `a42ae06` 相同；回环模型为合成响应。
+  - [Windows Node 24 回归](https://github.com/xfastres/deepseek-memory/actions/runs/48796071104)：记录时仍在运行，不标记通过。
+  - Windows 原生 Desktop、真实云端模型、真实自然语言日记均未验收。
+- 仍未完成：角色专属 DSH 原生 Workspace 的持久绑定和会话级授权；真实自然语言日记生成与来源校验；首进偶发不可读的完整归因；全系统性能基准与优化。此 UI 切片不是 AI Brain 生命周期交付完成声明。

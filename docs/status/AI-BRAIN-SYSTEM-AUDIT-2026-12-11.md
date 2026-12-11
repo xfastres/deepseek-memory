@@ -75,3 +75,17 @@ flowchart LR
 - [#11](https://github.com/xfastres/deepseek-memory/pull/11) 未通过该 PR 合并，但其五个涉及文件已在基线中逐个匹配 Git blob；使命、角色连续性和授权决策以当前文件为准，不恢复旧分支。
 - [#18](https://github.com/xfastres/deepseek-memory/pull/18) 的便携启动器和旧 CLI 不复活。把无关键词续接、跨重启找回来源、明确撤回与不触碰无关目录这些验收动作加到当前运行路径；旧包不是 DSH 或真实模型验收。
 - 分工：独立产品审查、独立宿主／隐私审查、独立实测三路；综合报告以证据 SHA 和日志为准。历史设计、研究、样例和已归档重复项保留，当前入口有冲突才收拢。
+
+
+## 2026-12-11｜角色空间 V3 首轮实施证据增量
+
+当前 main：`a42ae06785ed88fc3cb59913af8998769ceb70fa`。
+
+- 生产 UI 首轮改动：[4fb1f73](https://github.com/xfastres/deepseek-memory/commit/4fb1f7310944f9c1d521b573d385691ee764c76c)，修复：[f144f04](https://github.com/xfastres/deepseek-memory/commit/f144f04d64539c1a9656cd18cc1ca988014fd5ba)。UI 测试更新于同两次提交。
+- 「此刻／日记／关于她」三入口；关于她四个内容区域；工作区时区下的真实今日经历；此刻感受、最近关注、观点只读角色当前投影；无真实数据时显示空状态。旧「共同经历／成长轨迹」嵌套导航和「最近的日记」快捷入口已从生产 UI 移除。
+- 来源追溯仍保留：日记来源重新读取其原始日期，UI 不将旧响应作为最新来源；撤回后缺失来源显示不可用。
+- [Chromium 安装版 DSH 验收](https://github.com/xfastres/deepseek-memory/actions/runs/48796071033) 通过；[Ubuntu Node 24 回归](https://github.com/xfastres/deepseek-memory/actions/runs/48796071104) 通过；[DSH Web Host 回环验收](https://github.com/xfastres/deepseek-memory/actions/runs/48795162722) 通过。Web Host 和浏览器测试使用合成数据／响应，不是商业模型验收。
+- Windows Node 24 回归在本记录时仍运行中；Windows 原生 Desktop 未执行。性能未做同条件分段测量，不声明提速。
+- SYS-01 仍为 P1：原生 Workspace 的持久绑定和正常会话能力证明未进入生产读写／出站链路。探针不能替代生产授权。
+- Diary：仍是基于真实事件的确定性短句，不是模型自然语言日记。未宣称完成叙事生成。
+- UX-02：首进不可读仍需分辨服务端耗时、认证、L1 栅栏和宿主生命周期；本轮 UI 结构变更不等于首进性能问题已经解决。
