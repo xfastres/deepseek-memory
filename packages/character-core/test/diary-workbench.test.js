@@ -37,6 +37,11 @@ test('durable bounded date recovery, Shanghai boundary, idempotency, archive pas
   assert.equal((await run(today)).created, 0);
   let page = await core.readDiaryWorkbench({...local,limit:14,day:'2026-03-05'});
   assert.equal(page.character.name, 'Atlas');
+  assert.equal(page.today, '2026-03-25', 'today follows the persisted workspace calendar zone');
+  const identity = await core.identity();
+  assert.deepEqual(page.character.values, identity.constitution.values);
+  assert.deepEqual(page.character.voiceGuides, identity.constitution.voice_guides);
+  assert.ok(Array.isArray(page.character.personalityChanges));
   assert.equal(page.archive.days.length, 14);
   assert.equal(page.archive.days[0].day, '2026-03-24');
   assert.match(page.diary.paragraphs.join(' '), /Old maps/);

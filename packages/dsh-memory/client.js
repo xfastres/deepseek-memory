@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
     const zh = {
       wbSpace:'角色空间', wbNow:'此刻', wbAbout:'关于她', wbSettings:'管理', wbBackSpace:'返回角色空间',
       wbInMind:'最近在意的事', wbNowEmpty:'还没有可展示的近况。', wbRecentDiary:'最近的日记',
-      wbHeroIntro:'这里呈现有真实依据的近况、经历与角色档案。', wbMoodLabel:'此刻感受', wbFocusLabel:'最近关注', wbCreatorLabel:'创造者',
+      wbHeroIntro:'她的故事会从真实经历中慢慢形成。', wbMoodLabel:'此刻感受', wbFocusLabel:'最近关注', wbCreatorLabel:'创造者', wbRelationshipLabel:'关系', wbTraitOther:'性格倾向',
       wbTodayMoments:'今天的片段', wbMomentsSubtitle:'只展示角色记录中属于今天的真实经历。', wbNoTodayMoments:'今天还没有可展示的共同片段。',
       wbHerNow:'此刻的她', wbHerNowSubtitle:'只呈现当前角色状态中已有依据的内容。', wbLatestThought:'最近形成的看法',
       wbNoCurrentState:'此刻还没有足够信息可以展示。',
@@ -128,8 +128,8 @@ window.__ModuleLoader__.load({
     const en = {
       wbSpace:'Character space', wbNow:'Now', wbAbout:'About', wbSettings:'Manage', wbBackSpace:'Back to character space',
       wbInMind:'A recent interest', wbNowEmpty:'No recent update to show yet.', wbRecentDiary:'Latest diary entry',
-      wbHeroIntro:'A view of the character profile and recent details supported by recorded experience.',
-      wbMoodLabel:'Current feeling', wbFocusLabel:'Recent focus', wbCreatorLabel:'Creator',
+      wbHeroIntro:'Her story will take shape through real experiences.',
+      wbMoodLabel:'Current feeling', wbFocusLabel:'Recent focus', wbCreatorLabel:'Creator', wbRelationshipLabel:'Relationship', wbTraitOther:'Personality tendency',
       wbTodayMoments:'Today’s moments', wbMomentsSubtitle:'Only recorded experiences from this character’s current day appear here.',
       wbNoTodayMoments:'There are no shared moments to show for today.',
       wbHerNow:'Her now', wbHerNowSubtitle:'Only details supported by the current character state are shown.',
@@ -1956,7 +1956,7 @@ window.__ModuleLoader__.load({
             person.voiceGuides.length?h('div',null,h('h3',null,t('wbVoiceGuides')),list(person.voiceGuides)):null,
             h('h3',null,t('wbPersonalityChanges')),
             person.personalityChanges.length
-              ? list(person.personalityChanges.map(item=>(traitLabels[item.trait]||item.trait)+' · '+dateLabel(item.day,t)))
+              ? list(person.personalityChanges.map(item=>(traitLabels[item.trait]||t('wbTraitOther'))+' · '+dateLabel(item.day,t)))
               : h('p',{className:'dm-wb-empty'},t('wbNoPersonalityChanges')),
             !person.values.length&&!person.voiceGuides.length?h('p',{className:'dm-wb-empty'},t('wbNoPersonality')):null,
           ]),
@@ -2024,6 +2024,7 @@ window.__ModuleLoader__.load({
             h('div',{className:'dm-wb-chips'},
               view?.conversationState==='active'&&person.emotion?h('span',null,t('wbMoodLabel')+' · '+person.emotion):null,
               view?.conversationState==='active'&&person.focus?h('span',null,t('wbFocusLabel')+' · '+person.focus):null,
+              person.relationship?h('span',null,t('wbRelationshipLabel')+' · '+person.relationship):null,
               h('span',null,t('wbCreatorLabel'))))):null,
         !toolsArea&&!setup&&(view||calendar||shellName)?h('nav',{className:'dm-wb-tabs','aria-label':t('wbSpace')},
           tab('now'),tab('diary'),tab('about')):null,

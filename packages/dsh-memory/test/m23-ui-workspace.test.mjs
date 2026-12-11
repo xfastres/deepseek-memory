@@ -92,6 +92,7 @@ test('the existing slot opens at Now and archive navigation retains all older di
   assert.equal(nodes(t).filter(n=>n.type==='nav').length,1,'About has no nested navigation');
   for(const title of ['关于她','我们的关系','我的性格','我在意的事'])assert.ok(nodes(t).some(n=>n.type==='h2'&&text(n)===title),title+' is a first-class About area');
   assert.match(text(t),/Speak naturally/);assert.match(text(t),/开放与探索/);
+  assert.match(text(t),/关系 · 自然形成的关系记录/);
   assert.doesNotMatch(text(t),/共同经历|成长轨迹/);
   button(t,'此刻').props.onClick();t=await h.settle();
   assert.match(text(t),/今天的片段/);assert.match(text(t),/Verified shared moment/);
