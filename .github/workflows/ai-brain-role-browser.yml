@@ -6,12 +6,15 @@ on:
     paths:
       - '.github/workflows/ai-brain-role-browser.yml'
       - 'scripts/ai-brain-role-browser.mjs'
+      - 'scripts/ai-brain-installed-profile.mjs'
+      - 'scripts/lib/ai-brain-role-experience.mjs'
       - 'scripts/lib/dsh-profile-smoke.mjs'
       - 'scripts/lib/linux-host-launch.mjs'
       - 'packages/**'
 permissions:
   contents: read
 jobs:
+  # The browser contract includes the unbound-project gate and Manage handoff.
   role-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
