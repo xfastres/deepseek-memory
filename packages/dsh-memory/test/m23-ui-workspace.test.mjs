@@ -185,6 +185,7 @@ test('paused, not yet activated and unknown host states never claim the role is 
   assert.match(text(panel),/角色交流已暂停/);assert.doesNotMatch(text(panel),/stale focus|试聊请使用测试资料/);
   state='needs-activation';button(panel,'刷新').props.onClick();panel=await h.settle();
   assert.ok(button(panel,'启用角色交流'));assert.doesNotMatch(text(panel),/stale focus|试聊请使用测试资料/);
+  assert.match(text(panel),/手动选择项目不能隔离角色记忆/);
   state=undefined;button(panel,'刷新').props.onClick();panel=await h.settle();
   assert.match(text(panel),/无法确认角色交流状态/);assert.doesNotMatch(text(panel),/stale focus|试聊请使用测试资料/);
   assert.deepEqual(h.services,[]); // none of these states may probe other sessions

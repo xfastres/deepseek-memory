@@ -1,6 +1,6 @@
 import { createMemoryEngine, EngineError, scanSecrets } from '../../memory-engine/src/index.js';
 import { EvidenceError, MemoryLedger, SchemaError } from '../../provider-git-ledger/src/ledger.js';
-import { LedgerLockError } from '../../provider-git-ledger/src/lock.js';
+import { LedgerLockError, RepoLock } from '../../provider-git-ledger/src/lock.js';
 import { newChangeId, validateSourceRef } from '../../provider-git-ledger/src/schema.js';
 
 export const OWNER_ID = 'local-user';
@@ -134,9 +134,12 @@ export function createLedgerService(options = {}) {
    */
   async function acquireVisibilityFence() {
     const ready = await openReader();
+    // Each caller needs its own lease object; the resolved repository and OS
+    // gate remain shared with writers and every other host process.
+    const lock = new RepoLock(ready.root);
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const synced = await engine.sync();
-      const release = await ready.lock.acquire();
+      const release = await lock.acquire();
       let released = false;
       const releaseOnce = async () => {
         if (released) return;
