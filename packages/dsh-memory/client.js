@@ -24,6 +24,19 @@ window.__ModuleLoader__.load({
       wbNoInterests:'还没有形成可展示的长期关注或观点。',
       wbTraitOpenness:'开放与探索', wbTraitExtraversion:'表达倾向', wbTraitAgreeableness:'合作与体谅',
       wbTraitConscientiousness:'计划与执行', wbTraitStability:'情绪稳定', wbTraitIndependence:'独立性',
+      wbWorkspaceBindingTitle:'角色项目绑定', wbWorkspaceBindingIntro:'选择一个 DSH 原生项目，角色的日记和共同经历将使用该项目的独立分区。',
+      wbWorkspaceBindingUnbound:'尚未绑定项目。', wbWorkspaceBindingBound:'已绑定到：',
+      wbWorkspaceBindingUnavailable:'已保存绑定，但当前无法验证该项目。不会自动切换到其他项目。',
+      wbWorkspaceBindingEmpty:'没有可用的 DSH 项目。请先在 DSH 中创建项目。',
+      wbWorkspaceBindingRegistryMissing:'当前宿主没有提供可验证的项目注册表。',
+      wbWorkspaceBindingNotice:'绑定不会自动迁移旧日记或记忆；旧数据会保留在原分区。绑定本身也不代表会话已经获得角色授权。',
+      wbWorkspaceBind:'绑定项目', wbWorkspaceUnbind:'解除绑定', wbWorkspaceUnbindConfirm:'确认解除绑定',
+      wbWorkspaceUnbindCancel:'取消', wbWorkspaceLoadError:'读取项目绑定失败，请重试。',
+      wbWorkspaceBindingBusy:'正在保存…', wbWorkspaceBindingSuccess:'项目绑定已保存。',
+      wbWorkspaceUnbindingSuccess:'项目绑定已解除。', wbWorkspaceChoice:'选择 DSH 项目',
+      wbWorkspaceBindingLoading:'正在读取项目列表…',
+      wbWorkspaceSessionPending:'项目归属已保存；会话级授权仍在接入，暂不将此状态视为角色交流已启用。',
+
       wbChatManual:'这里还无法验证角色会话。手动选择项目并不能隔离角色记忆，试聊请使用测试资料。',
       wbNotActive:'尚未启用角色交流', wbPaused:'角色交流已暂停', wbPausedHint:'目前不会记录新的角色交流。你仍可以翻看以前的日记。',
       wbOpenMemorySettings:'查看自动记忆设置', wbMemorySettingsIntro:'调整自动记忆、自动接受和模型整理，不必打开诊断。',
@@ -145,6 +158,19 @@ window.__ModuleLoader__.load({
       wbNoInterests:'There are no established long-term interests or views to show yet.',
       wbTraitOpenness:'Openness and exploration', wbTraitExtraversion:'Expression', wbTraitAgreeableness:'Cooperation and empathy',
       wbTraitConscientiousness:'Planning and follow-through', wbTraitStability:'Emotional stability', wbTraitIndependence:'Independence',
+      wbWorkspaceBindingTitle:'Character project binding', wbWorkspaceBindingIntro:'Choose a native DSH project. The character diary and shared experiences will use that project’s isolated partition.',
+      wbWorkspaceBindingUnbound:'No project is bound yet.', wbWorkspaceBindingBound:'Bound to:',
+      wbWorkspaceBindingUnavailable:'The binding is saved, but this project cannot currently be verified. No other project will be selected automatically.',
+      wbWorkspaceBindingEmpty:'No available DSH projects. Create a project in DSH first.',
+      wbWorkspaceBindingRegistryMissing:'The current host does not expose a verifiable project registry.',
+      wbWorkspaceBindingNotice:'Binding does not migrate old diaries or memories. Existing data stays in its original partition. Binding alone does not authorize any session.',
+      wbWorkspaceBind:'Bind project', wbWorkspaceUnbind:'Unbind project', wbWorkspaceUnbindConfirm:'Confirm unbinding',
+      wbWorkspaceUnbindCancel:'Cancel', wbWorkspaceLoadError:'Could not read project binding. Try again.',
+      wbWorkspaceBindingBusy:'Saving…', wbWorkspaceBindingSuccess:'Project binding saved.',
+      wbWorkspaceUnbindingSuccess:'Project binding removed.', wbWorkspaceChoice:'Choose a DSH project',
+      wbWorkspaceBindingLoading:'Loading projects…',
+      wbWorkspaceSessionPending:'Project ownership is saved; session-level authorization is still being integrated. This does not mean character conversations are enabled.',
+
       wbChatManual:'This page can’t verify a character conversation yet. Choosing a project manually doesn’t isolate character memory. Use test data when trying chat.',
       wbNotActive:'Character conversations are not enabled yet', wbPaused:'Character conversations are paused', wbPausedHint:'New character conversations are not being recorded. Your earlier diaries are still available.',
       wbOpenMemorySettings:'View automatic memory settings', wbMemorySettingsIntro:'Adjust automatic memory, auto-accept and model reflection without opening diagnostics.',
@@ -2123,6 +2149,47 @@ window.__ModuleLoader__.load({
       const [pingPending, setPingPending] = useState(false);
       const [migrating, setMigrating] = useState(false);
       const [host, setHost] = useState({ status: 'probing', count: 0, head: null, reason: '' });
+      const [workspaceBinding, setWorkspaceBinding] = useState({status:'idle',binding:null,choices:{available:false,items:[]}});
+      const [workspaceChoice, setWorkspaceChoice] = useState('');
+      const [workspaceActionBusy, setWorkspaceActionBusy] = useState(false);
+      const [confirmWorkspaceUnbind, setConfirmWorkspaceUnbind] = useState(false);
+      const [workspaceNotice, setWorkspaceNotice] = useState('');
+      const loadWorkspaceBinding = (signal) => {
+        if (typeof fetch !== 'function') {
+          setWorkspaceBinding({status:'error',binding:null,choices:{available:false,items:[]}});
+          return Promise.resolve();
+        }
+        setWorkspaceBinding(old=>({...old,status:'loading'}));
+        return createHostClient(fetch).workspace({limit:1,includeWorkspaces:true,signal}).then(view=>{
+          const binding=view.workspaceBinding && ['bound','unbound'].includes(view.workspaceBinding.state)
+            ? view.workspaceBinding : {state:'unbound',revision:0,available:false,label:null};
+          const choices=view.availableWorkspaces && Array.isArray(view.availableWorkspaces.items)
+            ? view.availableWorkspaces : {available:false,items:[]};
+          setWorkspaceBinding({status:'ready',binding,choices});
+          setWorkspaceChoice(old=>choices.items.some(item=>item.id===old)?old:choices.items[0]?.id||'');
+        },()=>{
+          setWorkspaceBinding({status:'error',binding:null,choices:{available:false,items:[]}});
+        });
+      };
+      const saveWorkspaceBinding = async (mode) => {
+        if(workspaceActionBusy||workspaceBinding.status!=='ready'||!workspaceBinding.binding)return;
+        const binding=workspaceBinding.binding;
+        if(mode==='bind-workspace'&&(!workspaceChoice||binding.state!=='unbound'))return;
+        if(mode==='unbind-workspace'&&binding.state!=='bound')return;
+        setWorkspaceActionBusy(true);setWorkspaceNotice('');
+        try {
+          await createHostClient(fetch).createRole(mode==='bind-workspace'
+            ? {mode,nativeWorkspaceId:workspaceChoice,expectedRevision:binding.revision}
+            : {mode,expectedRevision:binding.revision});
+          setConfirmWorkspaceUnbind(false);
+          setWorkspaceNotice(t(mode==='bind-workspace'?'wbWorkspaceBindingSuccess':'wbWorkspaceUnbindingSuccess'));
+          await loadWorkspaceBinding();
+          probeHost();
+        } catch {
+          setWorkspaceNotice(t('wbWorkspaceLoadError'));
+          await loadWorkspaceBinding();
+        } finally {setWorkspaceActionBusy(false);}
+      };
       /** Ledger contents read from the Host, shown read-only beside the local store. */
       const [ledger, setLedger] = useState([]);
       /** Host runtime candidate queue: reads and reviews both go through the Host. */
@@ -2234,7 +2301,13 @@ window.__ModuleLoader__.load({
           setObjections({ status: 'idle', rows: [], suppressed: [], kinds: [] });
         });
       };
-      useEffect(() => { probeHost(); }, []);
+      useEffect(() => {
+        probeHost();
+        if(advanced)return undefined;
+        const controller=new AbortController();
+        loadWorkspaceBinding(controller.signal);
+        return ()=>controller.abort();
+      }, []);
       const testHost = () => {
         if (pingPending) return;
         setPingPending(true);
@@ -2709,6 +2782,39 @@ window.__ModuleLoader__.load({
             }, t(state.status === 'error' ? 'retry' : 'refresh')))),
         h('main', { className: 'dm-content' },
           notice ? h('p', { className: 'dm-notice-line', role: 'status' }, notice) : null,
+          !advanced ? h('section',{className:'dm-workspace-binding','aria-busy':workspaceBinding.status==='loading'},
+            h('div',null,
+              h('h3',null,t('wbWorkspaceBindingTitle')),
+              h('p',{className:'dm-muted'},t('wbWorkspaceBindingIntro'))),
+            workspaceBinding.status==='loading'
+              ? h('p',{className:'dm-muted',role:'status'},t('wbWorkspaceBindingLoading'))
+              : workspaceBinding.status==='error'
+                ? h('p',{className:'dm-muted',role:'alert'},t('wbWorkspaceLoadError'))
+                : workspaceBinding.binding?.state==='bound'
+                  ? h('div',null,
+                      h('p',{className:'dm-workspace-binding-state'},t('wbWorkspaceBindingBound')+' '+(workspaceBinding.binding.label||t('wbWorkspaceBindingUnavailable'))),
+                      workspaceBinding.binding.available
+                        ? h('p',{className:'dm-muted'},t('wbWorkspaceSessionPending'))
+                        : h('p',{className:'dm-muted',role:'alert'},t('wbWorkspaceBindingUnavailable')),
+                      confirmWorkspaceUnbind
+                        ? h('div',{className:'dm-workspace-binding-actions'},
+                            h('button',{type:'button',className:'dm-refresh dm-danger',disabled:workspaceActionBusy,onClick:()=>saveWorkspaceBinding('unbind-workspace')},t('wbWorkspaceUnbindConfirm')),
+                            h('button',{type:'button',className:'dm-refresh',disabled:workspaceActionBusy,onClick:()=>setConfirmWorkspaceUnbind(false)},t('wbWorkspaceUnbindCancel')))
+                        : h('button',{type:'button',className:'dm-refresh',disabled:workspaceActionBusy||!workspaceBinding.binding.available,onClick:()=>setConfirmWorkspaceUnbind(true)},t('wbWorkspaceUnbind')))
+                  : h('div',null,
+                      !workspaceBinding.choices.available
+                        ? h('p',{className:'dm-muted'},t('wbWorkspaceBindingRegistryMissing'))
+                        : workspaceBinding.choices.items.length===0
+                          ? h('p',{className:'dm-muted'},t('wbWorkspaceBindingEmpty'))
+                          : h('label',{className:'dm-workspace-binding-choice'},
+                              h('span',null,t('wbWorkspaceChoice')),
+                              h('select',{value:workspaceChoice,onChange:event=>setWorkspaceChoice(event.target.value),disabled:workspaceActionBusy},
+                                workspaceBinding.choices.items.map(item=>h('option',{key:item.id,value:item.id},item.label))),
+                              h('button',{type:'button',className:'dm-refresh dm-primary',disabled:workspaceActionBusy||!workspaceChoice,onClick:()=>saveWorkspaceBinding('bind-workspace')},t(workspaceActionBusy?'wbWorkspaceBindingBusy':'wbWorkspaceBind'))),
+                      h('p',{className:'dm-muted'},t('wbWorkspaceBindingNotice'))),
+            workspaceNotice?h('p',{className:'dm-muted',role:'status'},workspaceNotice):null,
+            workspaceBinding.binding?.state==='bound'?h('p',{className:'dm-muted'},t('wbWorkspaceBindingNotice')):null)
+            : null,
           advanced && h('p', { className: 'dm-statusline', role: 'status', 'data-status': host.status },
             h('span', { className: 'dm-dot', 'aria-hidden': true }),
             h('span', null, hostLine(host, t))),
@@ -3081,6 +3187,14 @@ window.__ModuleLoader__.load({
       .dm-wb-person,.dm-wb-story,.dm-wb-dates,.dm-wb-timeline,.dm-wb-tools{min-width:0;overflow-wrap:anywhere}
       .dm-wb-person h1{font:600 1.15rem/1.4 system-ui,sans-serif;letter-spacing:.012em;margin:0;color:var(--wb-ink)}
       .dm-wb-person p{font-size:.9rem;line-height:1.5;margin:.2rem 0 0;color:var(--wb-muted);white-space:pre-line;max-width:72ch}
+      .dm-workspace-binding{display:grid;gap:.8rem;margin:0 0 1.25rem;padding:1rem 1.1rem;border:1px solid var(--wb-line);border-radius:.85rem;background:var(--dm-panel)}
+      .dm-workspace-binding h3{margin:0 0 .25rem;font-size:1rem;font-weight:600;color:var(--wb-ink)}
+      .dm-workspace-binding p{margin:0;line-height:1.65}
+      .dm-workspace-binding-state{font-size:.95rem;color:var(--wb-ink);font-weight:600}
+      .dm-workspace-binding-choice{display:grid;gap:.5rem;max-width:32rem}
+      .dm-workspace-binding-choice select{box-sizing:border-box;min-height:2.8rem;width:100%;padding:.45rem .65rem;border:1px solid var(--wb-line);border-radius:.55rem;background:var(--dm-panel);color:var(--wb-ink);font:inherit}
+      .dm-workspace-binding-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+      .dm-workspace-binding .dm-refresh{min-height:2.75rem}
       .dm-wb-hero{display:flex;align-items:center;gap:1.35rem;max-width:76rem;margin:0 auto 1.25rem;padding:1.15rem 1.35rem;border:1px solid var(--wb-line);border-radius:1rem;background:linear-gradient(115deg,var(--dm-panel),var(--wb-selected));min-width:0}
       .dm-wb-hero-avatar{flex:0 0 5rem;width:5rem;aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--wb-line);border-radius:1.35rem;background:var(--wb-selected);font-size:2.2rem;font-weight:500;color:var(--wb-ink)}
       .dm-wb-hero-copy{min-width:0;flex:1}.dm-wb-hero-copy>p{margin:0;color:var(--wb-ink);font-size:1rem;line-height:1.7;overflow-wrap:anywhere}
