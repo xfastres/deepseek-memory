@@ -1767,7 +1767,7 @@ test('[Isolated test host] a late turn uses the existing workspace diary timezon
   const trace=[];
   const now='2026-12-10T03:00:00.000Z';
   const adapter=applyCharacterHost(host.makePluginCtx('dsh-character-host',characterInject),{
-    dataDir:dir,characterDir,workspaceEnabled:true,now:()=>new Date(now),
+    dataDir:dir,characterDir,workspaceEnabled:true,requireExplicitBirth:false,now:()=>new Date(now),
     onEvent:(kind,fields)=>trace.push({kind,...fields}),
   });
   try {
