@@ -141,6 +141,8 @@ export function createCharacterHostAdapter({
   registerWorkspaceReader = null,
   getWorkspaceRegistry = null,
   getLiveSession = null,
+  getSessionController: getSessionControllerOption = null,
+  getUiWorkspace: getUiWorkspaceOption = null,
   evaluationProvider = null,
   l1SyncSource = null,
   ledgerRoot = null,
@@ -223,13 +225,15 @@ export function createCharacterHostAdapter({
     try { return typeof getLiveSession === 'function' ? getLiveSession(id) : lookupService(ctx,'sessions')?.get?.(id) ?? null; }
     catch { return null; }
   };
-  const bindingAuthority = binding => binding?.state === 'bound' ? ({
-    characterId:binding.character_id, workspaceId:binding.native_workspace_id, epoch:binding.revision,
+  const bindingAuthority = binding => binding?.state === 'bound' ? Object.freeze({
+    state:'bound',character_id:binding.character_id,
+    native_workspace_id:binding.native_workspace_id,revision:binding.revision,
   }) : null;
   const workspacePreflight = createRoleWorkspacePreflight({
     readScope:() => workspaceBindingSnapshot
       ? workspaceBindingSnapshot.state === 'bound'
-        ? {mode:'bound',...bindingAuthority(workspaceBindingSnapshot)}
+        ? {mode:'bound',characterId:workspaceBindingSnapshot.character_id,
+          workspaceId:workspaceBindingSnapshot.native_workspace_id,epoch:workspaceBindingSnapshot.revision}
         : {mode:'legacy-unbound'}
       : null,
     getWorkspaceRegistry:workspaceRegistry,

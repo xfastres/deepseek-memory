@@ -86,6 +86,12 @@ export function apply(ctx, config = {}) {
     getLiveSession: config.getLiveSession ?? (id => {
       try { return ctx.get?.('sessions')?.get?.(id) ?? null; } catch { return null; }
     }),
+    getSessionController: config.getSessionController ?? (() => {
+      try { return ctx.get?.('sessionController') ?? null; } catch { return null; }
+    }),
+    getUiWorkspace: config.getUiWorkspace ?? (() => {
+      try { return ctx.get?.('uiWorkspace') ?? null; } catch { return null; }
+    }),
     evaluationProvider: config.evaluationProvider ?? null,
     l1SyncSource: config.l1SyncSource ?? null,
     ledgerRoot: config.ledgerRoot ?? null,
