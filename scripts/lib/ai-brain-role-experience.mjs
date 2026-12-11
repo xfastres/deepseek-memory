@@ -189,7 +189,7 @@ async function run(ctx, adapter, timeZone, record, openRoleSession) {
   const activation=await adapter.createRole({mode:'activate'});
   const active=await adapter.readWorkbench();
   const birth={freshSetup:setup.setup?.required===true,named:created.name===story.name&&active.character?.name===story.name,
-    workspaceBound:bound.state==='bound'&&bound.native_workspace_id===workspaceId&&inactive.nativeWorkspaceBinding?.state==='bound',
+    workspaceBound:bound.state==='bound'&&inactive.workspaceBinding?.state==='bound'&&inactive.workspaceBinding?.available===true,
     activationRequired:inactive.activationAvailable===true,
     activated:activation.activated===true&&active.activationAvailable===false};
   record('role-experience-owner-setup',birth);

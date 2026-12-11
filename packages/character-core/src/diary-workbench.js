@@ -172,7 +172,7 @@ function episodeLine(row,index) {
     return later?'后来，我把另一段经历也记了下来：'+text:'今天发生的一件事，我想留在日记里：'+text;
   }
   if(row.source_kind==='inferred') {
-    return later?'后来，我又想到一个尚未证实的可能：'+text:'我当时有个还没证实的猜想：'+text;
+    return later?'后来，我又想到一个还没证实的猜想：'+text:'我当时有个还没证实的猜想：'+text;
   }
   return later?'另外，这件事也留在了我的印象里：'+text:'今天，这件事也留在了我的印象里：'+text;
 }
