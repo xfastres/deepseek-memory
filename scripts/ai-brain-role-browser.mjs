@@ -91,9 +91,16 @@ async function walkRole(page, launch, folder) {
   await role.fill(roleName);
   await clickKey(create);
   await heading(roleName).waitFor();
-  phase = 'unbound Now directs the owner to Manage and fits 360px';
-  const inactive = panel.getByRole('region', { name:nowName });
-  await inactive.getByRole('heading', {name:name('Bind a DSH project first', '先绑定一个 DSH 项目')}).waitFor();
+  phase = 'unbound Now status container appears';
+  const inactive=panel.locator('.dm-wb-home-status');
+  await inactive.waitFor();
+  phase = 'unbound Now exposes the native project-binding reason';
+  const statusHeading=inactive.locator('h3');
+  await statusHeading.waitFor();
+  const statusText=(await statusHeading.textContent()??'').trim();
+  console.log(JSON.stringify({unboundNowStatus:statusText}));
+  assert.match(statusText,name('Bind a DSH project first','先绑定一个 DSH 项目'));
+  phase = 'unbound Now hero and Manage action are available';
   await panel.locator('.dm-wb-hero-avatar').waitFor();
   const manageCta=inactive.getByRole('button',{name:name('Open Manage','前往管理')});
   assert.equal(await inactive.getByRole('button',{name:name('Enable character conversations','启用角色交流')}).count(),0,
@@ -121,9 +128,9 @@ async function walkRole(page, launch, folder) {
   const now = primary.getByRole('button', { name: nowName });
   const diary = primary.getByRole('button', { name: diaryName });
   await now.click();
-  await panel.getByRole('region',{name:nowName}).getByRole('heading',{
-    name:name('Bind a DSH project first','先绑定一个 DSH 项目'),
-  }).waitFor();
+  await panel.locator('.dm-wb-home-status h3').waitFor();
+  assert.match((await panel.locator('.dm-wb-home-status h3').textContent()??'').trim(),
+    name('Bind a DSH project first','先绑定一个 DSH 项目'));
   await take('02b-unbound-now.png');
   await now.focus();
   await page.keyboard.press('Tab');
@@ -215,7 +222,9 @@ async function verifyColdRole(page, launch) {
   console.log(JSON.stringify({ coldRoleFirstRead: nowStatus }));
   assert.equal(nowStatus, 200);
   await panel.getByRole('heading', { name: roleName, exact: true }).waitFor();
-  await panel.getByRole('heading', { name: name('Bind a DSH project first', '先绑定一个 DSH 项目') }).waitFor();
+  await panel.locator('.dm-wb-home-status h3').waitFor();
+  assert.match((await panel.locator('.dm-wb-home-status h3').textContent()??'').trim(),
+    name('Bind a DSH project first','先绑定一个 DSH 项目'));
 
   phase = 'first diary read after restarting installed host';
   const diary = panel.getByRole('navigation', { name: spaceName }).getByRole('button', { name: diaryName });

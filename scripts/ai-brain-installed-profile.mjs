@@ -144,7 +144,11 @@ async function main() {
       assert.equal(born.role.name, roleName);
       const pending = await getJson(access, workbench, 200, 'character Host profile after setup');
       assert.equal(pending.workspace.character.name, roleName);
-      assert.equal(pending.workspace.activationAvailable, true, 'install does not activate role conversation');
+      assert.equal(pending.workspace.activationAvailable,false,'an unbound project must not expose activation');
+      assert.equal(pending.workspace.conversationState,'needs-workspace-binding',
+        'the newly created role remains gated until the owner binds a native DSH project');
+      assert.equal(pending.workspace.workspaceBinding?.state,'unbound',
+        'profile installation must not invent a native project binding');
     });
 
     const keptPaths = ['identity.json', 'journal.jsonl'].map(name => join(character, name));
