@@ -93,11 +93,14 @@ async function walkRole(page, launch, folder) {
   await heading(roleName).waitFor();
   phase = 'verify native Workspace binding API in installed DSH';
   const bindingProbe=await page.evaluate(async()=>{
-    const response=await fetch('/api/dsh-memory/character/workspace?view=binding',{credentials:'same-origin'});
+    const response=await fetch('/api/dsh-memory/character/workspace?includeWorkspaces=1',{credentials:'same-origin'});
     const body=await response.json().catch(()=>null);
-    return {status:response.status,available:body?.binding?.available===true,
-      state:body?.binding?.binding?.state??null,
-      choiceCount:Array.isArray(body?.binding?.workspaces)?body.binding.workspaces.length:-1};
+    const workspace=body?.workspace;
+    const binding=workspace?.workspaceBinding;
+    const choices=workspace?.availableWorkspaces;
+    return {status:response.status,available:binding?.available===true,
+      state:binding?.state??null,
+      choiceCount:Array.isArray(choices?.items)?choices.items.length:-1};
   });
   console.log(JSON.stringify({nativeWorkspaceBindingProbe:bindingProbe}));
   assert.equal(bindingProbe.status,200,'installed CharacterHost exposes the native Workspace binding route');
