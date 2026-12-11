@@ -303,6 +303,11 @@ export function readWorkbenchProjection(result,{day,before,limit=18,timeZone:con
     focus:boundedText(recents.find(row=>row.type==='interest_event')?.payload.topic) || null,
     relationship:state.identity.initial_context.relationship_note,
     ...(details?{look:details.look,background:details.background,voiceGuides:details.voiceGuides}:{}),
+    values:state.identity.constitution.values,
+    voiceGuides:state.identity.constitution.voice_guides,
+    personalityChanges:(state.growth_history ?? []).slice(-4).map(item=>({
+      trait:item.trait,day:calendarDay(item.at,timeZone),
+    })),
     interests:state.interests.filter(item=>item.floor>0).slice(0,5).map(item=>item.topic),
     opinions:state.opinions.slice(-4).map(item=>({topic:item.topic,position:item.position}))};
   const legacyProfileRecorded=result.events.some(row=>['rename_character','role_setup_identity'].includes(row.type));
@@ -329,5 +334,6 @@ export function readWorkbenchProjection(result,{day,before,limit=18,timeZone:con
       return [{day:calendarDay(row.occurred_at,diary.zone),...source(row,titleOf(row))}];
     });
   }
-  return {character,legacyProfileRecorded,archive:{days,nextBefore:hasMore?days.at(-1).day:null},diary,experiences,growth};
+  return {today:calendarDay(result.view.now,timeZone),character,legacyProfileRecorded,
+    archive:{days,nextBefore:hasMore?days.at(-1).day:null},diary,experiences,growth};
 }

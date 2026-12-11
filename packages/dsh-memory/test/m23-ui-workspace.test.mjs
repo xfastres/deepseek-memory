@@ -62,7 +62,11 @@ const ws=(url,version='accepted')=>{
   const day=url.searchParams.get('day')??days[0];
   return {
     conversationState:'active',
-    character:{name:'Test character',intro:'A verified introduction',emotion:null,focus:null},
+    today:allDays[0],
+    character:{name:'Test character',intro:'A verified introduction',emotion:'平静',focus:'Recorded focus',relationship:'自然形成的关系记录',
+      values:['Honesty','Curiosity'],voiceGuides:['Speak naturally','Disagree gently'],
+      personalityChanges:[{trait:'openness',day:allDays[0]}],
+      interests:['Music'],opinions:[{topic:'Learning',position:'值得持续探索'}]},
     archive:{days:days.map(day=>({day,zone:'Asia/Shanghai',recordedAt:day+'T18:00:00Z'})),nextBefore:filtered.length>limit?days.at(-1):null},
     diary:day&&allDays.includes(day)?{day,zone:'Asia/Shanghai',recordedAt:day+'T18:00:00Z',backfilled:false,revision:'opaque-private-version',paragraphs:[version+' '+day],sources:[{id:'private-id-001',kind:'episode',title:'Earlier conversation'}]}:null,
     experiences:[{id:'event-1',day:allDays[0],title:'Verified shared moment',kind:'episode'}],
@@ -85,8 +89,14 @@ test('the existing slot opens at Now and archive navigation retains all older di
   assert.ok(h.reqs.some(p=>p.includes('before=2026-12-09')));assert.match(text(t),/accepted 2026-12-08/);
   button(t,'2026-12-05').props.onClick();t=await h.settle();assert.match(text(t),/accepted 2026-12-05/);assert.doesNotMatch(text(t),/accepted 2026-12-08/);
   button(t,'关于她').props.onClick();t=await h.settle();
-  button(t,'共同经历').props.onClick();t=await h.settle();assert.match(text(t),/Verified shared moment/);assert.doesNotMatch(text(t),/accepted 2026/);
-  button(t,'成长轨迹').props.onClick();t=await h.settle();assert.match(text(t),/Recorded interest/);
+  assert.equal(nodes(t).filter(n=>n.type==='nav').length,1,'About has no nested navigation');
+  for(const title of ['关于她','我们的关系','我的性格','我在意的事'])assert.ok(nodes(t).some(n=>n.type==='h2'&&text(n)===title),title+' is a first-class About area');
+  assert.match(text(t),/Speak naturally/);assert.match(text(t),/开放与探索/);
+  assert.doesNotMatch(text(t),/共同经历|成长轨迹/);
+  button(t,'此刻').props.onClick();t=await h.settle();
+  assert.match(text(t),/今天的片段/);assert.match(text(t),/Verified shared moment/);
+  assert.match(text(t),/此刻的她/);assert.match(text(t),/平静/);assert.match(text(t),/Recorded focus/);
+  assert.doesNotMatch(text(t),/最近的日记|继续聊天/);
 });
 test('Now shows only fresh owner-projected state; untrusted session targets never become an action', async () => {
   let quiet=false;
@@ -98,7 +108,8 @@ test('Now shows only fresh owner-projected state; untrusted session targets neve
     return ok(data);
   });
   await h.setup();let panel=await h.settle();
-  assert.match(text(panel),/给蓝风铃配一条绳/);assert.doesNotMatch(text(panel),/期待|当下心情/,'do not publish an internal mood label as speech');
+  assert.match(text(panel),/给蓝风铃配一条绳/);assert.match(text(panel),/期待/);
+  assert.match(text(panel),/此刻感受/,'the mood is shown as state metadata, not character speech');
   assert.doesNotMatch(text(panel),/accepted 2026|private-room|wrong-workspace|private-id-001/);
   assert.deepEqual(h.services,[]);assert.equal(nodes(panel).filter(n=>n.type==='a').length,0);
   assert.match(text(panel),/手动选择项目并不能隔离角色记忆/,'no unverified one-click chat target');
@@ -137,23 +148,23 @@ test('native Workspace capability alone never opens an unbound or temporary conv
 
 test('an empty day is quiet: a diary marker without a visible source is not promoted as a new entry',async()=>{
   let evidenced=false;
-  const h=harness(u=>{const data=ws(u);data.character={name:'小满'};
+  const h=harness(u=>{const data=ws(u);data.character={name:'小满'};data.experiences=[];
     data.diary.sources=evidenced?[{id:'owner-visible',title:'Blue wind chime'}]:[{title:'Unresolved'}];
     return ok(data);});
-  await h.setup();let p=await h.settle();assert.match(text(p),/还没有可展示的近况/);
+  await h.setup();let p=await h.settle();assert.match(text(p),/今天还没有可展示的共同片段/);
   assert.doesNotMatch(text(p),/最近的日记|Unresolved|accepted 2026|生日|当下心情/);
+  assert.ok(!nodes(p).some(n=>n.type==='button'&&text(n).startsWith('最近的日记')),'Now has no duplicate diary shortcut');
   evidenced=true;button(p,'刷新').props.onClick();p=await h.settle();
-  const link=nodes(p).find(n=>n.type==='button'&&text(n).startsWith('最近的日记'));
-  assert.ok(link);link.props.onClick();p=await h.settle();
-  assert.match(h.reqs.at(-1),/day=2026-12-20/);assert.match(text(p),/accepted 2026-12-20/);
+  button(p,'日记').props.onClick();p=await h.settle();
+  assert.match(h.reqs.at(-1),/limit=12/);assert.match(text(p),/accepted 2026-12-20/);
 });
 
-test('a growth-to-diary link opens the clicked day, not the archive page visited before About',async()=>{
+test('About has exactly four content areas and no duplicate chat or diary entry points',async()=>{
   const h=harness(u=>ok(ws(u)));await h.setup();let p=await h.settle();
-  button(p,'日记').props.onClick();p=await h.settle();button(p,allDays[4]).props.onClick();p=await h.settle();
-  button(p,'关于她').props.onClick();p=await h.settle();button(p,'成长轨迹').props.onClick();p=await h.settle();
-  button(p,'查看当天日记').props.onClick();p=await h.settle();
-  assert.match(text(p),/accepted 2026-12-20/);assert.doesNotMatch(text(p),/accepted 2026-12-16/);
+  button(p,'关于她').props.onClick();p=await h.settle();
+  assert.equal(nodes(p).filter(n=>n.type==='nav').length,1);
+  assert.deepEqual(nodes(p).filter(n=>n.type==='h2').map(text).slice(-4),['关于她','我们的关系','我的性格','我在意的事']);
+  assert.doesNotMatch(text(p),/共同经历|成长轨迹|翻看日记|继续聊天/);
 });
 
 test('a legacy profile can still be completed from About without creating a second role',async()=>{
@@ -171,7 +182,9 @@ test('a legacy profile can still be completed from About without creating a seco
   name.props.onChange({target:{value:'小满'}});p=await h.settle();
   await nodes(p).find(n=>n.type==='form').props.onSubmit({preventDefault(){}});p=await h.settle();
   assert.equal(submitted.mode,'complete-legacy');assert.equal(submitted.name,'小满');
-  assert.match(text(p),/小满/);assert.match(text(p),/原来的出生寄语/);
+  assert.match(text(p),/小满/);
+  button(p,'关于她').props.onClick();p=await h.settle();
+  assert.match(text(p),/原来的出生寄语/);
   assert.deepEqual(h.services,[]);
 });
 
@@ -201,13 +214,13 @@ test('the inactive Now view keeps the role home without showing unverified updat
   });
   await h.setup();
   const panel=await h.settle();
-  const home=nodes(panel).find(n=>n.props.className==='dm-wb-home');
-  assert.ok(home,'inactive uses the same role home as active');
-  assert.ok(nodes(home).some(n=>n.props.className==='dm-wb-home-monogram'));
-  assert.match(text(home),/尚未启用角色交流/);
-  assert.doesNotMatch(text(home),/unverified activity|accepted 2026|private-id/);
-  assert.match(text(home),/手动选择项目不能隔离角色记忆/);
-  assert.ok(button(home,'启用角色交流'));
+  const hero=nodes(panel).find(n=>n.props.className==='dm-wb-hero');
+  assert.ok(hero,'inactive uses the same identity header as active');
+  assert.ok(nodes(hero).some(n=>n.props.className==='dm-wb-hero-avatar'));
+  assert.match(text(panel),/尚未启用角色交流/);
+  assert.doesNotMatch(text(panel),/unverified activity|accepted 2026|private-id/);
+  assert.match(text(panel),/手动选择项目不能隔离角色记忆/);
+  assert.ok(button(panel,'启用角色交流'));
   assert.equal(h.reqs.length,1);
   assert.deepEqual(h.services,[]);
 });
@@ -480,8 +493,8 @@ test('a real S3 projection links an ordinary diary source without promoting it t
   assert.doesNotMatch(text(panel),/Other workspace note/);
   assert.ok(!nodes(panel).some(n=>n.type==='button' && text(n)==='Speculative note'));
   button(panel,'关于她').props.onClick();panel=await h.settle();
-  button(panel,'共同经历').props.onClick(); panel=await h.settle();
-  assert.doesNotMatch(text(panel),/Blue wind chime/,'the tab alone does not promote routine entries');
+  assert.equal(nodes(panel).filter(n=>n.type==='nav').length,1);
+  assert.doesNotMatch(text(panel),/Blue wind chime/,'About does not promote ordinary diary sources into the profile');
   button(panel,'日记').props.onClick(); panel=await h.settle();
   button(panel,'Blue wind chime').props.onClick(); panel=await h.settle();
   const selected=nodes(panel).find(n=>n.props['data-selected-source']==='true');
@@ -551,7 +564,8 @@ test('first use hides the empty tabs and opens Now after creation without silent
   await form.props.onSubmit({preventDefault(){}});panel=await h.settle();
   assert.equal(saved.name,'小满');assert.equal(saved.preset,'warm');assert.match(text(panel),/小满/);
   assert.equal(button(panel,'此刻').props['aria-current'],'page');
-  assert.match(text(panel),/出生寄语/);assert.match(text(panel),/你好，愿我们慢慢认识彼此。/u);
+  button(panel,'关于她').props.onClick();panel=await h.settle();
+  assert.match(text(panel),/初始寄语/);assert.match(text(panel),/你好，愿我们慢慢认识彼此。/u);
   assert.equal(h.reqs.filter(p=>p.includes('/settings')).length,0);
 });
 
