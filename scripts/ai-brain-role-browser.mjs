@@ -91,6 +91,18 @@ async function walkRole(page, launch, folder) {
   await role.fill(roleName);
   await clickKey(create);
   await heading(roleName).waitFor();
+  phase = 'verify native Workspace binding API in installed DSH';
+  const bindingProbe=await page.evaluate(async()=>{
+    const response=await fetch('/api/dsh-memory/character/workspace?view=binding',{credentials:'same-origin'});
+    const body=await response.json().catch(()=>null);
+    return {status:response.status,available:body?.binding?.available===true,
+      state:body?.binding?.binding?.state??null,
+      choiceCount:Array.isArray(body?.binding?.workspaces)?body.binding.workspaces.length:-1};
+  });
+  console.log(JSON.stringify({nativeWorkspaceBindingProbe:bindingProbe}));
+  assert.equal(bindingProbe.status,200,'installed CharacterHost exposes the native Workspace binding route');
+  assert.equal(bindingProbe.available,true,'production plugin can read the DSH workspaceRegistry');
+  assert.equal(bindingProbe.state,'unbound','a newly created role starts without an invented project binding');
   phase = 'unbound Now status container appears';
   const inactive=panel.locator('.dm-wb-home-status');
   await inactive.waitFor();
