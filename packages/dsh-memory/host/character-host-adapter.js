@@ -1044,6 +1044,53 @@ export function createCharacterHostAdapter({
 
   const workspaceIsVisible = () => workspaceEnabled && workspaceRegistered && !closed;
 
+  async function openRoleSession(opened) {
+    const binding=await refreshWorkspaceBinding(opened);
+    const authority=bindingAuthority(binding);
+    if (!authority || !await roleProjectMembership({authority,kind:'workspace'})) {
+      throw Object.assign(new Error('a verified DSH project binding is required'),{code:'role-workspace-unbound'});
+    }
+    if (!runtimeActive || !captureEnabled()) {
+      throw Object.assign(new Error('enable role conversations before opening a role session'),{code:'role-not-activated'});
+    }
+    const controller=typeof getSessionControllerOption==='function'
+      ? getSessionControllerOption() : lookupService(ctx,'sessionController');
+    const ui=typeof getUiWorkspaceOption==='function'
+      ? getUiWorkspaceOption() : lookupService(ctx,'uiWorkspace');
+    if (typeof controller?.create!=='function' || typeof ui?.openSession!=='function') {
+      throw Object.assign(new Error('native session navigation is unavailable'),{code:'native-session-unavailable'});
+    }
+    const created=await controller.create({workspaceId:binding.native_workspace_id});
+    const sessionId=created?.sessionId;
+    if (typeof sessionId!=='string' || !sessionId) {
+      throw Object.assign(new Error('native session creation failed'),{code:'native-session-unavailable'});
+    }
+    const live=liveSession(sessionId);
+    const member=await workspacePreflight.session(sessionId);
+    if (!live || member.status!=='workspace-member') {
+      try { await workspaceRegistry()?.archiveSession?.(sessionId); } catch {}
+      throw Object.assign(new Error('created session is not a verified member of the bound project'),{code:'native-session-unavailable'});
+    }
+    await opened.grantWorkspaceSession({sessionId,expectedRevision:binding.revision,grantedAt:now().toISOString()});
+    await refreshWorkspaceBinding(opened);
+    if (!await roleProjectMembership({authority,kind:'session',sessionId})) {
+      normalSessionGrants.delete(sessionId);
+      await opened.revokeWorkspaceSession({sessionId,expectedRevision:binding.revision}).catch(()=>{});
+      throw Object.assign(new Error('native session authorization could not be verified'),{code:'native-session-unavailable'});
+    }
+    try {
+      // DSH owns the conversation UI; AI Brain never renders a second chat client.
+      await ui.openSession(sessionId);
+    } catch (error) {
+      normalSessionGrants.delete(sessionId);
+      await opened.revokeWorkspaceSession({sessionId,expectedRevision:binding.revision}).catch(()=>{});
+      try { await workspaceRegistry()?.archiveSession?.(sessionId); } catch {}
+      throw Object.assign(new Error('could not open the native DSH session'),{code:'native-session-unavailable',cause:error});
+    }
+    emit('character:workspace-session-opened',{characterId:identity.character_id,workspaceRevision:binding.revision});
+    return {opened:true};
+  }
+
   async function createRole(body) {
     if (!workspaceIsVisible() || !requireExplicitBirth) throw Object.assign(new Error('role setup unavailable'),{code:'character-workspace-unavailable'});
     const {mode='create',...fields}=body;
@@ -1088,9 +1135,21 @@ export function createCharacterHostAdapter({
       emit('character:workspace-unbound',{characterId:identity.character_id,revision:result.revision});
       return {state:'unbound',revision:result.revision};
     }
+    if(mode==='open-role-session'){
+      if(Object.keys(fields).length!==0)throw Object.assign(new Error('invalid role session request'),{code:'invalid-role-setup'});
+      const opened=await ensureOpen({existingOnly:true});
+      return openRoleSession(opened);
+    }
     if(mode==='activate'){
       if(!activationRequired||Object.keys(fields).length)throw Object.assign(new Error('invalid role setup'),{code:'invalid-role-setup'});
       const opened=await ensureOpen({existingOnly:true});
+      if (requiresNativeBinding) {
+        const binding=await refreshWorkspaceBinding(opened);
+        if (binding.state!=='bound' ||
+          !await roleProjectMembership({authority:bindingAuthority(binding),kind:'workspace'})) {
+          throw Object.assign(new Error('bind a verified DSH project before activation'),{code:'role-workspace-unbound'});
+        }
+      }
       const result=await opened.activateRuntime(now().toISOString());
       runtimeActive=result.activated===true;
       return result;
