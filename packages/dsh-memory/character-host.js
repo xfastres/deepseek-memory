@@ -82,10 +82,10 @@ export function apply(ctx, config = {}) {
     timeZone: config.timeZone ?? undefined,
     registerWorkspaceReader: config.workspaceEnabled === true
       ? securityContext.registerCharacterWorkspace : null,
-    getWorkspaceRegistry: nativeWorkspace.current,
-    getLiveSession: id => {
+    getWorkspaceRegistry: config.getWorkspaceRegistry ?? nativeWorkspace.current,
+    getLiveSession: config.getLiveSession ?? (id => {
       try { return ctx.get?.('sessions')?.get?.(id) ?? null; } catch { return null; }
-    },
+    }),
     evaluationProvider: config.evaluationProvider ?? null,
     l1SyncSource: config.l1SyncSource ?? null,
     ledgerRoot: config.ledgerRoot ?? null,
