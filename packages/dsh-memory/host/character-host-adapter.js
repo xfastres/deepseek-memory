@@ -764,7 +764,8 @@ export function createCharacterHostAdapter({
   // Join only already pending work in the current workspace.
   function scheduleTurnWrite(session, sessionId, turnNumber, reflection = null) {
     const meta = trackSession(session);
-    const workspaceId = normalizeWorkspaceId(meta?.workspaceId,defaultWorkspaceId);
+    const workspaceId = requiresNativeBinding && workspaceBindingSnapshot?.state==='bound'
+      ? workspaceBindingSnapshot.workspace_id : normalizeWorkspaceId(meta?.workspaceId,defaultWorkspaceId);
     const pending = pendingTurnsByWorkspace.get(workspaceId) ?? new Set();
     pendingTurnsByWorkspace.set(workspaceId,pending);
     const task = scheduleWrite(()=>recordCompletedTurn(sessionId,turnNumber,{reflection}));
