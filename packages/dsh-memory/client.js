@@ -35,7 +35,11 @@ window.__ModuleLoader__.load({
       wbWorkspaceBindingBusy:'正在保存…', wbWorkspaceBindingSuccess:'项目绑定已保存。',
       wbWorkspaceUnbindingSuccess:'项目绑定已解除。', wbWorkspaceChoice:'选择 DSH 项目',
       wbWorkspaceBindingLoading:'正在读取项目列表…',
-      wbWorkspaceSessionPending:'项目归属已保存；会话级授权仍在接入，暂不将此状态视为角色交流已启用。',
+      wbWorkspaceSessionPending:'项目归属已保存。每个角色会话都需要通过 DSH 原生入口单独授权。',
+      wbWorkspaceActivateFirst:'先返回「此刻」启用角色交流。',
+      wbWorkspaceResumeFirst:'角色交流已暂停，请先恢复自动记忆。',
+      wbWorkspaceOpenSession:'在 DSH 中打开角色会话',
+      wbWorkspaceSessionOpened:'已在 DSH 中打开角色会话。',
 
       wbChatManual:'这里还无法验证角色会话。手动选择项目并不能隔离角色记忆，试聊请使用测试资料。',
       wbNotActive:'尚未启用角色交流', wbPaused:'角色交流已暂停', wbPausedHint:'目前不会记录新的角色交流。你仍可以翻看以前的日记。',
@@ -169,7 +173,11 @@ window.__ModuleLoader__.load({
       wbWorkspaceBindingBusy:'Saving…', wbWorkspaceBindingSuccess:'Project binding saved.',
       wbWorkspaceUnbindingSuccess:'Project binding removed.', wbWorkspaceChoice:'Choose a DSH project',
       wbWorkspaceBindingLoading:'Loading projects…',
-      wbWorkspaceSessionPending:'Project ownership is saved; session-level authorization is still being integrated. This does not mean character conversations are enabled.',
+      wbWorkspaceSessionPending:'Project ownership is saved. Each role session must be authorized individually through the native DSH entry point.',
+      wbWorkspaceActivateFirst:'Return to “Now” to enable character conversations.',
+      wbWorkspaceResumeFirst:'Character conversations are paused. Resume automatic memory first.',
+      wbWorkspaceOpenSession:'Open a role session in DSH',
+      wbWorkspaceSessionOpened:'A role session has been opened in DSH.',
 
       wbChatManual:'This page can’t verify a character conversation yet. Choosing a project manually doesn’t isolate character memory. Use test data when trying chat.',
       wbNotActive:'Character conversations are not enabled yet', wbPaused:'Character conversations are paused', wbPausedHint:'New character conversations are not being recorded. Your earlier diaries are still available.',
@@ -2149,7 +2157,7 @@ window.__ModuleLoader__.load({
       const [pingPending, setPingPending] = useState(false);
       const [migrating, setMigrating] = useState(false);
       const [host, setHost] = useState({ status: 'probing', count: 0, head: null, reason: '' });
-      const [workspaceBinding, setWorkspaceBinding] = useState({status:'idle',binding:null,choices:{available:false,items:[]}});
+      const [workspaceBinding, setWorkspaceBinding] = useState({status:'idle',binding:null,choices:{available:false,items:[]},runtimeActive:false,conversationState:'needs-workspace-binding'});
       const [workspaceChoice, setWorkspaceChoice] = useState('');
       const [workspaceActionBusy, setWorkspaceActionBusy] = useState(false);
       const [confirmWorkspaceUnbind, setConfirmWorkspaceUnbind] = useState(false);
@@ -2166,7 +2174,8 @@ window.__ModuleLoader__.load({
             ? view.workspaceBinding : {state:'unbound',revision:0,available:false,label:null};
           const choices=view.availableWorkspaces && Array.isArray(view.availableWorkspaces.items)
             ? view.availableWorkspaces : {available:false,items:[]};
-          setWorkspaceBinding({status:'ready',binding,choices});
+          setWorkspaceBinding({status:'ready',binding,choices,runtimeActive:view.runtimeActive===true,
+            conversationState:typeof view.conversationState==='string'?view.conversationState:'unknown'});
           setWorkspaceChoice(old=>choices.items.some(item=>item.id===old)?old:choices.items[0]?.id||'');
         },()=>{
           if(signal?.aborted)return;
@@ -2178,12 +2187,19 @@ window.__ModuleLoader__.load({
         const binding=workspaceBinding.binding;
         if(mode==='bind-workspace'&&(!workspaceChoice||binding.state!=='unbound'))return;
         if(mode==='unbind-workspace'&&binding.state!=='bound')return;
+        if(mode==='open-role-session'&&(binding.state!=='bound'||!binding.available||
+          workspaceBinding.conversationState!=='active'))return;
         setWorkspaceActionBusy(true);setWorkspaceNotice('');
         try {
-          await createHostClient(fetch).createRole(mode==='bind-workspace'
+          const payload=mode==='bind-workspace'
             ? {mode,nativeWorkspaceId:workspaceChoice,expectedRevision:binding.revision}
-            : {mode,expectedRevision:binding.revision});
+            : mode==='unbind-workspace' ? {mode,expectedRevision:binding.revision} : {mode};
+          await createHostClient(fetch).createRole(payload);
           setConfirmWorkspaceUnbind(false);
+          if(mode==='open-role-session'){
+            setWorkspaceNotice(t('wbWorkspaceSessionOpened'));
+            return;
+          }
           setWorkspaceNotice(t(mode==='bind-workspace'?'wbWorkspaceBindingSuccess':'wbWorkspaceUnbindingSuccess'));
           await loadWorkspaceBinding();
           probeHost();
@@ -2798,7 +2814,15 @@ window.__ModuleLoader__.load({
                         ? t('wbWorkspaceBindingBound')+' '+workspaceBinding.binding.label
                         : t('wbWorkspaceBindingUnavailable')),
                       workspaceBinding.binding.available
-                        ? h('p',{className:'dm-muted'},t('wbWorkspaceSessionPending'))
+                        ? h('div',{className:'dm-workspace-binding-session'},
+                            h('p',{className:'dm-muted'},workspaceBinding.conversationState==='paused'
+                              ? t('wbWorkspaceResumeFirst')
+                              : workspaceBinding.conversationState==='active'
+                                ? t('wbWorkspaceSessionPending') : t('wbWorkspaceActivateFirst')),
+                            workspaceBinding.conversationState==='active'
+                              ? h('button',{type:'button',className:'dm-refresh dm-primary',
+                                  disabled:workspaceActionBusy,onClick:()=>saveWorkspaceBinding('open-role-session')},
+                                  t(workspaceActionBusy?'wbWorkspaceBindingBusy':'wbWorkspaceOpenSession')):null)
                         : h('p',{className:'dm-muted',role:'alert'},t('wbWorkspaceBindingUnavailable')),
                       confirmWorkspaceUnbind
                         ? h('div',{className:'dm-workspace-binding-actions'},
@@ -3199,6 +3223,7 @@ window.__ModuleLoader__.load({
       .dm-workspace-binding-choice{display:grid;gap:.5rem;max-width:32rem}
       .dm-workspace-binding-choice select{box-sizing:border-box;min-height:2.8rem;width:100%;padding:.45rem .65rem;border:1px solid var(--dm-border-strong);border-radius:.55rem;background:var(--dm-bg-soft);color:var(--dm-text);font:inherit}
       .dm-workspace-binding-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+      .dm-workspace-binding-session{display:grid;gap:.65rem;justify-items:start}
       .dm-workspace-binding .dm-refresh{min-height:2.75rem}
       .dm-wb-hero{display:flex;align-items:center;gap:1.35rem;max-width:76rem;margin:0 auto 1.25rem;padding:1.15rem 1.35rem;border:1px solid var(--wb-line);border-radius:1rem;background:linear-gradient(115deg,var(--dm-panel),var(--wb-selected));min-width:0}
       .dm-wb-hero-avatar{flex:0 0 5rem;width:5rem;aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--wb-line);border-radius:1.35rem;background:var(--wb-selected);font-size:2.2rem;font-weight:500;color:var(--wb-ink)}
