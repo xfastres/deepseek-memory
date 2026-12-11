@@ -18,6 +18,14 @@ import { createInjectionLog } from './injection-log.js';
 export const CONTEXT_NAME = 'dsh-memory';
 export const DEFAULT_LIMIT = 6;
 export const DEFAULT_BUDGET = 800;
+
+// The caller compares against the current, visibility-filtered ledger while
+// holding its read fence. A stable memory ID is not a stable content version.
+export function changedPromptMemoryIds(compiledVersions, liveVersions) {
+  return [...compiledVersions].filter(([id, version]) =>
+    typeof version !== 'string' || version.length === 0 || liveVersions.get(id) !== version,
+  ).map(([id]) => id);
+}
 // Reserve the maximum width permitted by the engine's HANDLE_PATTERN.
 const HANDLE_PLACEHOLDER = 'M#' + 'x'.repeat(128) + '~' + 'x'.repeat(64);
 

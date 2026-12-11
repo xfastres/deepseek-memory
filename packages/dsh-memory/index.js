@@ -25,7 +25,7 @@ import {
   readJsonBody,
   writeJson,
 } from './host/http-app.js';
-import { CONTEXT_NAME, createInjectionRuntime } from './host/injection.js';
+import { CONTEXT_NAME, changedPromptMemoryIds, createInjectionRuntime } from './host/injection.js';
 import { loadConfig, resolveConstraints } from './host/constraints.js';
 import { ENGINE_TOOL_SCHEMAS, detectPII, redactSecrets, scanSecrets } from '../memory-engine/src/index.js';
 import { createInferenceGuard, modelTargetOf, sessionIdOf, sessionStartInfo, OutboundBoundaryError } from './host/inference-guard.js';
@@ -511,7 +511,7 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
         || (ids.length === 1 && ids[0] !== compiled.sessionId)) {
       throw new OutboundBoundaryError();
     }
-    if (compiled.memoryIds.size === 0) return;
+    if (compiled.memoryVersions.size === 0) return;
 
     let fence = sharedFences?.get('l1');
     let ownsFence = false;
@@ -526,19 +526,20 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
       const ui = app.service.createUiContext({ workspaceId: compiled.workspaceId ?? null });
       const activeRows = app.service.engine.trustedList(ui).memories ?? [];
       const liveSuppressed = await app.runtime.suppressedIds();
-      const activeIds = new Set(
+      const suppressedNow = new Set(liveSuppressed);
+      const activeVersions = new Map(
         activeRows
-          .filter(memory => promptSafe(memory) && !liveSuppressed.includes(memory.memory_id))
-          .map(memory => memory.memory_id),
+          .filter(memory => promptSafe(memory) && !suppressedNow.has(memory.memory_id))
+          .map(memory => [memory.memory_id, memory.last_change_id]),
       );
-      const retractedIds = [...compiled.memoryIds].filter(id => !activeIds.has(id));
+      const retractedIds = changedPromptMemoryIds(compiled.memoryVersions, activeVersions);
       if (retractedIds.length > 0) {
         trace.emit('outbound:retracted-before-send', {
           sessionId: compiled.sessionId,
           turn: compiled.turn,
           retractedIds,
         });
-        const err = new Error('Compiled memory was retracted before model dispatch.');
+        const err = new Error('Compiled memory was changed or retracted before model dispatch.');
         err.name = 'MemoryRetractedError';
         err.code = 'MEMORY_RETRACTED_BEFORE_SEND';
         err.status = 409;
@@ -578,9 +579,11 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
       if (closed || !bound || !compiled || signal.aborted || bound.sessionId !== compiled.sessionId || bound.turn !== compiled.turn) return null;
       const ui = getApp().service.createUiContext({ workspaceId: compiled.workspaceId });
       const rows = getApp().service.engine.trustedList(ui).memories ?? [];
-      const ids = [...compiled.memoryIds];
-      if (!ids.every(id => rows.some(row => row.memory_id === id && row.sensitivity === 'normal' && promptSafe(row)))) return null;
-      return ids;
+      const liveVersions = new Map(rows
+        .filter(row => row.sensitivity === 'normal' && promptSafe(row))
+        .map(row => [row.memory_id, row.last_change_id]));
+      if (changedPromptMemoryIds(compiled.memoryVersions, liveVersions).length > 0) return null;
+      return [...compiled.memoryVersions.keys()];
     },
     registerCharacterWorkspace(reader, creator = null) {
       if (closed || typeof reader !== 'function' || characterWorkspaceReader !== null || (creator !== null && typeof creator !== 'function')) return null;
@@ -790,7 +793,7 @@ export function apply(ctx, { dataDir = resolveDataDir(), engineOptions, now } = 
             sessionId,
             turn,
             workspaceId: observation.workspaceId ?? null,
-            memoryIds: new Set(chosenIds),
+            memoryVersions: new Map(chosenIds.map(id => [id, available.get(id)])),
             signal,
           };
           compiledBySignal.set(signal, compiled);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   chooseForContext,
+  changedPromptMemoryIds,
   createInjectionRuntime,
   messageText,
   scopeShape,
@@ -251,4 +252,11 @@ test('a failing suppressed lookup keeps the previous filter instead of failing o
   assert.deepEqual(runtime.snapshot.memories.map((entry) => entry.id), ['M-1']);
   assert.equal(runtime.snapshot.degraded, 'suppression-unavailable');
   assert.ok(!runtime.buildText(undefined).text.includes('浅色'));
+});
+
+test('a compiled memory reference is fresh only when its exact committed version is still visible',()=>{
+  const compiled=new Map([['same','v1'],['edited','v1'],['withdrawn','v2'],['unversioned',undefined]]);
+  const now=new Map([['same','v1'],['edited','v2'],['unversioned',undefined],['unrelated','v99']]);
+  assert.deepEqual(changedPromptMemoryIds(compiled,now),['edited','withdrawn','unversioned']);
+  assert.deepEqual(changedPromptMemoryIds(new Map([['same','v1']]),now),[]);
 });
