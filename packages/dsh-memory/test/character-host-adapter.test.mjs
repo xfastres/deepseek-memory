@@ -1755,3 +1755,41 @@ test('[Isolated test host] a late turn uses the existing workspace diary timezon
     await host.disposeAll();
   }
 });
+
+test('[Isolated host] native workspace binding is explicit, persistent and keeps the partition separate from the project UUID', {timeout:45000}, async t => {
+  const dir=await tempDir(t,'character-native-binding-');
+  const sink=await startLoopbackHttpSink(t);
+  const host=createIsolatedDshHost({dataDir:dir,baseURL:sink.baseURL});
+  await host.settingsPromise;
+  const mem=host.makePluginCtx('dsh-memory',['webServer','tools','systemPrompt','llm','sessionQuery']);
+  applyMemory(mem,{dataDir:dir});
+  const ctx=host.makePluginCtx('dsh-character-host',characterInject);
+  const projectId='10000000-0000-4000-8000-000000000001';
+  const workspace={id:projectId,path:dir,title:'Owner project',sessionIds:[],status:async()=>'ok'};
+  const registry={
+    list:()=>[workspace],get:id=>id===projectId?workspace:null,
+    resolveByPath:async path=>path===dir?workspace:null,archivedSessionIds:new Set(),
+  };
+  const adapter=applyCharacterHost(ctx,{dataDir:dir,characterDir:join(dir,'character-core'),
+    workspaceEnabled:true,requireExplicitBirth:true,activationRequired:true,
+    getWorkspaceRegistry:()=>registry,now:()=>new Date('2026-12-11T02:00:00.000Z')});
+  try {
+    await adapter.createRole({name:'小满',preset:'warm'});
+    const unbound=await adapter.readWorkbench({includeWorkspaces:true});
+    assert.deepEqual(unbound.workspaceBinding,{state:'unbound',revision:0,available:false,label:null});
+    assert.deepEqual(unbound.availableWorkspaces,{available:true,items:[{id:projectId,label:'Owner project'}]});
+    const bound=await adapter.createRole({mode:'bind-workspace',nativeWorkspaceId:projectId,expectedRevision:0});
+    assert.deepEqual(bound,{state:'bound',revision:1,label:'Owner project'});
+    const visible=await adapter.readWorkbench({includeWorkspaces:true});
+    assert.deepEqual(visible.workspaceBinding,{state:'bound',revision:1,available:true,label:'Owner project'});
+    const core=await adapter.open();
+    const stored=await core.readWorkspaceBinding();
+    assert.equal(stored.native_workspace_id,projectId);
+    assert.equal(stored.workspace_id,projectId);
+    assert.deepEqual(stored.session_grants,[]);
+    await assert.rejects(adapter.createRole({mode:'bind-workspace',nativeWorkspaceId:projectId,expectedRevision:0}),/revision conflict/);
+    const unboundAgain=await adapter.createRole({mode:'unbind-workspace',expectedRevision:1});
+    assert.deepEqual(unboundAgain,{state:'unbound',revision:2});
+    assert.equal((await adapter.readWorkbench()).workspaceBinding.state,'unbound');
+  } finally {await ctx.disposeLocal();await mem.disposeLocal();}
+});

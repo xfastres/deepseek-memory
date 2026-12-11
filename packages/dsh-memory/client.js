@@ -1088,10 +1088,11 @@ window.__ModuleLoader__.load({
         return readResponse(response);
       }
       return {
-        async workspace({before, day, limit, signal}) {
+        async workspace({before, day, limit, signal, includeWorkspaces=false}) {
           const params = new URLSearchParams({limit:String(limit)});
           if (before) params.set('before', before);
           if (day) params.set('day', day);
+          if (includeWorkspaces) params.set('includeWorkspaces','1');
           return (await get('/character/workspace?' + params, true, signal)).workspace;
         },
         async createRole(body) {

@@ -7,7 +7,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import {
   CharacterCore,
   calendarDay,
@@ -32,6 +32,8 @@ import {
 import { plainMessageText } from './session-evidence.js';
 import { roleBirthOptions } from './role-birth.js';
 import { recentAssistantQuote, explicitAssistantAffect } from './role-conversation.js';
+import { createRoleWorkspacePreflight } from './role-workspace-preflight.js';
+import { createRoleProjectMembership } from './role-project-membership.js';
 import { makeRoleReflectionTool, reflectionCandidates, verifiedReflectionModel } from './role-reflection.js';
 
 export const CHARACTER_CONTEXT_NAME = 'dsh-character-context';
@@ -137,6 +139,8 @@ export function createCharacterHostAdapter({
   dailyDiaryEnabled = false,
   timeZone,
   registerWorkspaceReader = null,
+  getWorkspaceRegistry = null,
+  getLiveSession = null,
   evaluationProvider = null,
   l1SyncSource = null,
   ledgerRoot = null,
@@ -182,11 +186,13 @@ export function createCharacterHostAdapter({
   let workspaceRegistered = false;
   let calendarTick = null;
   let identity = null;
+  let workspaceBindingSnapshot = null;
   let runtimeActive = !activationRequired;
   let lastL1Sync = { ok: false, status: 'unverifiable', head: null, changed: false, applied: 0, reason: 'not-synced' };
   let lastContextState = { registered: false, calls: 0, injected: 0, chars: 0, lastError: null };
 
   const sessions = new Map();
+  const normalSessionGrants = new Map();
   const preparedBySignal = new WeakMap();
   const dispatchedBySignal = new WeakMap();
   const dispatchedBySession = new Map();
@@ -209,6 +215,79 @@ export function createCharacterHostAdapter({
     else if (typeof off?.dispose === 'function') disposers.push(() => off.dispose());
   };
 
+  const workspaceRegistry = () => {
+    try { return typeof getWorkspaceRegistry === 'function' ? getWorkspaceRegistry() : null; }
+    catch { return null; }
+  };
+  const liveSession = id => {
+    try { return typeof getLiveSession === 'function' ? getLiveSession(id) : lookupService(ctx,'sessions')?.get?.(id) ?? null; }
+    catch { return null; }
+  };
+  const bindingAuthority = binding => binding?.state === 'bound' ? ({
+    characterId:binding.character_id, workspaceId:binding.native_workspace_id, epoch:binding.revision,
+  }) : null;
+  const workspacePreflight = createRoleWorkspacePreflight({
+    readScope:() => workspaceBindingSnapshot
+      ? workspaceBindingSnapshot.state === 'bound'
+        ? {mode:'bound',...bindingAuthority(workspaceBindingSnapshot)}
+        : {mode:'legacy-unbound'}
+      : null,
+    getWorkspaceRegistry:workspaceRegistry,
+    getLiveSession:liveSession,
+  });
+  const roleProjectMembership = createRoleProjectMembership({
+    getWorkspaceRegistry:workspaceRegistry,
+    getLiveSession:liveSession,
+    getNormalSessionGrant:id=>normalSessionGrants.get(id) ?? null,
+  });
+
+  async function listAvailableWorkspaces() {
+    const registry = workspaceRegistry();
+    if (!registry || typeof registry.list !== 'function' ||
+      typeof registry.get !== 'function' || typeof registry.resolveByPath !== 'function') {
+      return {available:false,items:[]};
+    }
+    let listed;
+    try { listed = registry.list(); } catch { return {available:false,items:[]}; }
+    if (!Array.isArray(listed)) return {available:false,items:[]};
+    const items=[];
+    for (const candidate of listed.slice(0,100)) {
+      const id=candidate?.id, path=candidate?.path;
+      if (typeof id!=='string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(id) ||
+        typeof path!=='string' || !isAbsolute(path) || typeof candidate.status!=='function') continue;
+      try {
+        if (await candidate.status() !== 'ok') continue;
+        const resolved=await registry.resolveByPath(path);
+        const registered=registry.get(id);
+        if (!resolved || !registered || resolved.id!==id || registered.id!==id ||
+          resolved.path!==path || registered.path!==path) continue;
+        const label=sanitizeMemoryText(candidate.title ?? candidate.name ?? '',64) || ('项目 '+id.slice(0,4));
+        items.push({id,label});
+      } catch {}
+    }
+    return {available:true,items};
+  }
+
+  async function workspaceBindingView(binding) {
+    if (binding?.state !== 'bound') return {state:'unbound',revision:binding?.revision ?? 0,available:false,label:null};
+    const registry=workspaceRegistry();
+    try {
+      const workspace=registry?.get?.(binding.native_workspace_id);
+      if (!workspace || workspace.id!==binding.native_workspace_id || typeof workspace.status!=='function' ||
+        typeof workspace.path!=='string' || !isAbsolute(workspace.path) || await workspace.status()!=='ok') {
+        return {state:'bound',revision:binding.revision,available:false,label:null};
+      }
+      const resolved=await registry.resolveByPath(workspace.path);
+      if (!resolved || resolved.id!==workspace.id || resolved.path!==workspace.path) {
+        return {state:'bound',revision:binding.revision,available:false,label:null};
+      }
+      const label=sanitizeMemoryText(workspace.title ?? workspace.name ?? '',64) || ('项目 '+workspace.id.slice(0,4));
+      return {state:'bound',revision:binding.revision,available:true,label};
+    } catch {
+      return {state:'bound',revision:binding.revision,available:false,label:null};
+    }
+  }
+
   function resolveL1Source() {
     if (l1SyncSource) return l1SyncSource;
     if (ledgerRoot) return { ledgerRoot };
@@ -229,6 +308,7 @@ export function createCharacterHostAdapter({
               (existingOnly || requireExplicitBirth || activationRequired ? {requireExisting:true} : {})),
           });
           identity = await opened.identity();
+          workspaceBindingSnapshot = await opened.readWorkspaceBinding();
           if (activationRequired) runtimeActive = await opened.runtimeActivated();
           await opened.loadSnapshot({ workspaceId: normalizeWorkspaceId(defaultWorkspaceId), routeView: 'local', now: now().toISOString() }).catch(() => {});
           core = opened;
@@ -937,6 +1017,47 @@ export function createCharacterHostAdapter({
   async function createRole(body) {
     if (!workspaceIsVisible() || !requireExplicitBirth) throw Object.assign(new Error('role setup unavailable'),{code:'character-workspace-unavailable'});
     const {mode='create',...fields}=body;
+    if(mode==='bind-workspace'){
+      if(Object.keys(fields).length!==2 || typeof fields.nativeWorkspaceId!=='string' ||
+        !Number.isSafeInteger(fields.expectedRevision) || fields.expectedRevision<0) {
+        throw Object.assign(new Error('invalid workspace binding'),{code:'invalid-role-setup'});
+      }
+      const opened=await ensureOpen({existingOnly:true});
+      const registry=workspaceRegistry();
+      if(!registry)throw Object.assign(new Error('native workspace registry unavailable'),{code:'native-workspace-unavailable'});
+      const id=fields.nativeWorkspaceId;
+      const listed=registry.list?.();
+      const candidate=Array.isArray(listed)?listed.find(item=>item?.id===id):null;
+      const workspace=registry.get?.(id);
+      if(!candidate||!workspace||workspace.id!==id||typeof workspace.path!=='string'||
+        !isAbsolute(workspace.path)||typeof workspace.status!=='function') {
+        throw Object.assign(new Error('native workspace unavailable'),{code:'native-workspace-unavailable'});
+      }
+      if(await workspace.status()!=='ok')throw Object.assign(new Error('native workspace unavailable'),{code:'native-workspace-unavailable'});
+      const resolved=await registry.resolveByPath(workspace.path);
+      if(!resolved||resolved.id!==id||resolved.path!==workspace.path) {
+        throw Object.assign(new Error('native workspace unavailable'),{code:'native-workspace-unavailable'});
+      }
+      const result=await opened.bindWorkspace({nativeWorkspaceId:id,
+        workspaceId:normalizeWorkspaceId(id,defaultWorkspaceId),expectedRevision:fields.expectedRevision,
+        boundAt:now().toISOString()});
+      workspaceBindingSnapshot=result;
+      normalSessionGrants.clear();
+      const label=sanitizeMemoryText(workspace.title ?? workspace.name ?? '',64)||('项目 '+id.slice(0,4));
+      emit('character:workspace-bound',{characterId:identity.character_id,revision:result.revision});
+      return {state:'bound',revision:result.revision,label};
+    }
+    if(mode==='unbind-workspace'){
+      if(Object.keys(fields).length!==1 || !Number.isSafeInteger(fields.expectedRevision) || fields.expectedRevision<1) {
+        throw Object.assign(new Error('invalid workspace unbind'),{code:'invalid-role-setup'});
+      }
+      const opened=await ensureOpen({existingOnly:true});
+      const result=await opened.unbindWorkspace({expectedRevision:fields.expectedRevision,unboundAt:now().toISOString()});
+      workspaceBindingSnapshot=result;
+      normalSessionGrants.clear();
+      emit('character:workspace-unbound',{characterId:identity.character_id,revision:result.revision});
+      return {state:'unbound',revision:result.revision};
+    }
     if(mode==='activate'){
       if(!activationRequired||Object.keys(fields).length)throw Object.assign(new Error('invalid role setup'),{code:'invalid-role-setup'});
       const opened=await ensureOpen({existingOnly:true});
@@ -967,7 +1088,11 @@ export function createCharacterHostAdapter({
   async function readWorkbench(options = {}) {
     if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
     if (!options || typeof options !== 'object' || Array.isArray(options) ||
-      Object.keys(options).some(k => !['day','before','limit'].includes(k))) throw new Error('invalid diary archive query');
+      Object.keys(options).some(k => !['day','before','limit','includeWorkspaces'].includes(k)) ||
+      options.includeWorkspaces !== undefined && typeof options.includeWorkspaces !== 'boolean') {
+      throw new Error('invalid diary archive query');
+    }
+    const {includeWorkspaces=false,...archiveOptions}=options;
     const source = resolveL1Source();
     if (!source?.ledgerRoot || typeof source.acquireVisibilityFence !== 'function') {
       throw new Error('character workspace visibility unavailable');
@@ -984,10 +1109,16 @@ export function createCharacterHostAdapter({
       if (!workspaceIsVisible() || !fence?.head) throw new Error('character workspace unavailable');
       const synced = await syncL1({ensureL1Open:false,existingOnly:true});
       if (!synced.ok || synced.status !== 'synced' || synced.head !== fence.head) throw new Error('character workspace visibility unavailable');
+      const binding=await openedCore.readWorkspaceBinding();
+      workspaceBindingSnapshot=binding;
+      const bindingView=await workspaceBindingView(binding);
+      const effectiveWorkspaceId=binding.state==='bound'
+        ? binding.workspace_id : normalizeWorkspaceId(defaultWorkspaceId);
       const value = await openedCore.readDiaryWorkbench({
-        ...options, workspaceId:normalizeWorkspaceId(defaultWorkspaceId),routeView:'local',
+        ...archiveOptions, workspaceId:effectiveWorkspaceId,routeView:'local',
         timeZone, now:now().toISOString(), l1Head:fence.head, requireVerifiedL1:true,
       });
+      const availableWorkspaces=includeWorkspaces?await listAvailableWorkspaces():undefined;
       if (!workspaceIsVisible()) throw new Error('character workspace unavailable');
       const legacySetupAvailable=requireExplicitBirth&&identity.born_name==='AI Brain'&&identity.first_words==='Hello.'&&
         !value.legacyProfileRecorded&&value.character.name==='AI Brain';
@@ -995,7 +1126,8 @@ export function createCharacterHostAdapter({
       // Read the existing capture gate. Visiting the space must never activate
       // the role, change a setting, or expose a session ID or a model route.
       const conversationState=activationAvailable?'needs-activation':captureEnabled()?'active':'paused';
-      return {...value,activationAvailable,conversationState,legacySetupAvailable,character:{bornAt:identity.born_at,
+      return {...value,activationAvailable,conversationState,legacySetupAvailable,workspaceBinding:bindingView,
+        ...(includeWorkspaces?{availableWorkspaces}:{}),character:{bornAt:identity.born_at,
         firstWords:identity.first_words,relationship:identity.initial_context.relationship_note,
         look:identity.initial_context.look_desc,background:identity.initial_context.background_note,
         voiceGuides:identity.constitution.voice_guides,...value.character}};
@@ -1143,6 +1275,8 @@ export function createCharacterHostAdapter({
     closed = true;
     disposed = true;
     evaluationAbort.abort(new Error('character host closing'));
+    normalSessionGrants.clear();
+    workspaceBindingSnapshot = null;
     for (const off of disposers.splice(0).reverse()) {
       try { off(); } catch {}
     }

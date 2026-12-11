@@ -21,6 +21,37 @@ export const inject = [HOST_SECURITY_SERVICE, 'systemPrompt'];
 
 export { CHARACTER_CONTEXT_NAME, CharacterRetractedError, createCharacterHostAdapter };
 
+export function mountNativeWorkspaceRegistry(ctx) {
+  let facade = null;
+  let fiber = null;
+  if (typeof ctx?.inject !== 'function') return {current:()=>null,dispose:()=>{}};
+  try {
+    fiber = ctx.inject(['workspaceRegistry'], scoped => {
+      const read = () => {
+        if (!facade) throw new Error('native workspace registry is unavailable');
+        const registry = scoped.get('workspaceRegistry');
+        if (!registry) throw new Error('native workspace registry is unavailable');
+        return registry;
+      };
+      const mounted = Object.freeze({
+        get:id=>read().get(id),
+        list:()=>read().list(),
+        resolveByPath:path=>read().resolveByPath(path),
+        archiveSession:id=>read().archiveSession?.(id),
+        get archivedSessionIds(){return read().archivedSessionIds;},
+      });
+      scoped.effect(()=>()=>{if(facade===mounted)facade=null;});
+      facade=mounted;
+    });
+  } catch {
+    facade=null;
+  }
+  return {
+    current:()=>facade,
+    dispose:()=>{try{fiber?.dispose?.();}finally{facade=null;}},
+  };
+}
+
 export function resolveCharacterDir(env = process.env, fallbackDataDir = resolveDataDir(env)) {
   const override = env && typeof env.DSH_CHARACTER_DATA_DIR === 'string' ? env.DSH_CHARACTER_DATA_DIR.trim() : '';
   if (override !== '') return override;
@@ -37,6 +68,7 @@ export function apply(ctx, config = {}) {
 
   const dataDir = config.dataDir ?? resolveDataDir();
   const characterDir = config.characterDir ?? resolveCharacterDir(process.env, dataDir);
+  const nativeWorkspace = mountNativeWorkspaceRegistry(ctx);
   const adapter = createCharacterHostAdapter({
     ctx,
     securityContext,
@@ -50,6 +82,10 @@ export function apply(ctx, config = {}) {
     timeZone: config.timeZone ?? undefined,
     registerWorkspaceReader: config.workspaceEnabled === true
       ? securityContext.registerCharacterWorkspace : null,
+    getWorkspaceRegistry: nativeWorkspace.current,
+    getLiveSession: id => {
+      try { return ctx.get?.('sessions')?.get?.(id) ?? null; } catch { return null; }
+    },
     evaluationProvider: config.evaluationProvider ?? null,
     l1SyncSource: config.l1SyncSource ?? null,
     ledgerRoot: config.ledgerRoot ?? null,
@@ -61,7 +97,7 @@ export function apply(ctx, config = {}) {
   });
 
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => () => adapter.close(), 'dsh-character-host: adapter lifecycle');
+    ctx.effect(() => () => { adapter.close(); nativeWorkspace.dispose(); }, 'dsh-character-host: adapter lifecycle');
   }
 
   return adapter;

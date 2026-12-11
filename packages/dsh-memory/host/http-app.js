@@ -131,6 +131,8 @@ export function createCharacterWorkspaceHandler(getReader, authorizeWrite = null
           options[key] = value;
         } else if (key === 'limit' && /^(?:[1-9]|[12][0-9]|30)$/u.test(value)) {
           options.limit = Number(value);
+        } else if (key === 'includeWorkspaces' && value === '1') {
+          options.includeWorkspaces = true;
         } else {
           throw new Error('option');
         }
