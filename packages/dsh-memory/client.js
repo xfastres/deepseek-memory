@@ -2161,6 +2161,7 @@ window.__ModuleLoader__.load({
         }
         setWorkspaceBinding(old=>({...old,status:'loading'}));
         return createHostClient(fetch).workspace({limit:1,includeWorkspaces:true,signal}).then(view=>{
+          if(signal?.aborted)return;
           const binding=view.workspaceBinding && ['bound','unbound'].includes(view.workspaceBinding.state)
             ? view.workspaceBinding : {state:'unbound',revision:0,available:false,label:null};
           const choices=view.availableWorkspaces && Array.isArray(view.availableWorkspaces.items)
@@ -2168,6 +2169,7 @@ window.__ModuleLoader__.load({
           setWorkspaceBinding({status:'ready',binding,choices});
           setWorkspaceChoice(old=>choices.items.some(item=>item.id===old)?old:choices.items[0]?.id||'');
         },()=>{
+          if(signal?.aborted)return;
           setWorkspaceBinding({status:'error',binding:null,choices:{available:false,items:[]}});
         });
       };
@@ -2307,7 +2309,7 @@ window.__ModuleLoader__.load({
         const controller=new AbortController();
         loadWorkspaceBinding(controller.signal);
         return ()=>controller.abort();
-      }, []);
+      }, [advanced]);
       const testHost = () => {
         if (pingPending) return;
         setPingPending(true);
@@ -2792,7 +2794,9 @@ window.__ModuleLoader__.load({
                 ? h('p',{className:'dm-muted',role:'alert'},t('wbWorkspaceLoadError'))
                 : workspaceBinding.binding?.state==='bound'
                   ? h('div',null,
-                      h('p',{className:'dm-workspace-binding-state'},t('wbWorkspaceBindingBound')+' '+(workspaceBinding.binding.label||t('wbWorkspaceBindingUnavailable'))),
+                      h('p',{className:'dm-workspace-binding-state'},workspaceBinding.binding.label
+                        ? t('wbWorkspaceBindingBound')+' '+workspaceBinding.binding.label
+                        : t('wbWorkspaceBindingUnavailable')),
                       workspaceBinding.binding.available
                         ? h('p',{className:'dm-muted'},t('wbWorkspaceSessionPending'))
                         : h('p',{className:'dm-muted',role:'alert'},t('wbWorkspaceBindingUnavailable')),
@@ -2800,16 +2804,17 @@ window.__ModuleLoader__.load({
                         ? h('div',{className:'dm-workspace-binding-actions'},
                             h('button',{type:'button',className:'dm-refresh dm-danger',disabled:workspaceActionBusy,onClick:()=>saveWorkspaceBinding('unbind-workspace')},t('wbWorkspaceUnbindConfirm')),
                             h('button',{type:'button',className:'dm-refresh',disabled:workspaceActionBusy,onClick:()=>setConfirmWorkspaceUnbind(false)},t('wbWorkspaceUnbindCancel')))
-                        : h('button',{type:'button',className:'dm-refresh',disabled:workspaceActionBusy||!workspaceBinding.binding.available,onClick:()=>setConfirmWorkspaceUnbind(true)},t('wbWorkspaceUnbind')))
+                        : h('button',{type:'button',className:'dm-refresh',disabled:workspaceActionBusy,onClick:()=>setConfirmWorkspaceUnbind(true)},t('wbWorkspaceUnbind')))
                   : h('div',null,
                       !workspaceBinding.choices.available
                         ? h('p',{className:'dm-muted'},t('wbWorkspaceBindingRegistryMissing'))
                         : workspaceBinding.choices.items.length===0
                           ? h('p',{className:'dm-muted'},t('wbWorkspaceBindingEmpty'))
-                          : h('label',{className:'dm-workspace-binding-choice'},
-                              h('span',null,t('wbWorkspaceChoice')),
-                              h('select',{value:workspaceChoice,onChange:event=>setWorkspaceChoice(event.target.value),disabled:workspaceActionBusy},
-                                workspaceBinding.choices.items.map(item=>h('option',{key:item.id,value:item.id},item.label))),
+                          : h('div',{className:'dm-workspace-binding-choice'},
+                              h('label',null,
+                                h('span',null,t('wbWorkspaceChoice')),
+                                h('select',{value:workspaceChoice,onChange:event=>setWorkspaceChoice(event.target.value),disabled:workspaceActionBusy},
+                                  workspaceBinding.choices.items.map(item=>h('option',{key:item.id,value:item.id},item.label)))),
                               h('button',{type:'button',className:'dm-refresh dm-primary',disabled:workspaceActionBusy||!workspaceChoice,onClick:()=>saveWorkspaceBinding('bind-workspace')},t(workspaceActionBusy?'wbWorkspaceBindingBusy':'wbWorkspaceBind'))),
                       h('p',{className:'dm-muted'},t('wbWorkspaceBindingNotice'))),
             workspaceNotice?h('p',{className:'dm-muted',role:'status'},workspaceNotice):null,
@@ -3187,12 +3192,12 @@ window.__ModuleLoader__.load({
       .dm-wb-person,.dm-wb-story,.dm-wb-dates,.dm-wb-timeline,.dm-wb-tools{min-width:0;overflow-wrap:anywhere}
       .dm-wb-person h1{font:600 1.15rem/1.4 system-ui,sans-serif;letter-spacing:.012em;margin:0;color:var(--wb-ink)}
       .dm-wb-person p{font-size:.9rem;line-height:1.5;margin:.2rem 0 0;color:var(--wb-muted);white-space:pre-line;max-width:72ch}
-      .dm-workspace-binding{display:grid;gap:.8rem;margin:0 0 1.25rem;padding:1rem 1.1rem;border:1px solid var(--wb-line);border-radius:.85rem;background:var(--dm-panel)}
-      .dm-workspace-binding h3{margin:0 0 .25rem;font-size:1rem;font-weight:600;color:var(--wb-ink)}
+      .dm-workspace-binding{display:grid;gap:.8rem;margin:0 0 1.25rem;padding:1rem 1.1rem;border:1px solid var(--dm-border);border-radius:.85rem;background:var(--dm-panel)}
+      .dm-workspace-binding h3{margin:0 0 .25rem;font-size:1rem;font-weight:600;color:var(--dm-text)}
       .dm-workspace-binding p{margin:0;line-height:1.65}
-      .dm-workspace-binding-state{font-size:.95rem;color:var(--wb-ink);font-weight:600}
+      .dm-workspace-binding-state{font-size:.95rem;color:var(--dm-text);font-weight:600}
       .dm-workspace-binding-choice{display:grid;gap:.5rem;max-width:32rem}
-      .dm-workspace-binding-choice select{box-sizing:border-box;min-height:2.8rem;width:100%;padding:.45rem .65rem;border:1px solid var(--wb-line);border-radius:.55rem;background:var(--dm-panel);color:var(--wb-ink);font:inherit}
+      .dm-workspace-binding-choice select{box-sizing:border-box;min-height:2.8rem;width:100%;padding:.45rem .65rem;border:1px solid var(--dm-border-strong);border-radius:.55rem;background:var(--dm-bg-soft);color:var(--dm-text);font:inherit}
       .dm-workspace-binding-actions{display:flex;gap:.6rem;flex-wrap:wrap}
       .dm-workspace-binding .dm-refresh{min-height:2.75rem}
       .dm-wb-hero{display:flex;align-items:center;gap:1.35rem;max-width:76rem;margin:0 auto 1.25rem;padding:1.15rem 1.35rem;border:1px solid var(--wb-line);border-radius:1rem;background:linear-gradient(115deg,var(--dm-panel),var(--wb-selected));min-width:0}
