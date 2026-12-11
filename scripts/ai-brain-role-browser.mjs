@@ -98,7 +98,7 @@ async function walkRole(page, launch, folder) {
     const workspace=body?.workspace;
     const binding=workspace?.workspaceBinding;
     const choices=workspace?.availableWorkspaces;
-    return {status:response.status,available:binding?.available===true,
+    return {status:response.status,available:choices?.available===true,
       state:binding?.state??null,
       choiceCount:Array.isArray(choices?.items)?choices.items.length:-1};
   });
