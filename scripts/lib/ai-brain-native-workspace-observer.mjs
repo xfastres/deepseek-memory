@@ -7,13 +7,15 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createRoleWorkspacePreflight } from '../../packages/dsh-memory/host/role-workspace-preflight.js';
 import { assertLoopbackNamespace } from './linux-host-launch.mjs';
 
+import { createRoleProjectMembership } from './ai-brain-role-project-membership.mjs';
+
 const syntheticRole = 'ch-0123456789abcdef';
 const imaginaryWorkspace = '10000000-0000-4000-8000-000000000001';
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u;
 
 export const probeChecks = Object.freeze({
   available: Object.freeze(['optional-di-ready','published-uuid','live-header','bound-member','unattached-refusal',
-    'archive-retains-membership','unarchive-removes-archive-flag','archive-during-resolution','epoch-change-during-resolution','moved-directory-refusal','no-rebinding-by-path','registry-lifetime-disposal']),
+    'archive-retains-membership','unarchive-removes-archive-flag','archive-during-resolution','epoch-change-during-resolution','role-grant-on-native-member','role-grant-withdrawn-during-lookup','moved-directory-refusal','no-rebinding-by-path','registry-lifetime-disposal']),
   missing: Object.freeze(['optional-di-absent','legacy-unbound-unchanged','bound-registry-unavailable']),
 });
 
@@ -195,6 +197,43 @@ async function probeAvailable(ctx, root, check) {
       assert.ok(workspace.sessionIds.includes(id));
       advance();
     });
+  });
+  // Real registry and blank native sessions. Normal-mode capabilities and
+  // role authority are synthetic and never persisted or used for a model step.
+  const getLiveSession=id=>ctx.get('sessions')?.get(id);
+  const authority=Object.freeze({state:'bound',character_id:syntheticRole,
+    native_workspace_id:workspace.id,revision:1});
+  const grants=new Map();
+  const bridge=(getWorkspaceRegistry=mounted.current)=>createRoleProjectMembership({
+    getWorkspaceRegistry,getLiveSession,getNormalSessionGrant:id=>grants.get(id),
+  });
+  let normalId;
+  await check('role-grant-on-native-member',async()=>{
+    ({sessionId:normalId}=await controller.create({workspaceId:workspace.id}));
+    const {sessionId:ungrantedId}=await controller.create({workspaceId:workspace.id});
+    const normal=getLiveSession(normalId);
+    assert.ok(normal && workspace.sessionIds.includes(normalId) && workspace.sessionIds.includes(ungrantedId));
+    assert.equal(await realpath(getLiveSession(ungrantedId).header.cwd),workspace.path);
+    const guardMembership=bridge();
+    grants.set(normalId,Object.freeze({authority,session:normal}));
+    assert.equal(await guardMembership({authority,kind:'session',sessionId:normalId}),true);
+    assert.equal(await guardMembership({authority,kind:'session',sessionId:ungrantedId}),false);
+    assert.equal(await guardMembership({authority:{...authority,revision:2},kind:'session',sessionId:normalId}),false);
+  });
+  await check('role-grant-withdrawn-during-lookup',async()=>{
+    const paused=gateRegistryResolution(registry);
+    const guardMembership=bridge(()=>mounted.current()===registry?paused.registry:undefined);
+    const pending=guardMembership({authority,kind:'session',sessionId:normalId});
+    try {
+      assert.equal(await Promise.race([paused.entered.then(()=>true),pending.then(()=>false)]),true);
+      grants.delete(normalId);
+    } finally { paused.release(); }
+    assert.equal(await pending,false);
+    const live=getLiveSession(normalId);
+    assert.ok(live);
+    grants.set(normalId,Object.freeze({authority,session:live}));
+    await registry.archiveSession(normalId);
+    assert.equal(await bridge()({authority,kind:'session',sessionId:normalId}),false);
   });
   await check('moved-directory-refusal',async()=>{
     const moved=join(root,'fixture-moved');

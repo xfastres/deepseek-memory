@@ -1,7 +1,14 @@
 name: AI Brain rc.5 native workspace preflight (dev only)
 on:
   push:
-    branches: [ci/ai-brain-rc5-workspace-probe]
+    branches: [main, ci/ai-brain-rc5-workspace-probe]
+    paths:
+      - '.github/workflows/ai-brain-native-workspace-probe.yml'
+      - 'scripts/ai-brain-native-workspace-probe.mjs'
+      - 'scripts/lib/ai-brain-native-workspace-*'
+      - 'scripts/lib/ai-brain-role-project-membership*'
+      - 'scripts/lib/linux-host-launch.mjs'
+      - 'packages/dsh-memory/host/role-workspace-preflight.js'
 permissions:
   contents: read
 concurrency:
@@ -19,7 +26,7 @@ jobs:
         with:
           node-version: '24.16.0'
       - name: Check staged preflight and probe receipt contract
-        run: node --test packages/dsh-memory/test/role-workspace-preflight.test.mjs scripts/lib/ai-brain-native-workspace-probe.test.mjs
+        run: node --test packages/dsh-memory/test/role-workspace-preflight.test.mjs scripts/lib/ai-brain-native-workspace-probe.test.mjs scripts/lib/ai-brain-role-project-membership.test.mjs
       - name: Install only the pinned public CLI
         run: npm install --prefix "$RUNNER_TEMP/ai-brain-native-dsh" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.5
       - name: Verify actual DSH Web host registry and optional DI in a disposable namespace

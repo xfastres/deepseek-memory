@@ -76,3 +76,12 @@ test('gated native resolution waits for the test mutation before forwarding inta
   assert.equal(await pending,'native');
   assert.deepEqual(calls,[['/fixture','options']]);
 });
+
+test('the installed-host receipt cannot omit the normal grant boundary checks',()=>{
+  const names=['role-grant-on-native-member','role-grant-withdrawn-during-lookup'];
+  const current={mode:'available',ok:true,checks:[...probeChecks.available]};
+  for (const name of names) {
+    assert.ok(current.checks.includes(name),name+' missing from installed-host receipt');
+    assert.equal(validateProbeReceipt({...current,checks:current.checks.filter(x=>x!==name)},'available'),null);
+  }
+});
