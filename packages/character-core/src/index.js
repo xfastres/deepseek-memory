@@ -30,6 +30,29 @@ const withScope = turn => ({ workspaceId: turn.workspace_id, routeView: 'local',
 const now = () => new Date().toISOString();
 const hostEvaluationTimeoutMs = 30_000;
 const nativeResultVersion = 'host-model-result@1';
+const workspaceBindingVersion = 'character/workspace-binding@1';
+const nativeWorkspaceIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u;
+
+function validateWorkspaceBinding(value, characterId) {
+  requireThat(value && typeof value === 'object' && !Array.isArray(value) &&
+    value.schema === workspaceBindingVersion && value.character_id === characterId &&
+    Number.isSafeInteger(value.revision) && value.revision >= 1,
+  'invalid character workspace binding');
+  if (value.state === 'bound') {
+    requireThat(nativeWorkspaceIdPattern.test(value.native_workspace_id) &&
+      identifier(value.workspace_id) && timestamp(value.bound_at) &&
+      value.unbound_at === undefined, 'invalid bound character workspace');
+  } else {
+    requireThat(value.state === 'unbound' && value.native_workspace_id === null &&
+      value.workspace_id === null && timestamp(value.unbound_at) &&
+      value.bound_at === undefined, 'invalid unbound character workspace');
+  }
+  return structuredClone(value);
+}
+
+function emptyWorkspaceBinding(characterId) {
+  return { schema:workspaceBindingVersion, state:'unbound', character_id:characterId, revision:0 };
+}
 
 // Only trusted in-process fixture evaluators use this path. A fixture may
 // ignore cancellation; the abandoned promise must never publish its result.
@@ -331,6 +354,62 @@ export class CharacterCore {
     return this.#project(options, result => {
       if (options.requireVerifiedL1) requireThat(result.l1_sync_status === 'synced', 'diary visibility unavailable');
       return readWorkbenchProjection(result, options);
+    });
+  }
+
+  // The native DSH Workspace UUID and the CharacterCore partition key are
+  // deliberately separate. This owner-only sidecar stores the mapping without
+  // persisting the native directory path or mutating the character identity.
+  async readWorkspaceBinding() {
+    return this.#store.withStore(async cache => {
+      const saved = await this.#store.readSidecar('workspace-binding.json');
+      return saved === undefined
+        ? emptyWorkspaceBinding(cache.root.character_id)
+        : validateWorkspaceBinding(saved, cache.root.character_id);
+    });
+  }
+
+  async bindWorkspace({ nativeWorkspaceId, workspaceId, expectedRevision, boundAt = now() } = {}) {
+    requireThat(nativeWorkspaceIdPattern.test(nativeWorkspaceId) && identifier(workspaceId) &&
+      Number.isSafeInteger(expectedRevision) && expectedRevision >= 0 && timestamp(boundAt),
+    'invalid character workspace binding request');
+    return this.#store.withStore(async (cache, lock) => {
+      const saved = await this.#store.readSidecar('workspace-binding.json');
+      const current = saved === undefined
+        ? emptyWorkspaceBinding(cache.root.character_id)
+        : validateWorkspaceBinding(saved, cache.root.character_id);
+      requireThat(current.revision === expectedRevision, 'character workspace binding revision conflict');
+      if (current.state === 'bound') {
+        requireThat(current.native_workspace_id === nativeWorkspaceId && current.workspace_id === workspaceId,
+          'unbind character workspace before rebinding');
+        return current;
+      }
+      const next = {
+        schema:workspaceBindingVersion, state:'bound', character_id:cache.root.character_id,
+        native_workspace_id:nativeWorkspaceId, workspace_id:workspaceId,
+        revision:current.revision+1, bound_at:boundAt,
+      };
+      await this.#store.writeSidecar('workspace-binding.json', next, lock);
+      return structuredClone(next);
+    });
+  }
+
+  async unbindWorkspace({ expectedRevision, unboundAt = now() } = {}) {
+    requireThat(Number.isSafeInteger(expectedRevision) && expectedRevision >= 0 && timestamp(unboundAt),
+      'invalid character workspace unbind request');
+    return this.#store.withStore(async (cache, lock) => {
+      const saved = await this.#store.readSidecar('workspace-binding.json');
+      const current = saved === undefined
+        ? emptyWorkspaceBinding(cache.root.character_id)
+        : validateWorkspaceBinding(saved, cache.root.character_id);
+      requireThat(current.revision === expectedRevision, 'character workspace binding revision conflict');
+      if (current.state === 'unbound') return current;
+      const next = {
+        schema:workspaceBindingVersion, state:'unbound', character_id:cache.root.character_id,
+        native_workspace_id:null, workspace_id:null, revision:current.revision+1, unbound_at:unboundAt,
+      };
+      await this.#store.writeSidecar('workspace-binding.json', next, lock);
+      return structuredClone(next);
     });
   }
 

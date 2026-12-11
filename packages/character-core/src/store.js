@@ -435,7 +435,7 @@ export class CharacterStore {
       // Publish a refusal marker first so an interrupted backup cannot birth a new active character.
       const marker = join(path, archiveFile);
       await writeFile(marker, '{"partial":true}\n', { flag: 'wx', flush: true });
-      const files = ['identity.json', 'journal.jsonl', 'l1-sync.json', 'extraction-cursor.json'];
+      const files = ['identity.json', 'journal.jsonl', 'l1-sync.json', 'extraction-cursor.json', 'workspace-binding.json'];
       for (const name of files) {
         const bytes = await readOptional(join(this.directory, name));
         if (bytes !== undefined) await writeFile(join(path, name), bytes, { flag: 'wx', flush: true });
