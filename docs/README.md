@@ -44,6 +44,8 @@
 
 ## status — 状态与审计
 
+- [AI Brain 产品级审计与施工台账](status/AI-BRAIN-SYSTEM-AUDIT-2026-12-11.md)：实装证据、真实数据流、修复优先级与限制。
+
 | 文件 | 说明 |
 |---|---|
 | [dsh-memory-v2-progress.md](status/dsh-memory-v2-progress.md) | 按迭代记录的已验证进度 |
