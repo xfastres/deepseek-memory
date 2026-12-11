@@ -91,10 +91,10 @@ async function walkRole(page, launch, folder) {
   await role.fill(roleName);
   await clickKey(create);
   await heading(roleName).waitFor();
-  phase = 'inactive Now keeps the role home at 360px';
+  phase = 'inactive Now shows the identity hero and fits 360px';
   const inactive = panel.getByRole('region', { name:nowName });
   await inactive.getByRole('heading', {name:name('Character conversations are not enabled yet', '尚未启用角色交流')}).waitFor();
-  await inactive.locator('.dm-wb-hero-avatar').waitFor();
+  await panel.locator('.dm-wb-hero-avatar').waitFor();
   const enable = inactive.getByRole('button', {name:name('Enable character conversations', '启用角色交流')});
   await page.setViewportSize({width:360,height:820});
   await enable.scrollIntoViewIfNeeded();
