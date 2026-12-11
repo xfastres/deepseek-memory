@@ -173,6 +173,7 @@ export function createCharacterHostAdapter({
     emitTrace = () => {},
   } = securityContext;
 
+  const requiresNativeBinding = workspaceEnabled && requireExplicitBirth;
   if (workspaceEnabled && timeZone !== undefined) calendarDay(new Date().toISOString(), timeZone); // validate explicit config
   const resolvedDataDir = characterDir
     ?? (l1SyncSource?.dataDir ? join(l1SyncSource.dataDir, 'character-core') : null);
